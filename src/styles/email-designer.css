@@ -1,0 +1,34 @@
+/* Email Designer Custom Styles */
+
+.rdp-custom {
+  --rdp-cell-size: 40px;
+  --rdp-accent-color: #2d8b5f;
+  --rdp-background-color: #e8f5f0;
+  --rdp-accent-color-dark: #1f6f4a;
+  --rdp-background-color-dark: #d1e9df;
+  --rdp-outline: 2px solid var(--rdp-accent-color);
+  --rdp-outline-selected: 2px solid rgba(0, 0, 0, 0.75);
+}
+
+.rdp-custom .rdp-day_selected {
+  background-color: var(--rdp-accent-color);
+  color: white;
+  font-weight: bold;
+}
+
+.rdp-custom .rdp-day_selected:hover {
+  background-color: var(--rdp-accent-color-dark);
+}
+
+.rdp-custom .rdp-day:hover:not(.rdp-day_selected) {
+  background-color: var(--rdp-background-color);
+}
+
+.rdp-custom .rdp-button:hover:not([disabled]):not(.rdp-day_selected) {
+  background-color: var(--rdp-background-color);
+}
+
+.rdp-custom .rdp-day_today {
+  font-weight: bold;
+  color: var(--rdp-accent-color);
+}

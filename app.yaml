@@ -1,0 +1,255 @@
+# Databricks App Configuration for RRLMS
+# Regulatory Reporting Lifecycle Management System
+
+# App metadata
+name: rrlms
+display_name: "Regulatory Reporting Lifecycle Management System"
+description: "Complete lifecycle management for regulatory submissions including report catalog, submission queue, workflows, tasks, artifacts, reviews, and audit logging"
+version: "1.0.0"
+
+# App configuration
+config:
+  # Environment type
+  environment: production
+  
+  # Resource allocation
+  resources:
+    memory: "2Gi"
+    cpu: "1"
+  
+  # Port configuration
+  port: 3001
+  
+  # Environment variables
+  env:
+    - name: NODE_ENV
+      value: production
+    - name: PORT
+      value: "3001"
+    - name: DATABASE_PATH
+      value: "./server/database/rrlms.db"
+
+# App commands
+commands:
+  # Start command for the backend API server
+  start: "node server/server.js"
+  
+  # Build command (if needed)
+  build: "npm run build"
+
+# Health check configuration
+health_check:
+  endpoint: "/api/health"
+  interval: 30
+  timeout: 10
+  retries: 3
+
+# Authentication and authorization
+auth:
+  # Enable Databricks authentication
+  required: true
+  
+  # Define user roles
+  roles:
+    - name: ADMIN
+      description: "Full system access with all privileges"
+      permissions:
+        - read
+        - write
+        - delete
+        - admin
+    
+    - name: MANAGER
+      description: "Manage submissions and assign tasks"
+      permissions:
+        - read
+        - write
+        - assign
+    
+    - name: ANALYST
+      description: "Create and manage assigned submissions"
+      permissions:
+        - read
+        - write
+    
+    - name: REVIEWER
+      description: "Review and approve submissions"
+      permissions:
+        - read
+        - review
+        - approve
+
+# API endpoints exposed
+endpoints:
+  - path: /api/health
+    method: GET
+    description: "Health check endpoint"
+    auth_required: false
+  
+  - path: /api/catalog
+    method: GET
+    description: "Get all report catalog entries"
+    auth_required: true
+  
+  - path: /api/catalog
+    method: POST
+    description: "Create new report catalog entry"
+    auth_required: true
+    roles: [ADMIN, MANAGER]
+  
+  - path: /api/submissions
+    method: GET
+    description: "Get all submissions with optional filtering"
+    auth_required: true
+  
+  - path: /api/submissions
+    method: POST
+    description: "Create new submission"
+    auth_required: true
+    roles: [ADMIN, MANAGER]
+  
+  - path: /api/workflows
+    method: GET
+    description: "Get workflows for a submission"
+    auth_required: true
+  
+  - path: /api/tasks
+    method: GET
+    description: "Get tasks for a workflow or user"
+    auth_required: true
+  
+  - path: /api/config/*
+    method: GET
+    description: "Get configuration data (payors, states, LOBs, etc.)"
+    auth_required: true
+  
+  - path: /api/audit
+    method: GET
+    description: "Get audit logs"
+    auth_required: true
+    roles: [ADMIN]
+
+# Database configuration
+database:
+  type: sqlite
+  path: "./server/database/rrlms.db"
+  
+  # Migration note
+  migration_note: |
+    This SQLite database is a lightweight implementation.
+    In production, migrate to Databricks SQL or Delta Lake for:
+    - Better performance and scalability
+    - Concurrent user access
+    - Advanced analytics capabilities
+    - Integration with Databricks workflows
+  
+  # Tables included
+  tables:
+    - users
+    - payors
+    - states
+    - lobs
+    - regulatory_bodies
+    - sla_profiles
+    - holidays
+    - notification_rules
+    - report_catalog
+    - submission_queue
+    - workflows
+    - tasks
+    - artifacts
+    - reviews
+    - audit_log
+
+# Deployment configuration
+deployment:
+  # Auto-scaling configuration
+  autoscaling:
+    enabled: true
+    min_instances: 1
+    max_instances: 5
+    target_cpu_utilization: 70
+  
+  # Logging
+  logging:
+    level: info
+    format: json
+    destinations:
+      - stdout
+      - databricks_logs
+  
+  # Monitoring
+  monitoring:
+    enabled: true
+    metrics:
+      - cpu_usage
+      - memory_usage
+      - request_count
+      - response_time
+      - error_rate
+
+# Dependencies
+dependencies:
+  runtime: nodejs
+  version: "20.x"
+  
+  packages:
+    - better-sqlite3
+    - express
+    - cors
+
+# Data retention and compliance
+compliance:
+  # Audit log retention
+  audit_retention_days: 2555  # 7 years for regulatory compliance
+  
+  # Data backup
+  backup:
+    enabled: true
+    frequency: daily
+    retention_days: 30
+  
+  # Compliance notes
+  notes: |
+    This system maintains complete audit trails for regulatory compliance.
+    - All user actions are logged
+    - No delete operations - only soft deletes (is_active flag)
+    - Slowly changing dimensions for configuration data
+    - Full change history tracking
+
+# Integration notes
+integration:
+  future_database_migration: |
+    To migrate from SQLite to Databricks SQL/Delta Lake:
+    1. Export data from SQLite using provided schema
+    2. Create Delta tables with same structure
+    3. Update connection strings in server configuration
+    4. Test all CRUD operations
+    5. Migrate audit logs separately
+    6. Update app.yaml database configuration
+  
+  databricks_features: |
+    Recommended Databricks integrations:
+    - Unity Catalog for data governance
+    - Delta Live Tables for real-time updates
+    - Databricks SQL for analytics
+    - MLflow for predictive analytics (SLA predictions, risk scoring)
+    - Databricks Workflows for automated report generation
+
+# Notes
+notes: |
+  RRLMS - Regulatory Reporting Lifecycle Management System
+  
+  This application provides complete lifecycle management for regulatory
+  submissions including:
+  - Report catalog management with slowly changing dimensions
+  - Submission queue generation and tracking
+  - Workflow and task management
+  - Artifact handling and version control
+  - Review processes with approval workflows
+  - Comprehensive audit logging for compliance
+  - Holiday calendar and SLA profile management
+  - Role-based access control (ADMIN, MANAGER, ANALYST, REVIEWER)
+  
+  The system uses SQLite as a lightweight database that can be easily
+  replaced with Databricks SQL or Delta Lake for production deployments.
