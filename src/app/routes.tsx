@@ -1,40 +1,98 @@
+import type { ComponentType } from "react";
 import { createBrowserRouter } from "react-router";
-import {
-  Dashboard,
-  ReportCatalog,
-  ReportCatalogForm,
-  SubmissionQueue,
-  SubmissionDetail,
-  Reports,
-  Analytics,
-  ReportsAnalytics,
-  ApprovalHistory,
-  AuditLog,
-  AdminConfig,
-  EmailTemplates,
-  NotFound,
-} from "./pages";
 import { Layout } from "./components/Layout";
+import { ErrorPage } from "./pages/ErrorPage";
+
+function lazyComponent<TModule extends Record<string, unknown>>(
+  loader: () => Promise<TModule>,
+  exportName: keyof TModule,
+) {
+  return async () => {
+    const module = await loader();
+    return {
+      Component: module[exportName] as ComponentType,
+    };
+  };
+}
 
 export const router = createBrowserRouter([
   {
     path: "/",
     Component: Layout,
+    errorElement: <ErrorPage />,
     children: [
-      { index: true, Component: Dashboard },
-      { path: "report-catalog", Component: ReportCatalog },
-      { path: "report-catalog/new", Component: ReportCatalogForm },
-      { path: "report-catalog/edit/:id", Component: ReportCatalogForm },
-      { path: "submission-queue", Component: SubmissionQueue },
-      { path: "submission/:id", Component: SubmissionDetail },
-      { path: "reports", Component: Reports },
-      { path: "analytics", Component: Analytics },
-      { path: "reports-analytics", Component: ReportsAnalytics },
-      { path: "approval-history", Component: ApprovalHistory },
-      { path: "audit-log", Component: AuditLog },
-      { path: "admin-config", Component: AdminConfig },
-      { path: "admin/email-templates", Component: EmailTemplates },
-      { path: "*", Component: NotFound },
+      {
+        index: true,
+        lazy: lazyComponent(() => import("./pages/Dashboard"), "Dashboard"),
+      },
+      {
+        path: "report-catalog",
+        lazy: lazyComponent(() => import("./pages/ReportCatalog"), "ReportCatalog"),
+      },
+      {
+        path: "report-catalog/new",
+        lazy: lazyComponent(
+          () => import("./pages/ReportCatalogForm"),
+          "ReportCatalogForm",
+        ),
+      },
+      {
+        path: "report-catalog/edit/:id",
+        lazy: lazyComponent(
+          () => import("./pages/ReportCatalogForm"),
+          "ReportCatalogForm",
+        ),
+      },
+      {
+        path: "submission-queue",
+        lazy: lazyComponent(() => import("./pages/SubmissionQueue"), "SubmissionQueue"),
+      },
+      {
+        path: "approval-inbox",
+        lazy: lazyComponent(() => import("./pages/ApprovalInbox"), "ApprovalInbox"),
+      },
+      {
+        path: "submission/:id",
+        lazy: lazyComponent(() => import("./pages/SubmissionDetail"), "SubmissionDetail"),
+      },
+      {
+        path: "reports",
+        lazy: lazyComponent(() => import("./pages/Reports"), "Reports"),
+      },
+      {
+        path: "analytics",
+        lazy: lazyComponent(() => import("./pages/Analytics"), "Analytics"),
+      },
+      {
+        path: "reports-analytics",
+        lazy: lazyComponent(
+          () => import("./pages/ReportsAnalytics"),
+          "ReportsAnalytics",
+        ),
+      },
+      {
+        path: "approval-history",
+        lazy: lazyComponent(
+          () => import("./pages/ApprovalHistory"),
+          "ApprovalHistory",
+        ),
+      },
+      {
+        path: "audit-log",
+        lazy: lazyComponent(() => import("./pages/AuditLog"), "AuditLog"),
+      },
+      {
+        path: "admin-config",
+        lazy: lazyComponent(() => import("./pages/AdminConfig"), "AdminConfig"),
+      },
+      {
+        path: "admin/email-templates",
+        lazy: lazyComponent(() => import("./pages/EmailTemplates"), "EmailTemplates"),
+      },
+      {
+        path: "*",
+        lazy: lazyComponent(() => import("./pages/NotFound"), "NotFound"),
+      },
     ],
   },
 ]);

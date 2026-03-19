@@ -1,5 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Search, UserCheck, CheckCircle, XCircle, Clock, Calendar, FileText, Filter, Download } from 'lucide-react';
+
+import { triggerUrlDownload } from "../lib/download";
+import { buildApprovalHistoryExportPath, fetchApprovalHistory } from '../lib/rrlmsApi';
 
 type ApprovalRecord = {
   id: string;
@@ -18,118 +21,30 @@ export function ApprovalHistory() {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('All');
   const [roleFilter, setRoleFilter] = useState<string>('All');
+  const [approvals, setApprovals] = useState<ApprovalRecord[]>([]);
+  const [errorMessage, setErrorMessage] = useState('');
 
-  // Mock approval history data
-  const [approvals] = useState<ApprovalRecord[]>([
-    {
-      id: 'APR-001',
-      submission_id: 'SUB-001',
-      report_name: 'Monthly Enrollment Report',
-      step_name: 'Analyst Review',
-      approver_name: 'Mike Chen',
-      approver_role: 'Analyst',
-      approval_status: 'Approved',
-      comments: 'Data validated and ready for manager review',
-      approved_at: '2026-02-12 10:30:00',
-      created_at: '2026-02-10 09:00:00',
-    },
-    {
-      id: 'APR-002',
-      submission_id: 'SUB-001',
-      report_name: 'Monthly Enrollment Report',
-      step_name: 'Manager Approval',
-      approver_name: 'Sarah Johnson',
-      approver_role: 'Manager',
-      approval_status: 'Approved',
-      comments: 'Approved for compliance review',
-      approved_at: '2026-02-12 14:15:00',
-      created_at: '2026-02-12 10:30:00',
-    },
-    {
-      id: 'APR-003',
-      submission_id: 'SUB-001',
-      report_name: 'Monthly Enrollment Report',
-      step_name: 'Compliance Review',
-      approver_name: 'Emily Davis',
-      approver_role: 'Compliance Officer',
-      approval_status: 'Approved',
-      comments: 'No compliance issues identified',
-      approved_at: '2026-02-12 16:45:00',
-      created_at: '2026-02-12 14:15:00',
-    },
-    {
-      id: 'APR-004',
-      submission_id: 'SUB-002',
-      report_name: 'Quarterly Financial Summary',
-      step_name: 'Financial Analyst Review',
-      approver_name: 'John Smith',
-      approver_role: 'Analyst',
-      approval_status: 'Approved',
-      comments: 'Financial data reconciled successfully',
-      approved_at: '2026-03-14 11:00:00',
-      created_at: '2026-03-13 08:00:00',
-    },
-    {
-      id: 'APR-005',
-      submission_id: 'SUB-002',
-      report_name: 'Quarterly Financial Summary',
-      step_name: 'CFO Approval',
-      approver_name: 'Sarah Johnson',
-      approver_role: 'Manager',
-      approval_status: 'Approved',
-      comments: 'Final approval granted',
-      approved_at: '2026-03-14 15:30:00',
-      created_at: '2026-03-14 11:00:00',
-    },
-    {
-      id: 'APR-006',
-      submission_id: 'SUB-003',
-      report_name: 'Monthly Enrollment Report',
-      step_name: 'Analyst Review',
-      approver_name: 'Mike Chen',
-      approver_role: 'Analyst',
-      approval_status: 'Pending',
-      comments: '',
-      approved_at: null,
-      created_at: '2026-03-15 09:00:00',
-    },
-    {
-      id: 'APR-007',
-      submission_id: 'SUB-004',
-      report_name: 'Annual Compliance Review',
-      step_name: 'Compliance Analyst Review',
-      approver_name: 'Emily Davis',
-      approver_role: 'Analyst',
-      approval_status: 'Rejected',
-      comments: 'Missing required documentation for Section 3.2',
-      approved_at: '2026-03-10 13:20:00',
-      created_at: '2026-03-08 10:00:00',
-    },
-    {
-      id: 'APR-008',
-      submission_id: 'SUB-005',
-      report_name: 'Claims Analysis Report',
-      step_name: 'Claims Analyst Review',
-      approver_name: 'John Smith',
-      approver_role: 'Analyst',
-      approval_status: 'Approved',
-      comments: 'Claims data verified',
-      approved_at: '2026-03-16 10:15:00',
-      created_at: '2026-03-16 08:30:00',
-    },
-    {
-      id: 'APR-009',
-      submission_id: 'SUB-005',
-      report_name: 'Claims Analysis Report',
-      step_name: 'Manager Approval',
-      approver_name: 'Mike Chen',
-      approver_role: 'Manager',
-      approval_status: 'Pending',
-      comments: '',
-      approved_at: null,
-      created_at: '2026-03-16 10:15:00',
-    },
-  ]);
+  useEffect(() => {
+    let isMounted = true;
+
+    fetchApprovalHistory()
+      .then((data) => {
+        if (!isMounted) {
+          return;
+        }
+        setApprovals(data as ApprovalRecord[]);
+      })
+      .catch((error: Error) => {
+        if (!isMounted) {
+          return;
+        }
+        setErrorMessage(error.message);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   // Filter approvals
   const filteredApprovals = approvals.filter(approval => {
@@ -152,7 +67,16 @@ export function ApprovalHistory() {
   const rejectedCount = approvals.filter(a => a.approval_status === 'Rejected').length;
 
   const statusOptions = ['All', 'Approved', 'Pending', 'Rejected'];
-  const roleOptions = ['All', 'Analyst', 'Manager', 'Compliance Officer', 'Legal Counsel', 'Executive'];
+  const roleOptions = [
+    'All',
+    ...Array.from(
+      new Set(
+        approvals
+          .map((approval) => approval.approver_role?.trim())
+          .filter((role): role is string => Boolean(role)),
+      ),
+    ).sort((left, right) => left.localeCompare(right)),
+  ];
 
   const getStatusIcon = (status: string) => {
     switch (status) {
@@ -180,17 +104,39 @@ export function ApprovalHistory() {
     }
   };
 
-  const handleExport = () => {
-    alert('Export functionality would download approval history as CSV/Excel');
+  const handleExport = async () => {
+    const query = new URLSearchParams();
+    if (searchTerm.trim()) {
+      query.set("search", searchTerm.trim());
+    }
+    if (statusFilter !== "All") {
+      query.set("status", statusFilter);
+    }
+    if (roleFilter !== "All") {
+      query.set("role", roleFilter);
+    }
+    query.set("format", "csv");
+    try {
+      await triggerUrlDownload(buildApprovalHistoryExportPath(query));
+      setErrorMessage("");
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : "Unable to download approval history export.");
+    }
   };
 
   return (
-    <div className="p-6 bg-[#e8f5f0] min-h-screen">
+    <div className="bg-[#e8f5f0] p-6">
       {/* Header */}
       <div className="mb-6">
         <h1 className="text-3xl font-bold text-gray-800 mb-2">Approval History</h1>
         <p className="text-gray-600">Complete audit trail of all approval actions across submissions</p>
       </div>
+
+      {errorMessage && (
+        <div className="mb-4 rounded bg-red-50 px-4 py-3 text-sm text-red-700">
+          {errorMessage}
+        </div>
+      )}
 
       {/* Stats Cards */}
       <div className="grid grid-cols-4 gap-4 mb-6">

@@ -1,378 +1,200 @@
-import { useState, useEffect } from 'react';
-import { Link, useSearchParams } from 'react-router';
-import { Search, Filter, Calendar, FileText, AlertCircle, CheckCircle, Clock, XCircle, Eye, Download, RotateCcw } from 'lucide-react';
+import { useEffect, useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router";
+import { Download, Eye, Filter, RotateCcw, Search } from "lucide-react";
 
-type Submission = {
-  id: string;
-  submission_id: string;
-  report_id: string;
-  report_name: string;
-  payor: string;
-  state: string;
-  lob: string;
-  regulatory_body: string;
-  frequency: string;
-  period_start: string;
-  period_end: string;
-  workflow_state: string;
-  internal_data_ready: string;
-  idd: string;
-  due_to_plan: string;
-  due_to_state: string;
-  submitted_date: string | null;
-  assigned_analyst: string;
-  risk_level: 'OVERDUE' | 'AT_RISK' | 'NORMAL' | 'COMPLETED';
-  days_until_due: number;
-  created_at: string;
-  updated_at: string;
-};
+import { fetchDashboard, fetchSubmissions } from "../lib/rrlmsApi";
+import {
+  displayWorkflowState,
+  formatReportingPeriod,
+  type DashboardData,
+  type SubmissionListItem,
+} from "../lib/rrlmsModels";
+import {
+  formatSlaStatus,
+  getSlaBadgeClass,
+  getSubmissionOverallSlaStatus,
+  isSubmissionAtRisk,
+  isSubmissionOverdue,
+} from "../lib/submissionSla";
+import { TableSkeleton } from "../components/ui/skeleton";
+
+type QueueMode = "ALL" | "OVERDUE" | "AT_RISK" | "NEEDS_APPROVAL" | "MY_WORK";
+
+function downloadCsv(rows: SubmissionListItem[]) {
+  const headers = [
+    "Submission ID",
+    "Report Name",
+    "State",
+    "LOB",
+    "Workflow State",
+    "Current Step",
+    "Current Owner",
+    "Submission SLA",
+    "Approval SLA",
+    "Task SLA",
+    "Next Due",
+    "Due To State",
+    "Alerts",
+    "Lifecycle Flagged",
+    "Lifecycle Flag Reason",
+  ];
+
+  const values = rows.map((submission) => [
+    submission.submission_id,
+    submission.report_name,
+    submission.state,
+    submission.lob,
+    submission.workflow_state,
+    submission.current_step_name,
+    submission.current_owner_name,
+    submission.submission_sla_status,
+    submission.approval_sla_status,
+    submission.task_sla_status,
+    submission.next_due_at ?? "",
+    submission.due_to_state,
+    String(submission.alert_count),
+    submission.lifecycle_flagged ? "Yes" : "No",
+    submission.lifecycle_flag_reason,
+  ]);
+
+  const csv = [headers, ...values]
+    .map((row) => row.map((value) => `"${String(value).replaceAll('"', '""')}"`).join(","))
+    .join("\n");
+
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = "rrlms-submission-queue.csv";
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
 
 export function SubmissionQueue() {
   const [searchParams, setSearchParams] = useSearchParams();
-  
-  // Get report_definition_id from URL if present (from Report Catalog link)
-  const reportIdFromUrl = searchParams.get('report_definition_id');
-  
-  const [submissions, setSubmissions] = useState<Submission[]>([
-    {
-      id: '1',
-      submission_id: 'SUB-2026-001',
-      report_id: 'RPT-001',
-      report_name: 'Monthly Enrollment Report',
-      payor: 'Medicaid',
-      state: 'MN',
-      lob: 'Individual',
-      regulatory_body: 'SEC',
-      frequency: 'Monthly',
-      period_start: '2026-01-01',
-      period_end: '2026-01-31',
-      workflow_state: 'ANALYST_PRODUCTION',
-      internal_data_ready: '2026-02-05',
-      idd: '2026-02-10',
-      due_to_plan: '2026-02-12',
-      due_to_state: '2026-02-15',
-      submitted_date: null,
-      assigned_analyst: 'Mike Chen',
-      risk_level: 'NORMAL',
-      days_until_due: 8,
-      created_at: '2026-01-15',
-      updated_at: '2026-02-07',
-    },
-    {
-      id: '2',
-      submission_id: 'SUB-2026-002',
-      report_id: 'RPT-001',
-      report_name: 'Monthly Enrollment Report',
-      payor: 'Medicaid',
-      state: 'MN',
-      lob: 'Individual',
-      regulatory_body: 'SEC',
-      frequency: 'Monthly',
-      period_start: '2026-02-01',
-      period_end: '2026-02-28',
-      workflow_state: 'REGULATORY_REVIEW',
-      internal_data_ready: '2026-03-05',
-      idd: '2026-03-10',
-      due_to_plan: '2026-03-12',
-      due_to_state: '2026-03-15',
-      submitted_date: null,
-      assigned_analyst: 'Emily Davis',
-      risk_level: 'NORMAL',
-      days_until_due: 35,
-      created_at: '2026-02-01',
-      updated_at: '2026-03-08',
-    },
-    {
-      id: '3',
-      submission_id: 'SUB-2026-003',
-      report_id: 'RPT-001',
-      report_name: 'Monthly Enrollment Report',
-      payor: 'Medicaid',
-      state: 'MN',
-      lob: 'Individual',
-      regulatory_body: 'SEC',
-      frequency: 'Monthly',
-      period_start: '2026-03-01',
-      period_end: '2026-03-31',
-      workflow_state: 'BUSINESS_OWNER_REVIEW',
-      internal_data_ready: '2026-04-05',
-      idd: '2026-04-10',
-      due_to_plan: '2026-04-12',
-      due_to_state: '2026-04-15',
-      submitted_date: null,
-      assigned_analyst: 'John Smith',
-      risk_level: 'AT_RISK',
-      days_until_due: 3,
-      created_at: '2026-03-01',
-      updated_at: '2026-04-12',
-    },
-    {
-      id: '4',
-      submission_id: 'SUB-2026-004',
-      report_id: 'RPT-002',
-      report_name: 'Quarterly Financial Summary',
-      payor: 'Medicare',
-      state: 'TX',
-      lob: 'Group',
-      regulatory_body: 'FINRA',
-      frequency: 'Quarterly',
-      period_start: '2026-01-01',
-      period_end: '2026-03-31',
-      workflow_state: 'SUBMITTED',
-      internal_data_ready: '2026-04-10',
-      idd: '2026-04-20',
-      due_to_plan: '2026-04-25',
-      due_to_state: '2026-04-30',
-      submitted_date: '2026-04-28',
-      assigned_analyst: 'Sarah Johnson',
-      risk_level: 'COMPLETED',
-      days_until_due: -2,
-      created_at: '2026-01-01',
-      updated_at: '2026-04-28',
-    },
-    {
-      id: '5',
-      submission_id: 'SUB-2026-005',
-      report_id: 'RPT-003',
-      report_name: 'Annual Compliance Review',
-      payor: 'Exchange',
-      state: 'CA',
-      lob: 'Large Group',
-      regulatory_body: 'CFTC',
-      frequency: 'Annually',
-      period_start: '2025-01-01',
-      period_end: '2025-12-31',
-      workflow_state: 'ANALYST_PRODUCTION',
-      internal_data_ready: '2026-01-20',
-      idd: '2026-01-25',
-      due_to_plan: '2026-01-28',
-      due_to_state: '2026-01-31',
-      submitted_date: null,
-      assigned_analyst: 'Mike Chen',
-      risk_level: 'OVERDUE',
-      days_until_due: -48,
-      created_at: '2025-12-01',
-      updated_at: '2026-01-31',
-    },
-    {
-      id: '6',
-      submission_id: 'SUB-2026-006',
-      report_id: 'RPT-004',
-      report_name: 'Claims Analysis Report',
-      payor: 'Medicaid',
-      state: 'NY',
-      lob: 'Individual',
-      regulatory_body: 'OCC',
-      frequency: 'Monthly',
-      period_start: '2026-01-01',
-      period_end: '2026-01-31',
-      workflow_state: 'SUBMITTED',
-      internal_data_ready: '2026-02-03',
-      idd: '2026-02-07',
-      due_to_plan: '2026-02-08',
-      due_to_state: '2026-02-10',
-      submitted_date: '2026-02-09',
-      assigned_analyst: 'Emily Davis',
-      risk_level: 'COMPLETED',
-      days_until_due: -28,
-      created_at: '2026-01-01',
-      updated_at: '2026-02-09',
-    },
-    {
-      id: '7',
-      submission_id: 'SUB-2026-007',
-      report_id: 'RPT-004',
-      report_name: 'Claims Analysis Report',
-      payor: 'Medicaid',
-      state: 'NY',
-      lob: 'Individual',
-      regulatory_body: 'OCC',
-      frequency: 'Monthly',
-      period_start: '2026-02-01',
-      period_end: '2026-02-28',
-      workflow_state: 'REGULATORY_REVIEW',
-      internal_data_ready: '2026-03-03',
-      idd: '2026-03-07',
-      due_to_plan: '2026-03-08',
-      due_to_state: '2026-03-10',
-      submitted_date: null,
-      assigned_analyst: 'John Smith',
-      risk_level: 'NORMAL',
-      days_until_due: 22,
-      created_at: '2026-02-01',
-      updated_at: '2026-03-05',
-    },
-    {
-      id: '8',
-      submission_id: 'SUB-2026-008',
-      report_id: 'RPT-002',
-      report_name: 'Quarterly Financial Summary',
-      payor: 'Medicare',
-      state: 'TX',
-      lob: 'Group',
-      regulatory_body: 'FINRA',
-      frequency: 'Quarterly',
-      period_start: '2026-04-01',
-      period_end: '2026-06-30',
-      workflow_state: 'ANALYST_PRODUCTION',
-      internal_data_ready: '2026-07-10',
-      idd: '2026-07-20',
-      due_to_plan: '2026-07-25',
-      due_to_state: '2026-07-30',
-      submitted_date: null,
-      assigned_analyst: 'Sarah Johnson',
-      risk_level: 'NORMAL',
-      days_until_due: 132,
-      created_at: '2026-04-01',
-      updated_at: '2026-04-01',
-    },
-  ]);
+  const reportIdFromUrl = searchParams.get("report_definition_id") ?? "";
 
-  // Filter states
-  const [searchTerm, setSearchTerm] = useState('');
-  const [selectedReportId, setSelectedReportId] = useState<string>(reportIdFromUrl || '');
-  const [selectedPayor, setSelectedPayor] = useState('');
-  const [selectedState, setSelectedState] = useState('');
-  const [selectedLob, setSelectedLob] = useState('');
-  const [selectedWorkflowState, setSelectedWorkflowState] = useState('');
-  const [selectedRiskLevel, setSelectedRiskLevel] = useState('');
-  const [showFilters, setShowFilters] = useState(false);
+  const [submissions, setSubmissions] = useState<SubmissionListItem[]>([]);
+  const [dashboard, setDashboard] = useState<DashboardData | null>(null);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [selectedReportId, setSelectedReportId] = useState(reportIdFromUrl);
+  const [selectedPayor, setSelectedPayor] = useState("");
+  const [selectedState, setSelectedState] = useState("");
+  const [selectedLob, setSelectedLob] = useState("");
+  const [selectedWorkflowState, setSelectedWorkflowState] = useState("");
+  const [selectedMode, setSelectedMode] = useState<QueueMode>("ALL");
+  const [showFilters, setShowFilters] = useState(Boolean(reportIdFromUrl));
+  const [errorMessage, setErrorMessage] = useState("");
+  const [isLoading, setIsLoading] = useState(true);
 
-  // Update filter when URL changes
   useEffect(() => {
-    if (reportIdFromUrl) {
-      setSelectedReportId(reportIdFromUrl);
-      setShowFilters(true); // Auto-expand filters when coming from Report Catalog
+    let isMounted = true;
+    setIsLoading(true);
+
+    Promise.all([fetchSubmissions(), fetchDashboard()])
+      .then(([submissionData, dashboardData]) => {
+        if (!isMounted) {
+          return;
+        }
+        setSubmissions(submissionData);
+        setDashboard(dashboardData);
+        setErrorMessage("");
+      })
+      .catch((error: Error) => {
+        if (!isMounted) {
+          return;
+        }
+        setErrorMessage(error.message);
+      })
+      .finally(() => {
+        if (!isMounted) {
+          return;
+        }
+        setIsLoading(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!reportIdFromUrl) {
+      return;
     }
+    setSelectedReportId(reportIdFromUrl);
+    setShowFilters(true);
   }, [reportIdFromUrl]);
 
-  // Clear URL parameter when filter is cleared
-  const handleReportFilterChange = (value: string) => {
-    setSelectedReportId(value);
-    if (!value) {
-      searchParams.delete('report_definition_id');
-      setSearchParams(searchParams);
-    }
-  };
+  const actorName = (dashboard?.auth.actor_name ?? "").trim().toLowerCase();
+  const uniqueReports = useMemo(
+    () =>
+      Array.from(
+        new Map(
+          submissions.map((submission) => [
+            submission.report_id,
+            { id: submission.report_id, name: submission.report_name },
+          ]),
+        ).values(),
+      ),
+    [submissions],
+  );
+  const uniquePayors = useMemo(
+    () => Array.from(new Set(submissions.map((submission) => submission.payor))).sort(),
+    [submissions],
+  );
+  const uniqueStates = useMemo(
+    () => Array.from(new Set(submissions.map((submission) => submission.state))).sort(),
+    [submissions],
+  );
+  const uniqueLobs = useMemo(
+    () => Array.from(new Set(submissions.map((submission) => submission.lob))).sort(),
+    [submissions],
+  );
+  const uniqueWorkflowStates = useMemo(
+    () => Array.from(new Set(submissions.map((submission) => submission.workflow_state))).sort(),
+    [submissions],
+  );
 
-  // Get unique options for filters
-  const uniqueReports = Array.from(new Set(submissions.map(s => ({ id: s.report_id, name: s.report_name }))
-    .map(r => JSON.stringify(r))))
-    .map(str => JSON.parse(str));
-  const uniquePayors = Array.from(new Set(submissions.map(s => s.payor)));
-  const uniqueStates = Array.from(new Set(submissions.map(s => s.state)));
-  const uniqueLobs = Array.from(new Set(submissions.map(s => s.lob)));
-  const uniqueWorkflowStates = [
-    'ANALYST_PRODUCTION',
-    'REGULATORY_REVIEW',
-    'BUSINESS_OWNER_REVIEW',
-    'PLAN_APPROVAL',
-    'SUBMITTED',
-    'CLOSED'
-  ];
+  const filteredSubmissions = useMemo(
+    () =>
+      submissions.filter((submission) => {
+        const matchesSearch =
+          searchTerm === "" ||
+          submission.submission_id.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          submission.report_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          submission.current_owner_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          submission.current_step_name.toLowerCase().includes(searchTerm.toLowerCase());
 
-  // Filter submissions
-  const filteredSubmissions = submissions.filter(sub => {
-    const matchesSearch = 
-      searchTerm === '' ||
-      sub.submission_id.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      sub.report_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      sub.assigned_analyst.toLowerCase().includes(searchTerm.toLowerCase());
-    
-    const matchesReport = selectedReportId === '' || sub.report_id === selectedReportId;
-    const matchesPayor = selectedPayor === '' || sub.payor === selectedPayor;
-    const matchesState = selectedState === '' || sub.state === selectedState;
-    const matchesLob = selectedLob === '' || sub.lob === selectedLob;
-    const matchesWorkflowState = selectedWorkflowState === '' || sub.workflow_state === selectedWorkflowState;
-    const matchesRiskLevel = selectedRiskLevel === '' || sub.risk_level === selectedRiskLevel;
+        const matchesMode =
+          selectedMode === "ALL" ||
+          (selectedMode === "OVERDUE" && isSubmissionOverdue(submission)) ||
+          (selectedMode === "AT_RISK" && isSubmissionAtRisk(submission)) ||
+          (selectedMode === "NEEDS_APPROVAL" && submission.pending_approval_count > 0) ||
+          (selectedMode === "MY_WORK" && actorName !== "" && submission.current_owner_name.trim().toLowerCase() === actorName);
 
-    return matchesSearch && matchesReport && matchesPayor && matchesState && 
-           matchesLob && matchesWorkflowState && matchesRiskLevel;
-  });
-
-  // Calculate stats
-  const totalSubmissions = filteredSubmissions.length;
-  const overdueCount = filteredSubmissions.filter(s => s.risk_level === 'OVERDUE').length;
-  const atRiskCount = filteredSubmissions.filter(s => s.risk_level === 'AT_RISK').length;
-  const completedCount = filteredSubmissions.filter(s => s.risk_level === 'COMPLETED').length;
-  const activeCount = filteredSubmissions.filter(s => s.workflow_state !== 'SUBMITTED' && s.workflow_state !== 'CLOSED').length;
-
-  const clearAllFilters = () => {
-    setSearchTerm('');
-    setSelectedReportId('');
-    setSelectedPayor('');
-    setSelectedState('');
-    setSelectedLob('');
-    setSelectedWorkflowState('');
-    setSelectedRiskLevel('');
-    searchParams.delete('report_definition_id');
-    setSearchParams(searchParams);
-  };
-
-  const getWorkflowStateIcon = (state: string) => {
-    switch (state) {
-      case 'ANALYST_PRODUCTION': return <FileText className="w-4 h-4" />;
-      case 'REGULATORY_REVIEW': return <Eye className="w-4 h-4" />;
-      case 'BUSINESS_OWNER_REVIEW': return <CheckCircle className="w-4 h-4" />;
-      case 'PLAN_APPROVAL': return <CheckCircle className="w-4 h-4" />;
-      case 'SUBMITTED': return <CheckCircle className="w-4 h-4" />;
-      case 'CLOSED': return <XCircle className="w-4 h-4" />;
-      default: return <Clock className="w-4 h-4" />;
-    }
-  };
-
-  const getWorkflowStateColor = (state: string) => {
-    switch (state) {
-      case 'ANALYST_PRODUCTION': return 'bg-blue-100 text-blue-800';
-      case 'REGULATORY_REVIEW': return 'bg-purple-100 text-purple-800';
-      case 'BUSINESS_OWNER_REVIEW': return 'bg-yellow-100 text-yellow-800';
-      case 'PLAN_APPROVAL': return 'bg-orange-100 text-orange-800';
-      case 'SUBMITTED': return 'bg-green-100 text-green-800';
-      case 'CLOSED': return 'bg-gray-100 text-gray-800';
-      default: return 'bg-gray-100 text-gray-800';
-    }
-  };
-
-  const getRiskBadge = (risk: string, daysUntilDue: number) => {
-    switch (risk) {
-      case 'OVERDUE':
         return (
-          <div className="flex items-center gap-1">
-            <AlertCircle className="w-4 h-4 text-red-600" />
-            <span className="px-2 py-1 text-xs font-semibold rounded-full bg-red-100 text-red-800">
-              Overdue ({Math.abs(daysUntilDue)}d)
-            </span>
-          </div>
+          matchesSearch &&
+          matchesMode &&
+          (selectedReportId === "" || submission.report_id === selectedReportId) &&
+          (selectedPayor === "" || submission.payor === selectedPayor) &&
+          (selectedState === "" || submission.state === selectedState) &&
+          (selectedLob === "" || submission.lob === selectedLob) &&
+          (selectedWorkflowState === "" || submission.workflow_state === selectedWorkflowState)
         );
-      case 'AT_RISK':
-        return (
-          <div className="flex items-center gap-1">
-            <AlertCircle className="w-4 h-4 text-orange-600" />
-            <span className="px-2 py-1 text-xs font-semibold rounded-full bg-orange-100 text-orange-800">
-              At Risk ({daysUntilDue}d)
-            </span>
-          </div>
-        );
-      case 'COMPLETED':
-        return (
-          <div className="flex items-center gap-1">
-            <CheckCircle className="w-4 h-4 text-green-600" />
-            <span className="px-2 py-1 text-xs font-semibold rounded-full bg-green-100 text-green-800">
-              Completed
-            </span>
-          </div>
-        );
-      default:
-        return (
-          <div className="flex items-center gap-1">
-            <Clock className="w-4 h-4 text-gray-600" />
-            <span className="px-2 py-1 text-xs font-semibold rounded-full bg-gray-100 text-gray-800">
-              Normal ({daysUntilDue}d)
-            </span>
-          </div>
-        );
-    }
-  };
+      }),
+    [
+      actorName,
+      searchTerm,
+      selectedLob,
+      selectedMode,
+      selectedPayor,
+      selectedReportId,
+      selectedState,
+      selectedWorkflowState,
+      submissions,
+    ],
+  );
 
   const activeFiltersCount = [
     selectedReportId,
@@ -380,316 +202,326 @@ export function SubmissionQueue() {
     selectedState,
     selectedLob,
     selectedWorkflowState,
-    selectedRiskLevel
-  ].filter(f => f !== '').length;
+    selectedMode !== "ALL" ? selectedMode : "",
+  ].filter(Boolean).length;
+
+  function handleReportFilterChange(value: string) {
+    setSelectedReportId(value);
+    const nextParams = new URLSearchParams(searchParams);
+    if (value) {
+      nextParams.set("report_definition_id", value);
+    } else {
+      nextParams.delete("report_definition_id");
+    }
+    setSearchParams(nextParams);
+  }
+
+  function clearAllFilters() {
+    setSearchTerm("");
+    setSelectedReportId("");
+    setSelectedPayor("");
+    setSelectedState("");
+    setSelectedLob("");
+    setSelectedWorkflowState("");
+    setSelectedMode("ALL");
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete("report_definition_id");
+    setSearchParams(nextParams);
+  }
 
   return (
-    <div className="p-6 bg-[#e8f5f0] min-h-screen">
-      {/* Header */}
+    <div className="bg-[#e8f5f0] p-6">
       <div className="mb-6">
-        <h1 className="text-3xl font-bold text-gray-800 mb-2">Submission Queue</h1>
-        <p className="text-gray-600">Track and manage regulatory submission instances</p>
+        <h1 className="mb-2 text-3xl font-bold text-gray-800">Submission Queue</h1>
+        <p className="text-gray-600">Track where each report sits, who owns the next step, and which SLAs need attention.</p>
       </div>
 
-      {/* Stats Cards */}
-      <div className="grid grid-cols-5 gap-4 mb-6">
-        <div className="bg-white rounded-lg p-4 shadow-sm">
-          <div className="text-sm text-gray-600 mb-1">Total Submissions</div>
-          <div className="text-2xl font-bold text-gray-800">{totalSubmissions}</div>
+      {errorMessage && (
+        <div className="mb-4 rounded bg-red-50 px-4 py-3 text-sm text-red-700">
+          {errorMessage}
         </div>
-        <div className="bg-white rounded-lg p-4 shadow-sm">
-          <div className="text-sm text-gray-600 mb-1">Active</div>
-          <div className="text-2xl font-bold text-blue-600">{activeCount}</div>
+      )}
+
+      <div className="mb-6 grid gap-4 md:grid-cols-5">
+        <div className="rounded-lg bg-white p-4 shadow-sm">
+          <div className="text-sm text-gray-600">Total Visible</div>
+          <div className="mt-1 text-2xl font-bold text-gray-800">{filteredSubmissions.length}</div>
         </div>
-        <div className="bg-white rounded-lg p-4 shadow-sm">
-          <div className="text-sm text-gray-600 mb-1">Overdue</div>
-          <div className="text-2xl font-bold text-red-600">{overdueCount}</div>
+        <div className="rounded-lg bg-white p-4 shadow-sm">
+          <div className="text-sm text-gray-600">My Work</div>
+          <div className="mt-1 text-2xl font-bold text-[#2d8b5f]">
+            {filteredSubmissions.filter((submission) => submission.current_owner_name.trim().toLowerCase() === actorName).length}
+          </div>
         </div>
-        <div className="bg-white rounded-lg p-4 shadow-sm">
-          <div className="text-sm text-gray-600 mb-1">At Risk</div>
-          <div className="text-2xl font-bold text-orange-600">{atRiskCount}</div>
+        <div className="rounded-lg bg-white p-4 shadow-sm">
+          <div className="text-sm text-gray-600">Overdue</div>
+          <div className="mt-1 text-2xl font-bold text-red-600">
+            {filteredSubmissions.filter(isSubmissionOverdue).length}
+          </div>
         </div>
-        <div className="bg-white rounded-lg p-4 shadow-sm">
-          <div className="text-sm text-gray-600 mb-1">Completed</div>
-          <div className="text-2xl font-bold text-green-600">{completedCount}</div>
+        <div className="rounded-lg bg-white p-4 shadow-sm">
+          <div className="text-sm text-gray-600">At Risk</div>
+          <div className="mt-1 text-2xl font-bold text-amber-600">
+            {filteredSubmissions.filter(isSubmissionAtRisk).length}
+          </div>
+        </div>
+        <div className="rounded-lg bg-white p-4 shadow-sm">
+          <div className="text-sm text-gray-600">Need Approval</div>
+          <div className="mt-1 text-2xl font-bold text-blue-600">
+            {filteredSubmissions.filter((submission) => submission.pending_approval_count > 0).length}
+          </div>
         </div>
       </div>
 
-      {/* Search and Filter Bar */}
-      <div className="bg-white rounded-lg shadow-sm p-4 mb-6">
-        <div className="flex justify-between items-center gap-4 mb-4">
-          <div className="flex-1 flex gap-4">
-            {/* Search */}
-            <div className="relative flex-1 max-w-md">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+      <div className="mb-6 rounded-lg bg-white p-4 shadow-sm">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-1 flex-wrap gap-4">
+            <div className="relative min-w-[16rem] flex-1">
+              <Search className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
               <input
                 type="text"
-                placeholder="Search by ID, report name, or analyst..."
+                placeholder="Search by submission, report, owner, or current step..."
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2d8b5f] focus:border-[#2d8b5f]"
+                onChange={(event) => setSearchTerm(event.target.value)}
+                className="w-full rounded-md border border-gray-300 py-2 pl-10 pr-4 focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
               />
             </div>
 
-            {/* Filter Toggle */}
             <button
-              onClick={() => setShowFilters(!showFilters)}
-              className={`px-4 py-2 rounded-md flex items-center gap-2 ${
-                showFilters || activeFiltersCount > 0
-                  ? 'bg-[#2d8b5f] text-white'
-                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-              }`}
+              onClick={() => setShowFilters((value) => !value)}
+              className={`rounded-md px-4 py-2 ${showFilters || activeFiltersCount > 0 ? "bg-[#2d8b5f] text-white" : "bg-gray-100 text-gray-700"}`}
             >
-              <Filter className="w-4 h-4" />
-              Filters {activeFiltersCount > 0 && `(${activeFiltersCount})`}
+              <span className="flex items-center gap-2">
+                <Filter className="h-4 w-4" />
+                Filters {activeFiltersCount > 0 && `(${activeFiltersCount})`}
+              </span>
             </button>
 
             {activeFiltersCount > 0 && (
               <button
                 onClick={clearAllFilters}
-                className="px-4 py-2 bg-gray-100 text-gray-700 rounded-md hover:bg-gray-200 flex items-center gap-2"
+                className="rounded-md bg-gray-100 px-4 py-2 text-gray-700"
               >
-                <RotateCcw className="w-4 h-4" />
-                Clear All
+                <span className="flex items-center gap-2">
+                  <RotateCcw className="h-4 w-4" />
+                  Clear All
+                </span>
               </button>
             )}
           </div>
 
-          {/* Export Button */}
-          <button className="px-4 py-2 bg-gray-600 text-white rounded-md hover:bg-gray-700 flex items-center gap-2">
-            <Download className="w-4 h-4" />
-            Export
+          <button
+            onClick={() => downloadCsv(filteredSubmissions)}
+            className="rounded-md bg-gray-600 px-4 py-2 text-white"
+          >
+            <span className="flex items-center gap-2">
+              <Download className="h-4 w-4" />
+              Export
+            </span>
           </button>
         </div>
 
-        {/* Expanded Filters */}
+        <div className="mb-4 flex flex-wrap gap-2 border-b border-gray-200 pb-4">
+          {[
+            ["ALL", "All"],
+            ["MY_WORK", "My Work"],
+            ["NEEDS_APPROVAL", "Needs Approval"],
+            ["OVERDUE", "Overdue"],
+            ["AT_RISK", "At Risk"],
+          ].map(([value, label]) => (
+            <button
+              key={value}
+              onClick={() => setSelectedMode(value as QueueMode)}
+              className={`rounded-full px-3 py-1.5 text-sm font-medium ${
+                selectedMode === value ? "bg-[#2d8b5f] text-white" : "bg-gray-100 text-gray-700"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
         {showFilters && (
-          <div className="grid grid-cols-3 gap-4 pt-4 border-t border-gray-200">
-            {/* Report Filter */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Report
-              </label>
-              <select
-                value={selectedReportId}
-                onChange={(e) => handleReportFilterChange(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2d8b5f] focus:border-[#2d8b5f]"
-              >
-                <option value="">All Reports</option>
-                {uniqueReports.map(report => (
-                  <option key={report.id} value={report.id}>
-                    {report.id} - {report.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+          <div className="grid gap-4 md:grid-cols-5">
+            <select
+              title="Filter by report"
+              value={selectedReportId}
+              onChange={(event) => handleReportFilterChange(event.target.value)}
+              className="rounded-md border border-gray-300 px-3 py-2 focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+            >
+              <option value="">All Reports</option>
+              {uniqueReports.map((report) => (
+                <option key={report.id} value={report.id}>
+                  {report.id} - {report.name}
+                </option>
+              ))}
+            </select>
 
-            {/* Payor Filter */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Payor
-              </label>
-              <select
-                value={selectedPayor}
-                onChange={(e) => setSelectedPayor(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2d8b5f] focus:border-[#2d8b5f]"
-              >
-                <option value="">All Payors</option>
-                {uniquePayors.map(payor => (
-                  <option key={payor} value={payor}>{payor}</option>
-                ))}
-              </select>
-            </div>
+            <select
+              title="Filter by payor"
+              value={selectedPayor}
+              onChange={(event) => setSelectedPayor(event.target.value)}
+              className="rounded-md border border-gray-300 px-3 py-2 focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+            >
+              <option value="">All Payors</option>
+              {uniquePayors.map((payor) => (
+                <option key={payor} value={payor}>
+                  {payor}
+                </option>
+              ))}
+            </select>
 
-            {/* State Filter */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                State
-              </label>
-              <select
-                value={selectedState}
-                onChange={(e) => setSelectedState(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2d8b5f] focus:border-[#2d8b5f]"
-              >
-                <option value="">All States</option>
-                {uniqueStates.map(state => (
-                  <option key={state} value={state}>{state}</option>
-                ))}
-              </select>
-            </div>
+            <select
+              title="Filter by state"
+              value={selectedState}
+              onChange={(event) => setSelectedState(event.target.value)}
+              className="rounded-md border border-gray-300 px-3 py-2 focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+            >
+              <option value="">All States</option>
+              {uniqueStates.map((state) => (
+                <option key={state} value={state}>
+                  {state}
+                </option>
+              ))}
+            </select>
 
-            {/* LOB Filter */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Line of Business
-              </label>
-              <select
-                value={selectedLob}
-                onChange={(e) => setSelectedLob(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2d8b5f] focus:border-[#2d8b5f]"
-              >
-                <option value="">All LOBs</option>
-                {uniqueLobs.map(lob => (
-                  <option key={lob} value={lob}>{lob}</option>
-                ))}
-              </select>
-            </div>
+            <select
+              title="Filter by lob"
+              value={selectedLob}
+              onChange={(event) => setSelectedLob(event.target.value)}
+              className="rounded-md border border-gray-300 px-3 py-2 focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+            >
+              <option value="">All LOBs</option>
+              {uniqueLobs.map((lob) => (
+                <option key={lob} value={lob}>
+                  {lob}
+                </option>
+              ))}
+            </select>
 
-            {/* Workflow State Filter */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Workflow State
-              </label>
-              <select
-                value={selectedWorkflowState}
-                onChange={(e) => setSelectedWorkflowState(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2d8b5f] focus:border-[#2d8b5f]"
-              >
-                <option value="">All States</option>
-                {uniqueWorkflowStates.map(state => (
-                  <option key={state} value={state}>{state.replace(/_/g, ' ')}</option>
-                ))}
-              </select>
-            </div>
-
-            {/* Risk Level Filter */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Risk Level
-              </label>
-              <select
-                value={selectedRiskLevel}
-                onChange={(e) => setSelectedRiskLevel(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2d8b5f] focus:border-[#2d8b5f]"
-              >
-                <option value="">All Risk Levels</option>
-                <option value="OVERDUE">Overdue</option>
-                <option value="AT_RISK">At Risk</option>
-                <option value="NORMAL">Normal</option>
-                <option value="COMPLETED">Completed</option>
-              </select>
-            </div>
+            <select
+              title="Filter by workflow state"
+              value={selectedWorkflowState}
+              onChange={(event) => setSelectedWorkflowState(event.target.value)}
+              className="rounded-md border border-gray-300 px-3 py-2 focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+            >
+              <option value="">All Workflow States</option>
+              {uniqueWorkflowStates.map((state) => (
+                <option key={state} value={state}>
+                  {displayWorkflowState(state)}
+                </option>
+              ))}
+            </select>
           </div>
         )}
       </div>
 
-      {/* Submissions Table */}
-      <div className="bg-white rounded-lg shadow-sm overflow-hidden">
+      <div className="overflow-hidden rounded-lg bg-white shadow-sm">
         <div className="overflow-x-auto">
           <table className="w-full">
-            <thead className="bg-gray-50 border-b border-gray-200">
+            <thead className="border-b border-gray-200 bg-gray-50">
               <tr>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Submission ID
-                </th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Report
-                </th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Period
-                </th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Workflow State
-                </th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Key Dates
-                </th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Assigned Analyst
-                </th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Status
-                </th>
-                <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Actions
-                </th>
+                <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">Submission</th>
+                <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">Period</th>
+                <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">Current Step</th>
+                <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">Owner</th>
+                <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">Due Date</th>
+                <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">Status</th>
               </tr>
             </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
-              {filteredSubmissions.length === 0 ? (
+            <tbody className="divide-y divide-gray-200">
+              {isLoading ? (
                 <tr>
-                  <td colSpan={8} className="px-6 py-12 text-center text-gray-500">
+                  <td colSpan={6} className="px-6 py-2">
+                    <TableSkeleton rows={8} columns={6} />
+                  </td>
+                </tr>
+              ) : filteredSubmissions.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-6 py-12 text-center text-gray-500">
                     No submissions found. Try adjusting your filters.
                   </td>
                 </tr>
               ) : (
-                filteredSubmissions.map((submission) => (
-                  <tr
-                    key={submission.id}
-                    className={`hover:bg-gray-50 ${
-                      submission.risk_level === 'OVERDUE' ? 'bg-red-50' : ''
-                    }`}
-                  >
-                    <td className="px-4 py-4 whitespace-nowrap">
-                      <div className="text-sm font-medium text-gray-900">
-                        {submission.submission_id}
-                      </div>
-                      <div className="text-xs text-gray-500">{submission.report_id}</div>
-                    </td>
-                    <td className="px-4 py-4">
-                      <div className="text-sm font-medium text-gray-900">
-                        {submission.report_name}
-                      </div>
-                      <div className="text-xs text-gray-500">
-                        {submission.payor} • {submission.state} • {submission.lob}
-                      </div>
-                    </td>
-                    <td className="px-4 py-4 whitespace-nowrap">
-                      <div className="text-sm text-gray-900">{submission.period_start}</div>
-                      <div className="text-xs text-gray-500">to {submission.period_end}</div>
-                    </td>
-                    <td className="px-4 py-4 whitespace-nowrap">
-                      <span className={`px-2 py-1 text-xs font-semibold rounded-full flex items-center gap-1 w-fit ${getWorkflowStateColor(submission.workflow_state)}`}>
-                        {getWorkflowStateIcon(submission.workflow_state)}
-                        {submission.workflow_state.replace(/_/g, ' ')}
-                      </span>
-                    </td>
-                    <td className="px-4 py-4 text-sm text-gray-700">
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs text-gray-500 w-20">IDD:</span>
-                          <span className="font-medium">{submission.idd}</span>
+                filteredSubmissions.map((submission) => {
+                  const overallSlaStatus = getSubmissionOverallSlaStatus(submission);
+                  const isOverdue = isSubmissionOverdue(submission);
+                  const isAtRisk = isSubmissionAtRisk(submission);
+
+                  return (
+                    <tr
+                      key={submission.id}
+                      data-testid={`submission-queue-row-${submission.id}`}
+                      className={isOverdue ? "bg-red-50 hover:bg-red-100/50" : "hover:bg-gray-50"}
+                    >
+                      <td className="px-4 py-3 text-sm">
+                        <Link
+                          to={`/submission/${submission.id}`}
+                          className="font-medium text-blue-600 hover:text-blue-800 hover:underline"
+                        >
+                          {submission.submission_id}
+                        </Link>
+                        <div className="mt-0.5 text-xs text-gray-500">{submission.report_name}</div>
+                        {submission.lifecycle_flagged ? (
+                          <div className="mt-1">
+                            <span className="inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                              Lifecycle Flag: {submission.lifecycle_flag_reason || "Tracked"}
+                            </span>
+                          </div>
+                        ) : null}
+                      </td>
+                      <td className="px-4 py-3 text-sm text-gray-700">
+                        {formatReportingPeriod(submission)}
+                      </td>
+                      <td className="px-4 py-3 text-sm">
+                        <div className="font-medium text-gray-900">
+                          {submission.current_step_name || displayWorkflowState(submission.workflow_state)}
                         </div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs text-gray-500 w-20">Due to State:</span>
-                          <span className="font-medium">{submission.due_to_state}</span>
+                      </td>
+                      <td className="px-4 py-3 text-sm text-gray-700">
+                        {submission.current_owner_name || submission.assigned_analyst || "-"}
+                      </td>
+                      <td className="px-4 py-3 text-sm">
+                        <div className={`font-medium ${isOverdue ? "text-red-700" : isAtRisk ? "text-amber-700" : "text-gray-700"}`}>
+                          {submission.next_due_at ?? submission.due_to_state}
                         </div>
-                      </div>
-                    </td>
-                    <td className="px-4 py-4 whitespace-nowrap text-sm text-gray-700">
-                      {submission.assigned_analyst}
-                    </td>
-                    <td className="px-4 py-4 whitespace-nowrap">
-                      {getRiskBadge(submission.risk_level, submission.days_until_due)}
-                    </td>
-                    <td className="px-4 py-4 whitespace-nowrap text-sm text-right">
-                      <Link
-                        to={`/submission/${submission.id}`}
-                        className="px-3 py-1.5 bg-blue-500 text-white rounded hover:bg-blue-600 inline-flex items-center gap-1.5 text-xs font-medium"
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                        View Details
-                      </Link>
-                    </td>
-                  </tr>
-                ))
+                      </td>
+                      <td className="px-4 py-3 text-sm">
+                        <div className="space-y-2">
+                          <div>
+                            <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${getSlaBadgeClass(overallSlaStatus)}`}>
+                              Overall {formatSlaStatus(overallSlaStatus)}
+                            </span>
+                          </div>
+                          <div className="space-y-1">
+                            <div className="flex items-center gap-2">
+                              <span className="w-20 text-xs text-gray-500">Submission:</span>
+                              <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${getSlaBadgeClass(submission.submission_sla_status)}`}>
+                                {formatSlaStatus(submission.submission_sla_status)}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="w-20 text-xs text-gray-500">Approval:</span>
+                              <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${getSlaBadgeClass(submission.approval_sla_status)}`}>
+                                {formatSlaStatus(submission.approval_sla_status)}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="w-20 text-xs text-gray-500">Task:</span>
+                              <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${getSlaBadgeClass(submission.task_sla_status)}`}>
+                                {formatSlaStatus(submission.task_sla_status)}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
         </div>
-
-        {/* Pagination placeholder */}
-        {filteredSubmissions.length > 0 && (
-          <div className="px-6 py-4 border-t border-gray-200 flex items-center justify-between">
-            <div className="text-sm text-gray-700">
-              Showing <span className="font-medium">{filteredSubmissions.length}</span> of{' '}
-              <span className="font-medium">{submissions.length}</span> submissions
-            </div>
-            <div className="text-sm text-gray-500">
-              Pagination coming soon
-            </div>
-          </div>
-        )}
       </div>
     </div>
   );

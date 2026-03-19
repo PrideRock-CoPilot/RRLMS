@@ -10,4 +10,5 @@ export { ApprovalHistory } from "./ApprovalHistory";
 export { AuditLog } from "./AuditLog";
 export { AdminConfig } from "./AdminConfig";
 export { EmailTemplates } from "./EmailTemplates";
+export { ErrorPage } from "./ErrorPage";
 export { NotFound } from "./NotFound";

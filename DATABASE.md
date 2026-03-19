@@ -1,7 +1,18 @@
 # RRLMS Database Documentation
 
 ## Overview
-The RRLMS (Regulatory Reporting Lifecycle Management System) uses SQLite as a lightweight database solution that can be easily migrated to Databricks SQL or Delta Lake for production use.
+The RRLMS (Regulatory Reporting Lifecycle Management System) now runs on a Python backend that can use SQLite for local development and Databricks SQL in the target environment.
+
+## Query Organization
+
+Production backend data-access queries now live under `backend/app/sql/queries/`.
+
+- Each insert, update, and select statement is stored in its own `.sql` file.
+- Query files are grouped by backend domain such as `reports`, `submissions`, `config`, `audit`, `email`, and `analytics`.
+- Shared persistence templates live in `backend/app/sql/queries/shared/`.
+- Python repositories load these query files through `backend/app/sql/query_store.py` instead of embedding operational SQL inline.
+
+This document still contains schema notes below, but the production source of truth for backend query organization is the `backend/app/sql/` tree. The legacy Node/SQLite prototype has been archived under `FIGMA/server/` and is no longer part of the runtime path.
 
 ## Database Architecture
 
@@ -13,247 +24,88 @@ The RRLMS (Regulatory Reporting Lifecycle Management System) uses SQLite as a li
 - **Timestamps**: Automatic created_at and updated_at tracking
 
 ## Database Schema
+The legacy, unprefixed schema examples that previously appeared in this document were prototype-era notes and are not the correct deployment target for the current Python backend.
 
-### Core Tables
+For Databricks deployment, every application-owned table must use the `RRLMS_` prefix.
 
-#### users
-Stores system users with role-based access control.
+The application runtime should not create or alter these tables in Databricks. Create them manually before startup and run the app with `RRLMS_BOOTSTRAP_SCHEMA_ON_STARTUP=false`.
+
+Example:
+
+- Correct: `main.rrlms.RRLMS_USERS`
+- Incorrect: `main.rrlms.users`
+
+This prefix rule is already enforced by the backend schema code and generated DDL. The documentation here now matches that source of truth.
+
+### Schema Source Of Truth
+
+- Runtime bootstrap schema: `backend/app/sql/bootstrap.py`
+- Canonical table constants: `backend/app/sql/table_names.py`
+- Generated Databricks DDL: `backend/app/sql/ddl/create_all_tables.sql`
+- DDL refresh script: `python scripts/generate_schema_sql.py --catalog <catalog> --schema <schema>`
+
+If you are provisioning Databricks directly, use `backend/app/sql/ddl/create_all_tables.sql` instead of recreating table statements from this markdown.
+
+### Current Application-Owned Tables
+
+#### Identity And Access
+
+- `RRLMS_USERS`
+- `RRLMS_ROLE_SCOPES`
+- `RRLMS_ROLE_ASSIGNMENTS`
+- `RRLMS_ACCESS_REQUESTS`
+- `RRLMS_USER_AGREEMENTS`
+- `RRLMS_USER_AGREEMENT_ACCEPTANCE`
+
+#### Configuration And Notifications
+
+- `RRLMS_CONFIG_VALUES`
+- `RRLMS_SLA_PROFILES`
+- `RRLMS_HOLIDAYS`
+- `RRLMS_NOTIFICATION_RULES`
+- `RRLMS_NOTIFICATION_EVENTS`
+- `RRLMS_EMAIL_TEMPLATES`
+
+#### Report Catalog
+
+- `RRLMS_REPORT_DEFINITIONS`
+- `RRLMS_REPORT_LAYOUT_TEMPLATES`
+- `RRLMS_REPORT_SQL_QUERIES`
+- `RRLMS_REPORT_STORAGE_LINKS`
+- `RRLMS_REPORT_NOTES`
+- `RRLMS_REPORT_COMMENTS`
+
+#### Submission Operations
+
+- `RRLMS_SUBMISSION_INSTANCES`
+- `RRLMS_SUBMISSION_TASKS`
+- `RRLMS_SUBMISSION_ARTIFACTS`
+- `RRLMS_SUBMISSION_APPROVALS`
+- `RRLMS_SUBMISSION_ACTIONS`
+- `RRLMS_SUBMISSION_COMMENTS`
+- `RRLMS_SUBMISSION_ACTIVITY`
+
+#### Audit And Exports
+
+- `RRLMS_AUDIT_LOG`
+- `RRLMS_EXPORT_JOBS`
+- `RRLMS_EXPORT_ARTIFACTS`
+
+### Databricks Creation Path
+
+Use the checked-in generated DDL when creating the schema in Databricks:
+
 ```sql
-CREATE TABLE users (
-  id TEXT PRIMARY KEY,
-  name TEXT NOT NULL,
-  email TEXT NOT NULL UNIQUE,
-  role TEXT NOT NULL CHECK(role IN ('ADMIN', 'MANAGER', 'ANALYST', 'REVIEWER')),
-  is_active INTEGER DEFAULT 1,
-  created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-  updated_at TEXT DEFAULT CURRENT_TIMESTAMP
-)
+CREATE SCHEMA IF NOT EXISTS main.rrlms;
+
+CREATE TABLE IF NOT EXISTS main.rrlms.RRLMS_USERS (...);
+CREATE TABLE IF NOT EXISTS main.rrlms.RRLMS_REPORT_DEFINITIONS (...);
+CREATE TABLE IF NOT EXISTS main.rrlms.RRLMS_SUBMISSION_INSTANCES (...);
 ```
 
-### Configuration Tables (Slowly Changing Dimensions)
+The full statement set lives in `backend/app/sql/ddl/create_all_tables.sql` and is generated from `backend/app/sql/bootstrap.py`.
 
-#### payors
-```sql
-CREATE TABLE payors (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  name TEXT NOT NULL,
-  start_date TEXT NOT NULL,
-  end_date TEXT,
-  is_active INTEGER DEFAULT 1,
-  created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-  updated_at TEXT DEFAULT CURRENT_TIMESTAMP
-)
-```
-
-#### states
-```sql
-CREATE TABLE states (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  code TEXT NOT NULL,
-  name TEXT NOT NULL,
-  start_date TEXT NOT NULL,
-  end_date TEXT,
-  is_active INTEGER DEFAULT 1,
-  created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-  updated_at TEXT DEFAULT CURRENT_TIMESTAMP
-)
-```
-
-#### lobs
-```sql
-CREATE TABLE lobs (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  name TEXT NOT NULL,
-  start_date TEXT NOT NULL,
-  end_date TEXT,
-  is_active INTEGER DEFAULT 1,
-  created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-  updated_at TEXT DEFAULT CURRENT_TIMESTAMP
-)
-```
-
-#### regulatory_bodies
-```sql
-CREATE TABLE regulatory_bodies (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  name TEXT NOT NULL,
-  start_date TEXT NOT NULL,
-  end_date TEXT,
-  is_active INTEGER DEFAULT 1,
-  created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-  updated_at TEXT DEFAULT CURRENT_TIMESTAMP
-)
-```
-
-#### sla_profiles
-```sql
-CREATE TABLE sla_profiles (
-  id TEXT PRIMARY KEY,
-  name TEXT NOT NULL,
-  description TEXT,
-  review_days INTEGER NOT NULL,
-  submission_days INTEGER NOT NULL,
-  is_active INTEGER DEFAULT 1,
-  created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-  updated_at TEXT DEFAULT CURRENT_TIMESTAMP
-)
-```
-
-#### holidays
-```sql
-CREATE TABLE holidays (
-  id TEXT PRIMARY KEY,
-  name TEXT NOT NULL,
-  date TEXT NOT NULL,
-  is_recurring INTEGER DEFAULT 0,
-  is_active INTEGER DEFAULT 1,
-  created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-  updated_at TEXT DEFAULT CURRENT_TIMESTAMP
-)
-```
-
-#### notification_rules
-```sql
-CREATE TABLE notification_rules (
-  id TEXT PRIMARY KEY,
-  name TEXT NOT NULL,
-  event_type TEXT NOT NULL,
-  recipients TEXT NOT NULL,
-  enabled INTEGER DEFAULT 1,
-  is_active INTEGER DEFAULT 1,
-  created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-  updated_at TEXT DEFAULT CURRENT_TIMESTAMP
-)
-```
-
-### Operational Tables
-
-#### report_catalog
-```sql
-CREATE TABLE report_catalog (
-  id TEXT PRIMARY KEY,
-  report_name TEXT NOT NULL,
-  payor TEXT NOT NULL,
-  state TEXT NOT NULL,
-  lob TEXT NOT NULL,
-  regulatory_body TEXT NOT NULL,
-  frequency TEXT NOT NULL CHECK(frequency IN ('Monthly', 'Quarterly', 'Annually', 'Ad-Hoc')),
-  due_day INTEGER,
-  sla_profile_id TEXT,
-  description TEXT,
-  is_active INTEGER DEFAULT 1,
-  created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-  updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (sla_profile_id) REFERENCES sla_profiles(id)
-)
-```
-
-#### submission_queue
-```sql
-CREATE TABLE submission_queue (
-  id TEXT PRIMARY KEY,
-  catalog_id TEXT NOT NULL,
-  period TEXT NOT NULL,
-  due_date TEXT NOT NULL,
-  status TEXT NOT NULL CHECK(status IN ('Upcoming Due', 'Overdue', 'Open', 'Completed')),
-  assigned_to TEXT,
-  priority TEXT CHECK(priority IN ('Low', 'Medium', 'High', 'Critical')),
-  is_active INTEGER DEFAULT 1,
-  created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-  updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (catalog_id) REFERENCES report_catalog(id),
-  FOREIGN KEY (assigned_to) REFERENCES users(id)
-)
-```
-
-#### workflows
-```sql
-CREATE TABLE workflows (
-  id TEXT PRIMARY KEY,
-  submission_id TEXT NOT NULL,
-  workflow_name TEXT NOT NULL,
-  status TEXT NOT NULL CHECK(status IN ('Not Started', 'In Progress', 'Completed', 'Blocked')),
-  started_at TEXT,
-  completed_at TEXT,
-  is_active INTEGER DEFAULT 1,
-  created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-  updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (submission_id) REFERENCES submission_queue(id)
-)
-```
-
-#### tasks
-```sql
-CREATE TABLE tasks (
-  id TEXT PRIMARY KEY,
-  workflow_id TEXT NOT NULL,
-  task_name TEXT NOT NULL,
-  assigned_to TEXT,
-  due_date TEXT NOT NULL,
-  status TEXT NOT NULL CHECK(status IN ('Open', 'In Progress', 'Completed', 'Blocked')),
-  priority TEXT CHECK(priority IN ('Low', 'Medium', 'High', 'Critical')),
-  description TEXT,
-  completed_at TEXT,
-  is_active INTEGER DEFAULT 1,
-  created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-  updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (workflow_id) REFERENCES workflows(id),
-  FOREIGN KEY (assigned_to) REFERENCES users(id)
-)
-```
-
-#### artifacts
-```sql
-CREATE TABLE artifacts (
-  id TEXT PRIMARY KEY,
-  submission_id TEXT NOT NULL,
-  artifact_name TEXT NOT NULL,
-  artifact_type TEXT NOT NULL,
-  version TEXT NOT NULL,
-  uploaded_by TEXT NOT NULL,
-  uploaded_at TEXT NOT NULL,
-  file_path TEXT NOT NULL,
-  file_size INTEGER,
-  is_active INTEGER DEFAULT 1,
-  created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-  updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (submission_id) REFERENCES submission_queue(id),
-  FOREIGN KEY (uploaded_by) REFERENCES users(id)
-)
-```
-
-#### reviews
-```sql
-CREATE TABLE reviews (
-  id TEXT PRIMARY KEY,
-  submission_id TEXT NOT NULL,
-  reviewer_id TEXT NOT NULL,
-  review_type TEXT NOT NULL,
-  status TEXT NOT NULL CHECK(status IN ('Pending', 'Approved', 'Rejected', 'Needs Revision')),
-  comments TEXT,
-  reviewed_at TEXT,
-  is_active INTEGER DEFAULT 1,
-  created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-  updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (submission_id) REFERENCES submission_queue(id),
-  FOREIGN KEY (reviewer_id) REFERENCES users(id)
-)
-```
-
-#### audit_log
-```sql
-CREATE TABLE audit_log (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  user_id TEXT NOT NULL,
-  action TEXT NOT NULL,
-  entity_type TEXT NOT NULL,
-  entity_id TEXT NOT NULL,
-  changes TEXT,
-  ip_address TEXT,
-  timestamp TEXT DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (user_id) REFERENCES users(id)
-)
-```
+Once those statements have been applied, the Databricks app runtime should use read, insert, and update operations against the provisioned schema rather than attempting schema creation on startup.
 
 ## API Endpoints
 
@@ -320,11 +172,12 @@ CREATE TABLE audit_log (
 ## Running the Server
 
 ```bash
-# Install dependencies
+# Install frontend and backend dependencies
 npm install
+pip install -r requirements.txt
 
-# Start the API server
-npm run server
+# Start the Python API server
+python -m backend.app.main
 
 # The server will run on http://localhost:3001
 ```
@@ -333,12 +186,13 @@ npm run server
 
 To migrate from SQLite to Databricks SQL/Delta Lake:
 
-1. **Export Schema**: Use the schema definitions in `/server/database/schema.js`
-2. **Create Delta Tables**: Convert SQLite schema to Delta Lake format
-3. **Update Connection**: Modify database connection to use Databricks SQL connector
-4. **Test Queries**: Verify all CRUD operations work with new connection
-5. **Migrate Data**: Export data from SQLite and load into Delta tables
-6. **Update app.yaml**: Change database configuration
+1. **Export Schema**: Use the active bootstrap and query definitions under `backend/app/sql/`; use `FIGMA/server/database/schema.js` only as archived prototype reference if historical comparison is needed
+2. **Generate Or Refresh Prefixed DDL**: Run `python scripts/generate_schema_sql.py --catalog <catalog> --schema <schema>` if you need a deployment-specific DDL artifact
+3. **Create Databricks Tables**: Apply `backend/app/sql/ddl/create_all_tables.sql` so all application-owned tables are created with the required `RRLMS_` prefix
+4. **Update Connection**: Modify database connection to use Databricks SQL connector
+5. **Test Queries**: Verify all CRUD operations work with new connection
+6. **Migrate Data**: Export data from SQLite and load into Delta tables
+7. **Update app.yaml**: Change database configuration
 
 ### Benefits of Databricks SQL
 - **Scalability**: Handle concurrent users and large data volumes

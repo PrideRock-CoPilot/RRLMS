@@ -73,6 +73,10 @@ The application follows a clean separation of concerns:
 - `/src/app/components/` - Reusable UI components
 - `/src/app/routes.tsx` - Route configuration
 - `/src/styles/` - Global styles and theme
+- `/backend/app/` - Python production backend
+- `/backend/app/repositories/` - Persistence orchestration and row mapping
+- `/backend/app/sql/queries/` - One-file-per-query SQL used by the production backend
+- `/FIGMA/` - Archived prototype and Figma reference files that are not part of the runtime app
 
 ## Design System
 
@@ -117,7 +121,6 @@ The application follows a clean separation of concerns:
 
 Based on the implementation plan, future versions could include:
 
-- Backend API integration (currently uses mock data)
 - PostgreSQL database with row-level security
 - SSO/OIDC authentication
 - Automated email notifications
@@ -129,7 +132,81 @@ Based on the implementation plan, future versions could include:
 
 ## Development Notes
 
-This is a frontend prototype demonstrating the UI/UX for the RRLMS system. It uses mock data to simulate the full functionality described in the implementation plan. For production use, a backend API with PostgreSQL database would be required.
+The active application runtime is the React frontend plus the Python backend under `backend/app/`.
+
+Prototype-only files have been quarantined under `FIGMA/` so they cannot be called by the live app.
+
+The archived Node/SQLite prototype backend now lives under `FIGMA/server/` and is reference-only.
+
+The current migration roadmap is documented in `PROTOTYPE_TO_FULL_APP_CONVERSION_PLAN.md`.
+
+For backend data access:
+- inserts, updates, and selects are stored under `backend/app/sql/queries/`
+- each query has its own `.sql` file
+- repository code loads those files instead of embedding operational SQL inline
+
+For Databricks deployment:
+- `app.yaml` uses the Python backend entrypoint directly
+- `requirements.txt` declares the backend Python packages
+- `package.json` remains for frontend install/build only
+- Databricks tables must be provisioned manually from `backend/app/sql/ddl/create_all_tables.sql`
+- Databricks app startup should run with `RRLMS_BOOTSTRAP_SCHEMA_ON_STARTUP=false`
+
+## Local Development
+
+The Vite dev server proxies `/api/*` requests to `http://localhost:3001`.
+
+That means local UI development requires the Python API to be running as well.
+
+Recommended startup options:
+
+1. Run `npm run local:test` on Windows to open both the backend and frontend shells with the expected local environment.
+2. Or start them separately:
+   - frontend: `npm run dev`
+  - backend: `set RRLMS_BOOTSTRAP_SCHEMA_ON_STARTUP=true && python -m backend.app.main`
+
+Quick checks:
+
+- frontend: `http://localhost:5173`
+- API health: `http://localhost:3001/api/health`
+
+If Vite logs `http proxy error` with `ECONNREFUSED`, the API process is not listening on port `3001`. Check the backend terminal first.
+
+## End-to-End Testing
+
+Playwright E2E runs against the built frontend served by the Python backend, not the Vite dev proxy.
+
+Local prerequisites:
+
+- install frontend dependencies with `npm install`
+- install backend dependencies from `requirements.txt`
+- install the Chromium test browser once with `npx playwright install chromium`
+
+Run the full suite with:
+
+- `npm run test:e2e`
+
+Useful variants:
+
+- `npm run test:e2e:headed`
+- `npm run test:e2e:debug`
+- `npm run test:e2e:report`
+
+The E2E runtime starts a disposable local stack with these defaults:
+
+- builds the frontend once and serves `dist/` through `backend/app/main.py`
+- creates a fresh temporary SQLite database for the run
+- listens on `http://127.0.0.1:3101` by default so it does not collide with the normal dev API on `3001`
+- enables development seed data with `RRLMS_ENABLE_DEV_SEED=true`
+- switches actors through forwarded Databricks-style headers for `admin`, `manager`, `analyst`, `reviewer`, and `compliance`
+- avoids the Windows-only `start-local-testing.bat`
+
+Artifacts:
+
+- HTML report: `playwright-report/`
+- failure traces, screenshots, and videos: `test-results/`
+
+Coverage and current gaps are tracked in [docs/testing/playwright-coverage-matrix.md](/e:/RRLMS/docs/testing/playwright-coverage-matrix.md).
 
 ## Implementation Plan Reference
 

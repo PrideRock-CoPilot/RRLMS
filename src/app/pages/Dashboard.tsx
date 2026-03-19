@@ -1,101 +1,273 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router";
+
+import { fetchDashboard } from "../lib/rrlmsApi";
+import { CardSkeleton, ListSkeleton } from "../components/ui/skeleton";
+import type { DashboardData, SlaStatus } from "../lib/rrlmsModels";
+import { formatSlaStatus, getSubmissionOverallSlaStatus } from "../lib/submissionSla";
+
+const initialDashboardState: DashboardData = {
+  auth: {
+    actor_name: "",
+    actor_role: "",
+    actor_email: "",
+    auth_mode: "",
+  },
+  metrics: {
+    my_pending_approvals: 0,
+    overdue_approvals: 0,
+    overdue_tasks: 0,
+    overdue_submissions: 0,
+    upcoming_deadlines: 0,
+  },
+  workload_by_state: [],
+  task_backlog_by_state: [],
+  pending_approvals: [],
+  upcoming_deadlines: [],
+};
+
+function getSlaBadgeClass(status: SlaStatus) {
+  switch (status) {
+    case "OVERDUE":
+      return "bg-red-100 text-red-800";
+    case "AT_RISK":
+      return "bg-amber-100 text-amber-800";
+    case "COMPLETED":
+      return "bg-green-100 text-green-800";
+    case "REJECTED":
+      return "bg-slate-200 text-slate-700";
+    default:
+      return "bg-blue-100 text-blue-800";
+  }
+}
+
 export function Dashboard() {
+  const [dashboard, setDashboard] = useState<DashboardData>(initialDashboardState);
+  const [errorMessage, setErrorMessage] = useState("");
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    fetchDashboard()
+      .then((data) => {
+        if (!isMounted) {
+          return;
+        }
+        setDashboard(data);
+      })
+      .catch((error: Error) => {
+        if (!isMounted) {
+          return;
+        }
+        setErrorMessage(error.message);
+      })
+      .finally(() => {
+        if (isMounted) {
+          setIsLoading(false);
+        }
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
   return (
-    <div className="p-6">
-      <div className="bg-white/60 px-4 py-3 mb-6 rounded">
+    <div className="bg-[#e8f5f0] p-6">
+      <div className="mb-6 rounded bg-white/70 px-4 py-3">
         <p className="text-sm text-gray-700">
-          Authenticated as <span className="text-[#2d8b5f] font-medium">admin-1 (ADMIN)</span>
+          Authenticated as{" "}
+          <span className="font-medium text-[#2d8b5f]">
+            {dashboard.auth.actor_name || "Unknown"} ({dashboard.auth.actor_role || "Unscoped"})
+          </span>
         </p>
       </div>
 
-      <h2 className="text-2xl font-semibold text-gray-800 mb-6">Dashboard</h2>
+      {errorMessage && (
+        <div className="mb-4 rounded bg-red-50 px-4 py-3 text-sm text-red-700">
+          {errorMessage}
+        </div>
+      )}
 
-      {/* Top Metrics Row 1 */}
-      <div className="grid grid-cols-3 gap-4 mb-4">
-        <div className="bg-white rounded-lg shadow p-6">
-          <h3 className="text-sm text-gray-600 mb-2">Upcoming Due</h3>
-          <p className="text-4xl font-semibold text-gray-800">1</p>
+      <h2 className="mb-6 text-2xl font-semibold text-gray-800">Dashboard</h2>
+
+      {isLoading ? (
+        <div className="mb-6 grid gap-4 md:grid-cols-5">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <CardSkeleton key={i} />
+          ))}
         </div>
-        <div className="bg-white rounded-lg shadow p-6">
-          <h3 className="text-sm text-gray-600 mb-2">Overdue Submissions</h3>
-          <p className="text-4xl font-semibold text-gray-800">1</p>
-        </div>
-        <div className="bg-white rounded-lg shadow p-6">
-          <h3 className="text-sm text-gray-600 mb-2">Open Submissions</h3>
-          <p className="text-4xl font-semibold text-gray-800">9</p>
-        </div>
+      ) : (
+      <div className="mb-6 grid gap-4 md:grid-cols-5">
+        {[
+          ["My Pending Approvals", dashboard.metrics.my_pending_approvals, "text-[#2d8b5f]"],
+          ["Overdue Approvals", dashboard.metrics.overdue_approvals, "text-red-600"],
+          ["Overdue Tasks", dashboard.metrics.overdue_tasks, "text-red-600"],
+          ["Overdue Submissions", dashboard.metrics.overdue_submissions, "text-red-600"],
+          ["Upcoming Deadlines", dashboard.metrics.upcoming_deadlines, "text-amber-600"],
+        ].map(([label, value, tone]) => (
+          <div key={label} className="rounded-lg bg-white p-5 shadow-sm">
+            <h3 className="text-sm text-gray-600">{label}</h3>
+            <p className={`mt-2 text-4xl font-semibold ${tone}`}>{value}</p>
+          </div>
+        ))}
       </div>
+      )}
 
-      {/* Top Metrics Row 2 */}
-      <div className="grid grid-cols-3 gap-4 mb-6">
-        <div className="bg-white rounded-lg shadow p-6">
-          <h3 className="text-sm text-gray-600 mb-2">Late Submissions</h3>
-          <p className="text-4xl font-semibold text-gray-800">0</p>
-        </div>
-        <div className="bg-white rounded-lg shadow p-6">
-          <h3 className="text-sm text-gray-600 mb-2">Failed Reviews</h3>
-          <p className="text-4xl font-semibold text-gray-800">8</p>
-        </div>
-        <div className="bg-white rounded-lg shadow p-6">
-          <h3 className="text-sm text-gray-600 mb-2">Open Sanctions</h3>
-          <p className="text-4xl font-semibold text-gray-800">8</p>
-        </div>
-      </div>
-
-      {/* Tables Row */}
-      <div className="grid grid-cols-2 gap-4">
-        {/* Workload by State */}
-        <div className="bg-white rounded-lg shadow">
-          <div className="px-6 py-4 border-b border-gray-200">
-            <h3 className="font-semibold text-gray-800">Workload by State</h3>
+      <div className="mb-6 grid gap-6 xl:grid-cols-2">
+        <div className="overflow-hidden rounded-lg bg-white shadow-sm">
+          <div className="flex items-center justify-between border-b border-gray-200 px-5 py-4">
+            <h3 className="font-semibold text-gray-800">My Pending Approvals</h3>
+            <Link to="/approval-inbox" className="text-sm font-medium text-[#2d8b5f]">
+              Open Inbox
+            </Link>
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-gray-50 border-b border-gray-200">
+          <table className="w-full">
+            <thead className="bg-gray-50">
+              <tr>
+                <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-600">Submission</th>
+                <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-600">Step</th>
+                <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-600">Due</th>
+                <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-600">SLA</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-200">
+              {dashboard.pending_approvals.length === 0 ? (
                 <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-600 uppercase tracking-wider">
-                    State
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-600 uppercase tracking-wider">
-                    Count
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-200">
-                <tr className="hover:bg-gray-50">
-                  <td className="px-6 py-4 text-sm text-gray-700">SUBMITTED</td>
-                  <td className="px-6 py-4 text-sm text-gray-700">9</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        {/* Task Backlog by State */}
-        <div className="bg-white rounded-lg shadow">
-          <div className="px-6 py-4 border-b border-gray-200">
-            <h3 className="font-semibold text-gray-800">Task Backlog by State</h3>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-gray-50 border-b border-gray-200">
-                <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-600 uppercase tracking-wider">
-                    State
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-600 uppercase tracking-wider">
-                    Open Tasks
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-200">
-                <tr className="hover:bg-gray-50">
-                  <td className="px-6 py-4 text-sm text-gray-500" colSpan={2}>
-                    No data available
+                  <td colSpan={4} className="px-4 py-6 text-center text-sm text-gray-500">
+                    No approvals are currently assigned to you.
                   </td>
                 </tr>
-              </tbody>
-            </table>
+              ) : (
+                dashboard.pending_approvals.map((approval) => (
+                  <tr key={approval.id} className="hover:bg-gray-50">
+                    <td className="px-4 py-3 text-sm">
+                      <Link
+                        to={`/submission/${approval.submission_record_id}`}
+                        className="font-medium text-blue-700 hover:text-blue-900"
+                      >
+                        {approval.submission_id}
+                      </Link>
+                      <div className="text-xs text-gray-500">{approval.report_name}</div>
+                    </td>
+                    <td className="px-4 py-3 text-sm text-gray-700">{approval.step_name}</td>
+                    <td className="px-4 py-3 text-sm text-gray-700">{approval.due_date ?? "-"}</td>
+                    <td className="px-4 py-3 text-sm">
+                      <span className={`rounded-full px-2 py-1 text-xs font-semibold ${getSlaBadgeClass(approval.sla_status)}`}>
+                        {formatSlaStatus(approval.sla_status)}
+                      </span>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="overflow-hidden rounded-lg bg-white shadow-sm">
+          <div className="border-b border-gray-200 px-5 py-4">
+            <h3 className="font-semibold text-gray-800">Upcoming Deadlines</h3>
           </div>
+          <table className="w-full">
+            <thead className="bg-gray-50">
+              <tr>
+                <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-600">Submission</th>
+                <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-600">Owner</th>
+                <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-600">Next Due</th>
+                <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-600">SLA</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-200">
+              {dashboard.upcoming_deadlines.length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="px-4 py-6 text-center text-sm text-gray-500">
+                    No upcoming deadlines were returned by the workflow service.
+                  </td>
+                </tr>
+              ) : (
+                dashboard.upcoming_deadlines.map((item) => (
+                  <tr key={item.id} className="hover:bg-gray-50">
+                    <td className="px-4 py-3 text-sm">
+                      <Link to={`/submission/${item.id}`} className="font-medium text-blue-700 hover:text-blue-900">
+                        {item.submission_id}
+                      </Link>
+                      <div className="text-xs text-gray-500">{item.current_step_name}</div>
+                    </td>
+                    <td className="px-4 py-3 text-sm text-gray-700">{item.current_owner_name || "-"}</td>
+                    <td className="px-4 py-3 text-sm text-gray-700">{item.next_due_at ?? "-"}</td>
+                    <td className="px-4 py-3 text-sm">
+                      <span className={`rounded-full px-2 py-1 text-xs font-semibold ${getSlaBadgeClass(getSubmissionOverallSlaStatus(item))}`}>
+                        {formatSlaStatus(getSubmissionOverallSlaStatus(item))}
+                      </span>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div className="grid gap-6 xl:grid-cols-2">
+        <div className="overflow-hidden rounded-lg bg-white shadow-sm">
+          <div className="border-b border-gray-200 px-5 py-4">
+            <h3 className="font-semibold text-gray-800">Workload by State</h3>
+          </div>
+          <table className="w-full">
+            <thead className="bg-gray-50">
+              <tr>
+                <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-600">State</th>
+                <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-600">Open Submissions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-200">
+              {dashboard.workload_by_state.length === 0 ? (
+                <tr>
+                  <td colSpan={2} className="px-4 py-6 text-center text-sm text-gray-500">
+                    No workload rows available.
+                  </td>
+                </tr>
+              ) : (
+                dashboard.workload_by_state.map((row) => (
+                  <tr key={row.state} className="hover:bg-gray-50">
+                    <td className="px-4 py-3 text-sm text-gray-700">{row.state}</td>
+                    <td className="px-4 py-3 text-sm text-gray-700">{row.count}</td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="overflow-hidden rounded-lg bg-white shadow-sm">
+          <div className="border-b border-gray-200 px-5 py-4">
+            <h3 className="font-semibold text-gray-800">Task Backlog by State</h3>
+          </div>
+          <table className="w-full">
+            <thead className="bg-gray-50">
+              <tr>
+                <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-600">State</th>
+                <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-600">Open Tasks</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-200">
+              {dashboard.task_backlog_by_state.length === 0 ? (
+                <tr>
+                  <td colSpan={2} className="px-4 py-6 text-center text-sm text-gray-500">
+                    No task backlog rows available.
+                  </td>
+                </tr>
+              ) : (
+                dashboard.task_backlog_by_state.map((row) => (
+                  <tr key={row.state} className="hover:bg-gray-50">
+                    <td className="px-4 py-3 text-sm text-gray-700">{row.state}</td>
+                    <td className="px-4 py-3 text-sm text-gray-700">{row.open_tasks}</td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
         </div>
       </div>
     </div>

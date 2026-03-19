@@ -1,0 +1,49 @@
+import { test, expect } from "./fixtures/actors";
+import { gotoRoute } from "./support/app";
+
+test("filters audit log results and approval history", async ({
+  createActorPage,
+}) => {
+  const page = await createActorPage("admin");
+
+  await gotoRoute(page, "/analytics");
+  await page.getByRole("button", { name: "Export CSV" }).first().click();
+  await expect(page.locator("table tbody tr").first()).toContainText("READY");
+
+  await gotoRoute(page, "/audit-log");
+  await expect(page.getByRole("heading", { name: "Audit Log" })).toBeVisible();
+  await expect(page.getByText("Total Events")).toBeVisible();
+  await page.locator("select").first().selectOption("export_job");
+  await page.locator('input[type="text"]').fill("admin-1@rrlms.local");
+  await page.getByRole("button", { name: "Search" }).click();
+  await expect(page.locator("table tbody tr").first()).toContainText("export_job");
+
+  const csvDownload = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export CSV" }).click();
+  expect((await csvDownload).suggestedFilename()).toBe("rrlms-audit-log.csv");
+
+  const xlsxDownload = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export XLSX" }).click();
+  expect((await xlsxDownload).suggestedFilename()).toBe("rrlms-audit-log.xlsx");
+
+  const pdfDownload = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export PDF" }).click();
+  expect((await pdfDownload).suggestedFilename()).toBe("rrlms-audit-log.pdf");
+
+  await gotoRoute(page, "/approval-history");
+  await expect(
+    page.getByRole("heading", { name: "Approval History" }),
+  ).toBeVisible();
+  await page
+    .getByPlaceholder("Search by submission, report, or approver...")
+    .fill("SUB-2026-001");
+  await page.locator("select").first().selectOption("Approved");
+  await page.locator("select").nth(1).selectOption({ label: "Role: Manager" });
+  await expect(page.getByText("Showing")).toContainText("approval records");
+
+  const approvalDownload = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export" }).click();
+  expect((await approvalDownload).suggestedFilename()).toBe(
+    "rrlms-approval-history.csv",
+  );
+});

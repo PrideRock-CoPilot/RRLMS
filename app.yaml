@@ -1,255 +1,100 @@
-# Databricks App Configuration for RRLMS
-# Regulatory Reporting Lifecycle Management System
+# RRLMS Databricks App Configuration
+#
+# Storage Strategy:
+#   - Default: All tables use Delta format in Unity Catalog (catalog: main, schema: rrlms)
+#   - Lakebase mode: Transactional tables use Lakebase, analytical tables use Delta
+#   - Table categorization defined in: backend/app/sql/table_config.py
+#   - Databricks deployment must provision schema manually before app startup
+#   - Runtime app identity should not need CREATE, ALTER, DROP, or DELETE permissions
+#
+# To enable Lakebase:
+#   1. Uncomment the rrlms_lakebase_db resource below
+#   2. Set RRLMS_ENABLE_LAKEBASE=true in env section
+#   3. Ensure Lakebase database 'rrlms_db' exists in catalog 'main'
+#
+# Table organization (24 tables total):
+#   - 17 Lakebase tables: users, config, workflows, submissions (transactional/OLTP)
+#   - 7 Lakehouse tables: audit_log, activity, comments, exports (analytical)
 
-# App metadata
-name: rrlms
-display_name: "Regulatory Reporting Lifecycle Management System"
-description: "Complete lifecycle management for regulatory submissions including report catalog, submission queue, workflows, tasks, artifacts, reviews, and audit logging"
-version: "1.0.0"
+command:
+  - python
+  - -m
+  - backend.app.main
 
-# App configuration
-config:
-  # Environment type
-  environment: production
-  
-  # Resource allocation
-  resources:
-    memory: "2Gi"
-    cpu: "1"
-  
-  # Port configuration
-  port: 3001
-  
-  # Environment variables
-  env:
-    - name: NODE_ENV
-      value: production
-    - name: PORT
-      value: "3001"
-    - name: DATABASE_PATH
-      value: "./server/database/rrlms.db"
+# Databricks App Resources
+resources:
+  # SQL Warehouse for query execution
+  - name: rrlms_sql_warehouse
+    description: SQL warehouse for RRLMS application queries
+    sqlWarehouse:
+      permission: CAN_USE
 
-# App commands
-commands:
-  # Start command for the backend API server
-  start: "node server/server.js"
-  
-  # Build command (if needed)
-  build: "npm run build"
+  # Unity Catalog schema resource for lakehouse/Delta tables
+  # Used when RRLMS_ENABLE_LAKEBASE=false (default)
+  - name: rrlms_schema
+    description: Unity Catalog schema for RRLMS tables (Delta/lakehouse mode)
+    schema:
+      name: rrlms
+      catalog: main
+      permission: USE_SCHEMA
 
-# Health check configuration
-health_check:
-  endpoint: "/api/health"
-  interval: 30
-  timeout: 10
-  retries: 3
+  # Lakebase database resource for transactional tables
+  # Used when RRLMS_ENABLE_LAKEBASE=true
+  # Provides OLTP-style transactional access for operational tables
+  # Uncomment the following resource when migrating to Lakebase:
+  #
+  # - name: rrlms_lakebase_db
+  #   description: Lakebase database for RRLMS transactional tables
+  #   lakebaseDatabase:
+  #     name: rrlms_db
+  #     catalog: main
+  #     permission: ALL_PRIVILEGES
 
-# Authentication and authorization
-auth:
-  # Enable Databricks authentication
-  required: true
-  
-  # Define user roles
-  roles:
-    - name: ADMIN
-      description: "Full system access with all privileges"
-      permissions:
-        - read
-        - write
-        - delete
-        - admin
-    
-    - name: MANAGER
-      description: "Manage submissions and assign tasks"
-      permissions:
-        - read
-        - write
-        - assign
-    
-    - name: ANALYST
-      description: "Create and manage assigned submissions"
-      permissions:
-        - read
-        - write
-    
-    - name: REVIEWER
-      description: "Review and approve submissions"
-      permissions:
-        - read
-        - review
-        - approve
+env:
+  # Application identity and modes
+  - name: RRLMS_APP_NAME
+    value: RRLMS API
+  - name: RRLMS_DATA_BACKEND
+    value: databricks
+  - name: RRLMS_SERVE_FRONTEND
+    value: "true"
+  - name: RRLMS_FRONTEND_DIST_DIR
+    value: ./dist
+  - name: RRLMS_USE_DATABRICKS_USER_AUTH
+    value: "true"
+  - name: RRLMS_BOOTSTRAP_SCHEMA_ON_STARTUP
+    value: "false"
+  - name: RRLMS_ENABLE_DEV_SEED
+    value: "false"
+  - name: RRLMS_DEFAULT_ACTOR_NAME
+    value: Databricks App
 
-# API endpoints exposed
-endpoints:
-  - path: /api/health
-    method: GET
-    description: "Health check endpoint"
-    auth_required: false
-  
-  - path: /api/catalog
-    method: GET
-    description: "Get all report catalog entries"
-    auth_required: true
-  
-  - path: /api/catalog
-    method: POST
-    description: "Create new report catalog entry"
-    auth_required: true
-    roles: [ADMIN, MANAGER]
-  
-  - path: /api/submissions
-    method: GET
-    description: "Get all submissions with optional filtering"
-    auth_required: true
-  
-  - path: /api/submissions
-    method: POST
-    description: "Create new submission"
-    auth_required: true
-    roles: [ADMIN, MANAGER]
-  
-  - path: /api/workflows
-    method: GET
-    description: "Get workflows for a submission"
-    auth_required: true
-  
-  - path: /api/tasks
-    method: GET
-    description: "Get tasks for a workflow or user"
-    auth_required: true
-  
-  - path: /api/config/*
-    method: GET
-    description: "Get configuration data (payors, states, LOBs, etc.)"
-    auth_required: true
-  
-  - path: /api/audit
-    method: GET
-    description: "Get audit logs"
-    auth_required: true
-    roles: [ADMIN]
+  # Unity Catalog configuration
+  - name: RRLMS_CATALOG
+    value: main
+  - name: RRLMS_SCHEMA
+    value: rrlms
+  - name: RRLMS_TABLE_PREFIX
+    value: RRLMS_
 
-# Database configuration
-database:
-  type: sqlite
-  path: "./server/database/rrlms.db"
-  
-  # Migration note
-  migration_note: |
-    This SQLite database is a lightweight implementation.
-    In production, migrate to Databricks SQL or Delta Lake for:
-    - Better performance and scalability
-    - Concurrent user access
-    - Advanced analytics capabilities
-    - Integration with Databricks workflows
-  
-  # Tables included
-  tables:
-    - users
-    - payors
-    - states
-    - lobs
-    - regulatory_bodies
-    - sla_profiles
-    - holidays
-    - notification_rules
-    - report_catalog
-    - submission_queue
-    - workflows
-    - tasks
-    - artifacts
-    - reviews
-    - audit_log
+  # SQL Warehouse resource reference
+  - name: RRLMS_SQL_WAREHOUSE_ID
+    valueFrom:
+      resourceId: rrlms_sql_warehouse
 
-# Deployment configuration
-deployment:
-  # Auto-scaling configuration
-  autoscaling:
-    enabled: true
-    min_instances: 1
-    max_instances: 5
-    target_cpu_utilization: 70
-  
-  # Logging
-  logging:
-    level: info
-    format: json
-    destinations:
-      - stdout
-      - databricks_logs
-  
-  # Monitoring
-  monitoring:
-    enabled: true
-    metrics:
-      - cpu_usage
-      - memory_usage
-      - request_count
-      - response_time
-      - error_rate
-
-# Dependencies
-dependencies:
-  runtime: nodejs
-  version: "20.x"
-  
-  packages:
-    - better-sqlite3
-    - express
-    - cors
-
-# Data retention and compliance
-compliance:
-  # Audit log retention
-  audit_retention_days: 2555  # 7 years for regulatory compliance
-  
-  # Data backup
-  backup:
-    enabled: true
-    frequency: daily
-    retention_days: 30
-  
-  # Compliance notes
-  notes: |
-    This system maintains complete audit trails for regulatory compliance.
-    - All user actions are logged
-    - No delete operations - only soft deletes (is_active flag)
-    - Slowly changing dimensions for configuration data
-    - Full change history tracking
-
-# Integration notes
-integration:
-  future_database_migration: |
-    To migrate from SQLite to Databricks SQL/Delta Lake:
-    1. Export data from SQLite using provided schema
-    2. Create Delta tables with same structure
-    3. Update connection strings in server configuration
-    4. Test all CRUD operations
-    5. Migrate audit logs separately
-    6. Update app.yaml database configuration
-  
-  databricks_features: |
-    Recommended Databricks integrations:
-    - Unity Catalog for data governance
-    - Delta Live Tables for real-time updates
-    - Databricks SQL for analytics
-    - MLflow for predictive analytics (SLA predictions, risk scoring)
-    - Databricks Workflows for automated report generation
-
-# Notes
-notes: |
-  RRLMS - Regulatory Reporting Lifecycle Management System
-  
-  This application provides complete lifecycle management for regulatory
-  submissions including:
-  - Report catalog management with slowly changing dimensions
-  - Submission queue generation and tracking
-  - Workflow and task management
-  - Artifact handling and version control
-  - Review processes with approval workflows
-  - Comprehensive audit logging for compliance
-  - Holiday calendar and SLA profile management
-  - Role-based access control (ADMIN, MANAGER, ANALYST, REVIEWER)
-  
-  The system uses SQLite as a lightweight database that can be easily
-  replaced with Databricks SQL or Delta Lake for production deployments.
+  # Table storage format configuration
+  # Table names and storage type categorization are defined in:
+  #   backend/app/sql/table_config.py
+  #
+  # Lakebase tables (transactional/OLTP):
+  #   - Users, config, SLA, holidays, roles, notifications
+  #   - Email templates, report definitions
+  #   - Submission instances, tasks, approvals, actions, artifacts
+  #
+  # Lakehouse tables (analytical/time-series):
+  #   - Audit log, submission activity
+  #   - Comments, notes, export jobs
+  - name: RRLMS_TABLE_FORMAT
+    value: delta
+  - name: RRLMS_ENABLE_LAKEBASE
+    value: "false"

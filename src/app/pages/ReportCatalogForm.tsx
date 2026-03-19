@@ -1,5 +1,5 @@
-import { useState, useEffect, useRef } from 'react';
-import { useNavigate, useParams, useLocation } from 'react-router';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useParams } from 'react-router';
 import { format } from 'date-fns';
 import { DayPicker } from 'react-day-picker';
 import 'react-day-picker/dist/style.css';
@@ -33,7 +33,39 @@ import {
   StickyNote
 } from 'lucide-react';
 
+import {
+  createCatalogEntry,
+  fetchAdminConfig,
+  fetchCatalogEditor,
+  fetchEmailTemplates,
+  updateCatalogEntry,
+  type JsonRecord,
+} from '../lib/rrlmsApi';
+import { openExternalUrl } from '../lib/download';
+import { ROLE_OPTIONS as DEFAULT_ROLE_OPTIONS } from "../lib/domain";
+import type {
+  AdminConfigData,
+  CatalogEditorData,
+  EmailTemplateSummary,
+} from '../lib/rrlmsModels';
+
 // Types
+type WorkflowStep = {
+  step_order: number;
+  step_type: 'APPROVAL' | 'TASK' | 'AUTO_ACTION';
+  step_name: string;
+  assignee_role: string;
+  assignee_name: string;
+  assignee_email: string;
+  is_required: boolean;
+  sla_days: number;
+  task_description: string;
+  send_email: boolean;
+  email_template_id: string;
+  depends_on_step?: number | null;
+  auto_complete?: boolean;
+};
+
 type ApprovalPathStep = {
   step_order: number;
   step_name: string;
@@ -51,7 +83,7 @@ type LayoutColumn = {
   id: string;
   column_name: string;
   custom_header: string;
-  data_type: 'TEXT' | 'NUMBER' | 'DATE' | 'BOOLEAN' | 'CURRENCY' | 'PERCENTAGE';
+  data_type: string;
   is_required: boolean;
   max_length: string;
   description: string;
@@ -60,18 +92,18 @@ type LayoutColumn = {
 
 type LayoutSection = {
   id: string;
-  section_type: 'TABLE' | 'CHART' | 'SUMMARY' | 'ROLLUP' | 'PIVOT';
+  section_type: string;
   section_name: string;
   columns: LayoutColumn[];
-  chart_type?: 'BAR' | 'LINE' | 'PIE' | 'SCATTER';
-  aggregation_type?: 'SUM' | 'AVG' | 'COUNT' | 'MIN' | 'MAX';
+  chart_type?: string;
+  aggregation_type?: string;
 };
 
 type LayoutTemplate = {
   id: string;
   template_name: string;
   version: string;
-  delimiter: ',' | '|' | '\t' | ';' | 'FIXED_WIDTH';
+  delimiter: string;
   include_headers: boolean;
   custom_header_row: string;
   include_footers: boolean;
@@ -105,7 +137,7 @@ type WorkflowTimeline = {
 
 type StorageLink = {
   id: string;
-  link_type: 'SHAREPOINT' | 'ONEDRIVE' | 'S3' | 'NETWORK_DRIVE' | 'OTHER';
+  link_type: string;
   link_url: string;
   link_name: string;
   description: string;
@@ -134,6 +166,9 @@ type EmailTemplate = {
   body: string;
   include_submission_details: boolean;
   include_approval_deadline: boolean;
+  logo_url: string;
+  brand_color: string;
+  blocks_json: JsonRecord[];
 };
 
 type FormData = {
@@ -152,15 +187,221 @@ type FormData = {
   selected_layout_template_id: string;
 };
 
+const DEFAULT_EMAIL_BODY = `Hello {{APPROVER_NAME}},
+
+You have been assigned to review and approve the following regulatory submission:
+
+📊 Report: {{REPORT_NAME}}
+📅 Reporting Period: {{PERIOD}}
+🏢 Payor/State: {{PAYOR}} - {{STATE}}
+⏰ Due Date: {{DUE_DATE}}
+
+Your approval is needed as part of the {{STEP_NAME}} stage.
+
+Please click the link below to review and approve:
+{{APPROVAL_LINK}}
+
+If you have any questions or concerns, please contact the regulatory team.
+
+Best regards,
+Regulatory Reporting System`;
+
+const DEFAULT_CURRENT_USER = {
+  name: 'Databricks App',
+  email: 'app@rrlms.local',
+  role: DEFAULT_ROLE_OPTIONS[DEFAULT_ROLE_OPTIONS.length - 1],
+};
+
+function formatRoleLabel(value: string) {
+  if (value.includes(' ')) {
+    return value;
+  }
+
+  return value
+    .toLowerCase()
+    .split('_')
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ');
+}
+
+function normalizeFrequency(value: string): FormData['frequency'] {
+  switch (value) {
+    case 'Quarterly':
+      return 'Quarterly';
+    case 'Annual':
+    case 'Annually':
+      return 'Annually';
+    case 'Ad Hoc':
+    case 'Ad-Hoc':
+      return 'Ad-Hoc';
+    default:
+      return 'Monthly';
+  }
+}
+
+function toDateOrNull(value: Date | string | null | undefined) {
+  if (!value) {
+    return null;
+  }
+
+  if (value instanceof Date) {
+    return value;
+  }
+
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function toDateString(value: Date | null) {
+  return value ? format(value, 'yyyy-MM-dd') : null;
+}
+
+function getDropdownValues(
+  configData: AdminConfigData | null,
+  configType: string,
+  fallback: string[],
+) {
+  const values = configData?.dropdowns[configType]
+    ?.map((entry) => (configType === 'frequency' ? normalizeFrequency(entry.value) : entry.value))
+    .filter((value, index, array) => value !== '' && array.indexOf(value) === index);
+
+  return values && values.length > 0 ? values : fallback;
+}
+
+function getPreferredCurrentUser(configData: AdminConfigData | null) {
+  return (
+    configData?.users.find((user) => user.role === 'MANAGER') ??
+    configData?.users[0] ??
+    DEFAULT_CURRENT_USER
+  );
+}
+
+function buildDefaultLayoutTemplate(author: string): LayoutTemplate {
+  return {
+    id: 'TMPL-DEFAULT',
+    template_name: 'Default Layout',
+    version: 'v1.0.0',
+    delimiter: ',',
+    include_headers: true,
+    custom_header_row: '',
+    include_footers: false,
+    footer_content: '',
+    filename_pattern: '{{REPORT_NAME}}_{{YYYY}}_{{MM}}.csv',
+    sections: [],
+    effective_date: new Date(),
+    expiration_date: null,
+    created_at: new Date().toISOString(),
+    created_by: author,
+    is_active: true,
+  };
+}
+
+function getEmailBody(template: CatalogEditorData['email_template']) {
+  if (!template?.blocks_json?.length) {
+    return DEFAULT_EMAIL_BODY;
+  }
+
+  const content = template.blocks_json
+    .map((block) => (typeof block.content === 'string' ? block.content : ''))
+    .filter(Boolean)
+    .join('\n\n');
+
+  return content || DEFAULT_EMAIL_BODY;
+}
+
+function buildEmailTemplatePayload(template: EmailTemplate, reportName: string) {
+  return {
+    name: reportName ? `${reportName} Approval Template` : 'Approval Request Email',
+    subject: template.subject,
+    logoUrl: template.logo_url,
+    brandColor: template.brand_color,
+    blocks:
+      template.blocks_json.length > 0
+        ? template.blocks_json
+        : [
+            {
+              id: 'block-1',
+              type: 'text',
+              content: template.body.trim() || DEFAULT_EMAIL_BODY,
+              styles: {
+                fontSize: '16px',
+                padding: '0 0 16px 0',
+              },
+            },
+          ],
+  };
+}
+
+function toCatalogDueDay(value: string): number | null {
+  if (value === '' || value === 'As Needed' || value === 'End of Quarter' || value === 'End of Year') {
+    return null;
+  }
+
+  const parsed = Number.parseInt(value, 10);
+  return Number.isNaN(parsed) ? null : parsed;
+}
+
+function buildCatalogEntryPayload({
+  formData,
+  approvalPath,
+  workflowSteps,
+  layoutTemplates,
+  sqlQueries,
+  workflowTimeline,
+  storageLinks,
+  notes,
+  comments,
+  emailTemplate,
+}: {
+  formData: FormData;
+  approvalPath: ApprovalPathStep[];
+  workflowSteps: WorkflowStep[];
+  layoutTemplates: LayoutTemplate[];
+  sqlQueries: SQLQuery[];
+  workflowTimeline: WorkflowTimeline;
+  storageLinks: StorageLink[];
+  notes: Note[];
+  comments: Comment[];
+  emailTemplate: EmailTemplate;
+}): JsonRecord {
+  return {
+    report_name: formData.report_name,
+    payor: formData.payor,
+    state: formData.state,
+    lob: formData.lob,
+    regulatory_body: formData.regulatory_body,
+    frequency: formData.frequency,
+    due_day: toCatalogDueDay(formData.due_day),
+    sla_profile_id: formData.sla_profile_id || null,
+    description: formData.description,
+    submission_channel: formData.submission_channel,
+    selected_layout_template_id: formData.selected_layout_template_id || null,
+    report_formats: formData.report_formats
+      .split(',')
+      .map((value) => value.trim())
+      .filter(Boolean),
+    approval_path: approvalPath,
+    workflow_steps: workflowSteps,
+    workflow_timeline: workflowTimeline,
+    layout_templates: layoutTemplates.map((template) => ({
+      ...template,
+      effective_date: toDateString(template.effective_date),
+      expiration_date: toDateString(template.expiration_date),
+    })),
+    sql_queries: sqlQueries,
+    storage_links: storageLinks,
+    notes,
+    comments,
+    email_template: buildEmailTemplatePayload(emailTemplate, formData.report_name),
+  };
+}
+
 export function ReportCatalogForm() {
   const navigate = useNavigate();
   const { id } = useParams();
-  const location = useLocation();
   const isEditing = !!id;
-  const existingReport = location.state?.report;
 
   const [activeTab, setActiveTab] = useState('basic');
-  const [showDatePicker, setShowDatePicker] = useState<string | null>(null);
 
   const [formData, setFormData] = useState<FormData>({
     id: '',
@@ -171,7 +412,7 @@ export function ReportCatalogForm() {
     regulatory_body: 'SEC',
     frequency: 'Monthly',
     due_day: '15',
-    sla_profile_id: 'sla-1',
+    sla_profile_id: '',
     description: '',
     report_formats: 'Excel',
     submission_channel: 'API',
@@ -179,6 +420,7 @@ export function ReportCatalogForm() {
   });
 
   const [approvalPath, setApprovalPath] = useState<ApprovalPathStep[]>([]);
+  const [workflowSteps, setWorkflowSteps] = useState<WorkflowStep[]>([]);
   const [layoutTemplates, setLayoutTemplates] = useState<LayoutTemplate[]>([]);
   const [sqlQueries, setSqlQueries] = useState<SQLQuery[]>([]);
   const [workflowTimeline, setWorkflowTimeline] = useState<WorkflowTimeline>({
@@ -200,51 +442,120 @@ export function ReportCatalogForm() {
 
   const [emailTemplate, setEmailTemplate] = useState<EmailTemplate>({
     subject: 'Approval Required: {{REPORT_NAME}} - {{PERIOD}}',
-    body: `Hello {{APPROVER_NAME}},
-
-You have been assigned to review and approve the following regulatory submission:
-
-📊 Report: {{REPORT_NAME}}
-📅 Reporting Period: {{PERIOD}}
-🏢 Payor/State: {{PAYOR}} - {{STATE}}
-⏰ Due Date: {{DUE_DATE}}
-
-Your approval is needed as part of the {{STEP_NAME}} stage.
-
-Please click the link below to review and approve:
-{{APPROVAL_LINK}}
-
-If you have any questions or concerns, please contact the regulatory team.
-
-Best regards,
-Regulatory Reporting System`,
+    body: DEFAULT_EMAIL_BODY,
     include_submission_details: true,
     include_approval_deadline: true,
+    logo_url: '',
+    brand_color: '#2d8b5f',
+    blocks_json: [],
   });
+  const [configData, setConfigData] = useState<AdminConfigData | null>(null);
+  const [availableEmailTemplates, setAvailableEmailTemplates] = useState<EmailTemplateSummary[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
 
-  // Options
-  const payorOptions = ['Medicaid', 'Medicare', 'Exchange'];
-  const stateOptions = ['MN', 'TX', 'CA', 'NY', 'FL'];
-  const lobOptions = ['Individual', 'Group', 'Large Group'];
-  const regulatoryBodyOptions = ['SEC', 'FINRA', 'CFTC', 'OCC', 'FDIC'];
-  const frequencyOptions: Array<'Monthly' | 'Quarterly' | 'Annually' | 'Ad-Hoc'> = ['Monthly', 'Quarterly', 'Annually', 'Ad-Hoc'];
-  const slaProfileOptions = [
-    { id: 'sla-1', name: 'Standard SLA' },
-    { id: 'sla-2', name: 'Express SLA' },
-    { id: 'sla-3', name: 'Extended SLA' },
-  ];
-  const submissionChannelOptions = ['API', 'EMAIL', 'MANUAL'];
-  const approverRoleOptions = ['Analyst', 'Manager', 'Compliance Officer', 'Legal Counsel', 'Executive', 'Board Member'];
-  const approverOptions = [
-    { name: 'Mike Chen', email: 'mike.chen@company.com' },
-    { name: 'Sarah Johnson', email: 'sarah.johnson@company.com' },
-    { name: 'Emily Davis', email: 'emily.davis@company.com' },
-    { name: 'John Smith', email: 'john.smith@company.com' },
-    { name: 'Robert Williams', email: 'robert.williams@company.com' },
-  ];
+  const currentUserRecord = useMemo(() => getPreferredCurrentUser(configData), [configData]);
+  const currentUser = currentUserRecord.name;
+  const currentUserRole = formatRoleLabel(currentUserRecord.role);
 
-  const currentUser = 'Sarah Johnson';
-  const currentUserRole = 'Manager';
+  const payorOptions = useMemo(
+    () => getDropdownValues(configData, 'payor', [formData.payor || 'Medicaid']),
+    [configData, formData.payor],
+  );
+  const stateOptions = useMemo(
+    () => getDropdownValues(configData, 'state', [formData.state || 'MN']),
+    [configData, formData.state],
+  );
+  const lobOptions = useMemo(
+    () => getDropdownValues(configData, 'lob', [formData.lob || 'Individual']),
+    [configData, formData.lob],
+  );
+  const regulatoryBodyOptions = useMemo(
+    () => getDropdownValues(configData, 'regulatoryBody', [formData.regulatory_body || 'SEC']),
+    [configData, formData.regulatory_body],
+  );
+  const frequencyOptions = useMemo(
+    () =>
+      getDropdownValues(configData, 'frequency', [formData.frequency || 'Monthly'])
+        .map(normalizeFrequency)
+        .filter((value, index, array) => array.indexOf(value) === index),
+    [configData, formData.frequency],
+  );
+  const slaProfileOptions = useMemo(
+    () =>
+      configData?.slaProfiles.map((option) => ({
+        id: option.id,
+        name: option.name,
+      })) ?? [],
+    [configData],
+  );
+  const submissionChannelOptions = useMemo(
+    () => getDropdownValues(configData, 'submissionChannel', [formData.submission_channel || 'API']),
+    [configData, formData.submission_channel],
+  );
+  const approverOptions = useMemo(() => {
+    const options = new Map<string, { name: string; email: string }>();
+
+    configData?.users.forEach((user) => {
+      options.set(user.name, { name: user.name, email: user.email });
+    });
+
+    approvalPath.forEach((step) => {
+      if (!options.has(step.approver_name)) {
+        options.set(step.approver_name, {
+          name: step.approver_name,
+          email: step.approver_email,
+        });
+      }
+    });
+
+    if (options.size === 0) {
+      options.set(currentUserRecord.name, {
+        name: currentUserRecord.name,
+        email: currentUserRecord.email,
+      });
+    }
+
+    return Array.from(options.values());
+  }, [approvalPath, configData, currentUserRecord]);
+  const approverRoleOptions = useMemo(() => {
+    const roles = new Set<string>();
+
+    configData?.users.forEach((user) => roles.add(formatRoleLabel(user.role)));
+    configData?.roleScopes.forEach((scope) => roles.add(formatRoleLabel(scope.role)));
+    approvalPath.forEach((step) => roles.add(step.approver_role));
+
+    if (roles.size === 0) {
+      DEFAULT_ROLE_OPTIONS.forEach((role) => roles.add(formatRoleLabel(role)));
+    }
+
+    return Array.from(roles);
+  }, [approvalPath, configData]);
+  const emailTemplateChoices = useMemo(() => {
+    const templates = new Map<string, string>();
+
+    availableEmailTemplates.forEach((template) => {
+      templates.set(template.id, template.name);
+    });
+
+    approvalPath.forEach((step) => {
+      if (step.email_template_id && !templates.has(step.email_template_id)) {
+        templates.set(
+          step.email_template_id,
+          step.email_template_id === 'TMPL-DEFAULT'
+            ? 'Default Approval Request'
+            : step.email_template_id,
+        );
+      }
+    });
+
+    if (!templates.has('TMPL-DEFAULT')) {
+      templates.set('TMPL-DEFAULT', 'Default Approval Request');
+    }
+
+    return Array.from(templates, ([id, name]) => ({ id, name }));
+  }, [approvalPath, availableEmailTemplates]);
 
   // Get due day options based on frequency
   const getDueDayOptions = (frequency: string) => {
@@ -268,184 +579,139 @@ Regulatory Reporting System`,
     if (!options.includes(formData.due_day)) {
       setFormData(prev => ({ ...prev, due_day: options[0] }));
     }
-  }, [formData.frequency]);
+  }, [formData.due_day, formData.frequency]);
 
-  // Load existing report data if editing
   useEffect(() => {
-    if (isEditing && existingReport) {
-      setFormData({
-        id: existingReport.id,
-        report_name: existingReport.report_name,
-        payor: existingReport.payor,
-        state: existingReport.state,
-        lob: existingReport.lob,
-        regulatory_body: existingReport.regulatory_body,
-        frequency: existingReport.frequency,
-        due_day: existingReport.due_day?.toString() || '15',
-        sla_profile_id: existingReport.sla_profile_id || 'sla-1',
-        description: existingReport.description,
-        report_formats: existingReport.report_formats.join(', '),
-        submission_channel: existingReport.submission_channel,
-        selected_layout_template_id: 'TMPL-001',
-      });
-      setApprovalPath([...existingReport.approval_path]);
-      
-      // Mock layout templates
-      setLayoutTemplates([
-        {
-          id: 'TMPL-001',
-          template_name: 'Monthly Enrollment Layout',
-          version: 'v2.1.0',
-          delimiter: ',',
-          include_headers: true,
-          custom_header_row: 'Member ID,Enrollment Date,Premium Amount,Plan Type',
-          include_footers: true,
-          footer_content: 'Total Records: {{RECORD_COUNT}}',
-          filename_pattern: 'Enrollment_Report_{{YYYY}}_{{MM}}.csv',
-          sections: [
-            {
-              id: 'SEC-001',
-              section_type: 'TABLE',
-              section_name: 'Enrollment Data',
-              columns: [
-                { id: 'COL-001', column_name: 'member_id', custom_header: 'Member ID', data_type: 'TEXT', is_required: true, max_length: '20', description: 'Unique member identifier', validation_rules: 'ALPHANUMERIC' },
-                { id: 'COL-002', column_name: 'enrollment_date', custom_header: 'Enrollment Date', data_type: 'DATE', is_required: true, max_length: '', description: 'Date of enrollment', validation_rules: 'YYYY-MM-DD' },
-                { id: 'COL-003', column_name: 'premium_amount', custom_header: 'Premium Amount', data_type: 'CURRENCY', is_required: true, max_length: '', description: 'Monthly premium', validation_rules: 'POSITIVE' },
-              ],
-            },
-          ],
-          effective_date: new Date('2026-01-01'),
-          expiration_date: null,
-          created_at: '2026-01-01 10:00:00',
-          created_by: 'Emily Davis',
-          is_active: true,
-        },
-        {
-          id: 'TMPL-002',
-          template_name: 'Monthly Enrollment Layout',
-          version: 'v1.0.0',
-          delimiter: ',',
-          include_headers: true,
-          custom_header_row: 'Member ID,Enrollment Date',
-          include_footers: false,
-          footer_content: '',
-          filename_pattern: 'Enrollment_Report_{{YYYY}}_{{MM}}.csv',
-          sections: [
-            {
-              id: 'SEC-001',
-              section_type: 'TABLE',
-              section_name: 'Enrollment Data',
-              columns: [
-                { id: 'COL-001', column_name: 'member_id', custom_header: 'Member ID', data_type: 'TEXT', is_required: true, max_length: '20', description: 'Unique member identifier', validation_rules: 'ALPHANUMERIC' },
-                { id: 'COL-002', column_name: 'enrollment_date', custom_header: 'Enrollment Date', data_type: 'DATE', is_required: true, max_length: '', description: 'Date of enrollment', validation_rules: 'YYYY-MM-DD' },
-              ],
-            },
-          ],
-          effective_date: new Date('2025-01-01'),
-          expiration_date: new Date('2025-12-31'),
-          created_at: '2025-01-01 10:00:00',
-          created_by: 'Mike Chen',
-          is_active: false,
-        },
-      ]);
+    let isMounted = true;
 
-      // Mock SQL queries
-      setSqlQueries([
-        {
-          id: 'SQL-001',
-          query_text: `SELECT member_id, enrollment_date, plan_type, premium_amount, status
-FROM enrollment 
-WHERE period = '{PERIOD}' 
-  AND state = '{STATE}'
-  AND payor = '{PAYOR}'
-ORDER BY enrollment_date DESC`,
-          version: 'v2.0.0',
-          change_description: 'Added premium_amount column per regulatory requirement',
-          created_at: '2026-03-01 09:00:00',
-          created_by: 'Mike Chen',
-          is_active: true,
-        },
-        {
-          id: 'SQL-002',
-          query_text: `SELECT member_id, enrollment_date, plan_type, status
-FROM enrollment 
-WHERE period = '{PERIOD}' 
-  AND state = '{STATE}'
-ORDER BY enrollment_date DESC`,
-          version: 'v1.0.0',
-          change_description: 'Initial query',
-          created_at: '2025-01-15 10:00:00',
-          created_by: 'Sarah Johnson',
-          is_active: false,
-        },
-      ]);
+    async function loadForm() {
+      setIsLoading(true);
 
-      // Mock storage links
-      setStorageLinks([
-        {
-          id: 'LINK-001',
-          link_type: 'SHAREPOINT',
-          link_url: 'https://company.sharepoint.com/sites/regulatory/reports/monthly-enrollment',
-          link_name: 'Report Archive - SharePoint',
-          description: 'Historical reports and supporting documentation',
-          created_at: '2026-01-15 10:00:00',
-        },
-      ]);
+      try {
+        const [nextConfig, nextEmailTemplates, editorData] = await Promise.all([
+          fetchAdminConfig(),
+          fetchEmailTemplates(),
+          isEditing && id ? fetchCatalogEditor(id) : Promise.resolve(null),
+        ]);
 
-      // Mock notes
-      setNotes([
-        {
-          id: 'NOTE-001',
-          content: 'This report requires special validation for leap year dates in February submissions.',
-          author: 'Emily Davis',
-          created_at: '2026-02-01 14:30:00',
-          is_pinned: true,
-        },
-      ]);
+        if (!isMounted) {
+          return;
+        }
 
-      // Mock comments
-      setComments([
-        {
-          id: 'CMT-001',
-          content: 'Updated the layout to include new Premium Amount column per regulatory requirement.',
-          author: 'Mike Chen',
-          author_role: 'Analyst',
-          created_at: '2026-03-01 09:15:00',
-          tab_context: 'layout',
-        },
-        {
-          id: 'CMT-002',
-          content: 'Modified SQL query to add premium_amount field.',
-          author: 'Mike Chen',
-          author_role: 'Analyst',
-          created_at: '2026-03-01 09:20:00',
-          tab_context: 'sql',
-        },
-      ]);
-    } else {
-      // New report - set default layout template
-      setLayoutTemplates([
-        {
-          id: 'TMPL-DEFAULT',
-          template_name: 'Default Layout',
-          version: 'v1.0.0',
-          delimiter: ',',
-          include_headers: true,
-          custom_header_row: '',
-          include_footers: false,
-          footer_content: '',
-          filename_pattern: '{{REPORT_NAME}}_{{YYYY}}_{{MM}}.csv',
-          sections: [],
-          effective_date: new Date(),
-          expiration_date: null,
-          created_at: new Date().toISOString(),
-          created_by: currentUser,
-          is_active: true,
-        },
-      ]);
-      setFormData(prev => ({ ...prev, selected_layout_template_id: 'TMPL-DEFAULT' }));
+        setConfigData(nextConfig);
+        setAvailableEmailTemplates(nextEmailTemplates);
+
+        if (editorData) {
+          const nextFrequency = normalizeFrequency(editorData.frequency);
+          const selectedLayoutTemplateId =
+            editorData.selected_layout_template_id ||
+            editorData.layout_templates.find((template) => template.is_active)?.id ||
+            '';
+
+          setFormData({
+            id: editorData.id,
+            report_name: editorData.report_name,
+            payor: editorData.payor,
+            state: editorData.state,
+            lob: editorData.lob,
+            regulatory_body: editorData.regulatory_body,
+            frequency: nextFrequency,
+            due_day: editorData.due_day?.toString() || getDueDayOptions(nextFrequency)[0],
+            sla_profile_id: editorData.sla_profile_id || nextConfig.slaProfiles[0]?.id || '',
+            description: editorData.description,
+            report_formats: editorData.report_formats.join(', '),
+            submission_channel: editorData.submission_channel,
+            selected_layout_template_id: selectedLayoutTemplateId,
+          });
+          setApprovalPath(editorData.approval_path.map((step) => ({
+            ...step,
+            email_template_id: step.email_template_id || 'TMPL-DEFAULT',
+          })));
+          setWorkflowSteps(editorData.workflow_steps?.map((step) => ({ ...step })) || []);
+          setLayoutTemplates(editorData.layout_templates.map((template) => ({
+            ...template,
+            effective_date: toDateOrNull(template.effective_date),
+            expiration_date: toDateOrNull(template.expiration_date),
+          })));
+          setSqlQueries(editorData.sql_queries.map((query) => ({ ...query })));
+          setWorkflowTimeline({ ...editorData.workflow_timeline });
+          setStorageLinks(editorData.storage_links.map((link) => ({ ...link })));
+          setNotes(editorData.notes.map((note) => ({ ...note })));
+          setComments(editorData.comments.map((comment) => ({ ...comment })));
+          setEmailTemplate({
+            subject: editorData.email_template?.subject || 'Approval Required: {{REPORT_NAME}} - {{PERIOD}}',
+            body: getEmailBody(editorData.email_template),
+            include_submission_details: true,
+            include_approval_deadline: true,
+            logo_url: editorData.email_template?.logo_url || '',
+            brand_color: editorData.email_template?.brand_color || '#2d8b5f',
+            blocks_json: editorData.email_template?.blocks_json || [],
+          });
+        } else {
+          const defaultTemplate = buildDefaultLayoutTemplate(getPreferredCurrentUser(nextConfig).name);
+
+          setLayoutTemplates([defaultTemplate]);
+          setFormData((current) => ({
+            ...current,
+            payor: getDropdownValues(nextConfig, 'payor', [current.payor || 'Medicaid'])[0],
+            state: getDropdownValues(nextConfig, 'state', [current.state || 'MN'])[0],
+            lob: getDropdownValues(nextConfig, 'lob', [current.lob || 'Individual'])[0],
+            regulatory_body: getDropdownValues(nextConfig, 'regulatoryBody', [current.regulatory_body || 'SEC'])[0],
+            frequency: normalizeFrequency(
+              getDropdownValues(nextConfig, 'frequency', [current.frequency || 'Monthly'])[0],
+            ),
+            sla_profile_id: nextConfig.slaProfiles[0]?.id || current.sla_profile_id,
+            submission_channel: getDropdownValues(
+              nextConfig,
+              'submissionChannel',
+              [current.submission_channel || 'API'],
+            )[0],
+            selected_layout_template_id: defaultTemplate.id,
+          }));
+        }
+
+        setErrorMessage('');
+      } catch (error) {
+        if (!isMounted) {
+          return;
+        }
+
+        setErrorMessage(error instanceof Error ? error.message : 'Unable to load report configuration.');
+      } finally {
+        if (isMounted) {
+          setIsLoading(false);
+        }
+      }
     }
-  }, [isEditing, existingReport]);
+
+    void loadForm();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [id, isEditing]);
+
+  useEffect(() => {
+    if (layoutTemplates.length === 0) {
+      return;
+    }
+
+    const hasSelectedTemplate = layoutTemplates.some(
+      (template) => template.id === formData.selected_layout_template_id,
+    );
+
+    if (hasSelectedTemplate) {
+      return;
+    }
+
+    const nextTemplateId =
+      layoutTemplates.find((template) => template.is_active)?.id || layoutTemplates[0].id;
+
+    setFormData((current) => ({
+      ...current,
+      selected_layout_template_id: nextTemplateId,
+    }));
+  }, [formData.selected_layout_template_id, layoutTemplates]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
@@ -527,6 +793,8 @@ ORDER BY enrollment_date DESC`,
             type="button"
             onClick={() => setIsOpen(!isOpen)}
             className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-gray-400 hover:text-gray-600"
+            title={`Select ${label}`}
+            aria-label={`Select ${label}`}
           >
             <CalendarIcon className="w-5 h-5" />
           </button>
@@ -553,15 +821,20 @@ ORDER BY enrollment_date DESC`,
 
   // Approval Path Handlers
   const handleAddApprovalStep = () => {
+    const defaultApprover = approverOptions[0] ?? {
+      name: currentUserRecord.name,
+      email: currentUserRecord.email,
+    };
+
     const newStep: ApprovalPathStep = {
       step_order: approvalPath.length + 1,
       step_name: '',
-      approver_role: 'Analyst',
-      approver_name: approverOptions[0].name,
-      approver_email: approverOptions[0].email,
+      approver_role: formatRoleLabel(DEFAULT_ROLE_OPTIONS[0]),
+      approver_name: defaultApprover.name,
+      approver_email: defaultApprover.email,
       is_required: true,
       send_email: false,
-      email_template_id: 'TMPL-DEFAULT',
+      email_template_id: emailTemplateChoices[0]?.id || 'TMPL-DEFAULT',
       email_sent_at: null,
       approval_link: null,
     };
@@ -596,6 +869,61 @@ ORDER BY enrollment_date DESC`,
     setApprovalPath(updated);
     
     alert(`Email sent to ${updated[index].approver_email}\n\nSubject: ${emailTemplate.subject.replace('{{REPORT_NAME}}', formData.report_name)}\n\nApproval Link: ${approvalLink}`);
+  };
+
+  // Workflow Step Handlers
+  const handleAddWorkflowStep = (stepType: 'APPROVAL' | 'TASK' | 'AUTO_ACTION' = 'TASK') => {
+    const defaultAssignee = approverOptions[0] ?? {
+      name: currentUserRecord.name,
+      email: currentUserRecord.email,
+    };
+
+    const newStep: WorkflowStep = {
+      step_order: workflowSteps.length + 1,
+      step_type: stepType,
+      step_name: '',
+      assignee_role: formatRoleLabel(DEFAULT_ROLE_OPTIONS[0]),
+      assignee_name: defaultAssignee.name,
+      assignee_email: defaultAssignee.email,
+      is_required: true,
+      sla_days: 3,
+      task_description: '',
+      send_email: true,
+      email_template_id: emailTemplateChoices[0]?.id || 'TMPL-DEFAULT',
+      depends_on_step: null,
+      auto_complete: false,
+    };
+    setWorkflowSteps([...workflowSteps, newStep]);
+  };
+
+  const handleUpdateWorkflowStep = (index: number, field: keyof WorkflowStep, value: any) => {
+    const updated = [...workflowSteps];
+    updated[index] = { ...updated[index], [field]: value };
+    
+    if (field === 'assignee_name') {
+      const assignee = approverOptions.find(a => a.name === value);
+      if (assignee) {
+        updated[index].assignee_email = assignee.email;
+      }
+    }
+    
+    setWorkflowSteps(updated);
+  };
+
+  const handleRemoveWorkflowStep = (index: number) => {
+    const updated = workflowSteps.filter((_, i) => i !== index);
+    updated.forEach((step, i) => step.step_order = i + 1);
+    setWorkflowSteps(updated);
+  };
+
+  const handleMoveWorkflowStep = (index: number, direction: 'up' | 'down') => {
+    const targetIndex = direction === 'up' ? index - 1 : index + 1;
+    if (targetIndex < 0 || targetIndex >= workflowSteps.length) return;
+    
+    const updated = [...workflowSteps];
+    [updated[index], updated[targetIndex]] = [updated[targetIndex], updated[index]];
+    updated.forEach((step, i) => step.step_order = i + 1);
+    setWorkflowSteps(updated);
   };
 
   // Layout Template Handlers
@@ -812,30 +1140,41 @@ ORDER BY enrollment_date DESC`,
     setNewComment('');
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    
-    const reportData = {
-      ...formData,
-      report_formats: formData.report_formats.split(',').map(f => f.trim()),
-      due_day: formData.due_day ? parseInt(formData.due_day) : null,
-      approval_path: approvalPath,
-      layout_templates: layoutTemplates,
-      sql_queries: sqlQueries,
-      workflow_timeline: workflowTimeline,
-      storage_links: storageLinks,
-      notes: notes,
-      email_template: emailTemplate,
-    };
+  const handleSubmit = async (e?: React.FormEvent | React.MouseEvent) => {
+    e?.preventDefault();
+    setIsSaving(true);
+    setErrorMessage('');
 
-    console.log(isEditing ? 'Updating report:' : 'Creating report:', reportData);
-
-    navigate('/report-catalog', { 
-      state: { 
-        successMessage: isEditing ? 'Report updated successfully' : 'Report created successfully',
-        reportData 
-      } 
+    const reportData = buildCatalogEntryPayload({
+      formData,
+      approvalPath,
+      workflowSteps,
+      layoutTemplates,
+      sqlQueries,
+      workflowTimeline,
+      storageLinks,
+      notes,
+      comments,
+      emailTemplate,
     });
+
+    try {
+      if (isEditing && id) {
+        await updateCatalogEntry(id, reportData);
+      } else {
+        await createCatalogEntry(reportData);
+      }
+
+      navigate('/report-catalog', {
+        state: {
+          successMessage: isEditing ? 'Report updated successfully' : 'Report created successfully',
+        },
+      });
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Unable to save report definition.');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const tabs = [
@@ -843,21 +1182,30 @@ ORDER BY enrollment_date DESC`,
     { id: 'schedule', name: 'Schedule & Workflow', icon: Clock },
     { id: 'layout', name: 'Layout Templates', icon: Table },
     { id: 'sql', name: 'SQL Query', icon: Database },
-    { id: 'approval', name: 'Approval Workflow', icon: GitBranch },
+    { id: 'workflow', name: 'Workflow Steps', icon: GitBranch },
+    { id: 'approval', name: 'Legacy Approvals', icon: GitCommit },
     { id: 'storage', name: 'Storage Links', icon: LinkIcon },
     { id: 'notes', name: 'Notes', icon: StickyNote },
   ];
 
-  // Get current tab comments
-  const currentTabComments = comments.filter(c => c.tab_context === activeTab);
   const totalDaysNeeded = workflowTimeline.analyst_start_days + 
     workflowTimeline.manager_review_days + 
     workflowTimeline.compliance_review_days + 
     workflowTimeline.final_approval_days + 
     workflowTimeline.buffer_days;
 
+  if (isLoading) {
+    return (
+      <div className="bg-[#e8f5f0] p-6">
+        <div className="mx-auto max-w-7xl rounded-lg bg-white px-6 py-12 text-center text-gray-500 shadow-sm">
+          Loading report configuration...
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="min-h-screen bg-[#e8f5f0] pb-64">
+    <div className="bg-[#e8f5f0] pb-64">
       {/* Header */}
       <div className="bg-white border-b border-gray-200 sticky top-0 z-20 shadow-sm">
         <div className="max-w-7xl mx-auto px-6 py-4">
@@ -878,11 +1226,14 @@ ORDER BY enrollment_date DESC`,
               )}
             </div>
             <button
-              onClick={handleSubmit}
-              className="px-6 py-2.5 bg-[#2d8b5f] text-white rounded-md hover:bg-[#3d9b6f] flex items-center gap-2 font-medium shadow-sm"
+              type="button"
+              onClick={() => void handleSubmit()}
+              disabled={isSaving}
+              data-testid="report-form-save"
+              className="px-6 py-2.5 bg-[#2d8b5f] text-white rounded-md hover:bg-[#3d9b6f] disabled:cursor-not-allowed disabled:opacity-70 flex items-center gap-2 font-medium shadow-sm"
             >
               <Save className="w-4 h-4" />
-              {isEditing ? 'Save Changes' : 'Create Report'}
+              {isSaving ? 'Saving...' : isEditing ? 'Save Changes' : 'Create Report'}
             </button>
           </div>
         </div>
@@ -897,6 +1248,7 @@ ORDER BY enrollment_date DESC`,
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id)}
+                  data-testid={`report-form-tab-${tab.id}`}
                   className={`px-4 py-3 flex items-center gap-2 text-sm font-medium whitespace-nowrap transition-colors relative ${
                     activeTab === tab.id
                       ? 'text-[#2d8b5f] border-b-2 border-[#2d8b5f] bg-[#e8f5f0]'
@@ -919,7 +1271,13 @@ ORDER BY enrollment_date DESC`,
 
       {/* Form Content */}
       <div className="max-w-7xl mx-auto px-6 py-8">
-        <form onSubmit={handleSubmit}>
+        {errorMessage && (
+          <div className="mb-6 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            {errorMessage}
+          </div>
+        )}
+
+        <form onSubmit={(event) => void handleSubmit(event)}>
           
           {/* Basic Info Tab */}
           {activeTab === 'basic' && (
@@ -949,6 +1307,7 @@ ORDER BY enrollment_date DESC`,
                     value={formData.payor}
                     onChange={handleInputChange}
                     required
+                    title="Select payor"
                     className="w-full px-4 py-2.5 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2d8b5f] focus:border-[#2d8b5f]"
                   >
                     {payorOptions.map(option => (
@@ -966,6 +1325,7 @@ ORDER BY enrollment_date DESC`,
                     value={formData.state}
                     onChange={handleInputChange}
                     required
+                    title="Select state"
                     className="w-full px-4 py-2.5 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2d8b5f] focus:border-[#2d8b5f]"
                   >
                     {stateOptions.map(option => (
@@ -983,6 +1343,7 @@ ORDER BY enrollment_date DESC`,
                     value={formData.lob}
                     onChange={handleInputChange}
                     required
+                    title="Select line of business"
                     className="w-full px-4 py-2.5 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2d8b5f] focus:border-[#2d8b5f]"
                   >
                     {lobOptions.map(option => (
@@ -1000,6 +1361,7 @@ ORDER BY enrollment_date DESC`,
                     value={formData.regulatory_body}
                     onChange={handleInputChange}
                     required
+                    title="Select regulatory body"
                     className="w-full px-4 py-2.5 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2d8b5f] focus:border-[#2d8b5f]"
                   >
                     {regulatoryBodyOptions.map(option => (
@@ -1040,6 +1402,7 @@ ORDER BY enrollment_date DESC`,
                       value={formData.frequency}
                       onChange={handleInputChange}
                       required
+                      title="Select report frequency"
                       className="w-full px-4 py-2.5 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2d8b5f] focus:border-[#2d8b5f]"
                     >
                       {frequencyOptions.map(option => (
@@ -1056,6 +1419,7 @@ ORDER BY enrollment_date DESC`,
                       name="due_day"
                       value={formData.due_day}
                       onChange={handleInputChange}
+                      title="Select due day"
                       className="w-full px-4 py-2.5 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2d8b5f] focus:border-[#2d8b5f]"
                     >
                       {getDueDayOptions(formData.frequency).map(option => (
@@ -1072,6 +1436,7 @@ ORDER BY enrollment_date DESC`,
                       name="sla_profile_id"
                       value={formData.sla_profile_id}
                       onChange={handleInputChange}
+                      title="Select SLA profile"
                       className="w-full px-4 py-2.5 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2d8b5f] focus:border-[#2d8b5f]"
                     >
                       {slaProfileOptions.map(option => (
@@ -1089,6 +1454,7 @@ ORDER BY enrollment_date DESC`,
                       value={formData.submission_channel}
                       onChange={handleInputChange}
                       required
+                      title="Select submission channel"
                       className="w-full px-4 py-2.5 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2d8b5f] focus:border-[#2d8b5f]"
                     >
                       {submissionChannelOptions.map(option => (
@@ -1122,6 +1488,7 @@ ORDER BY enrollment_date DESC`,
                       value={formData.selected_layout_template_id}
                       onChange={handleInputChange}
                       required
+                      title="Select active layout template"
                       className="w-full px-4 py-2.5 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2d8b5f] focus:border-[#2d8b5f]"
                     >
                       {layoutTemplates.filter(t => t.is_active).map(template => (
@@ -1159,6 +1526,7 @@ ORDER BY enrollment_date DESC`,
                       min="1"
                       value={workflowTimeline.analyst_start_days}
                       onChange={(e) => setWorkflowTimeline({ ...workflowTimeline, analyst_start_days: parseInt(e.target.value) || 0 })}
+                      title="Analyst start days before due date"
                       className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2d8b5f] focus:border-[#2d8b5f]"
                     />
                   </div>
@@ -1171,6 +1539,7 @@ ORDER BY enrollment_date DESC`,
                       min="1"
                       value={workflowTimeline.manager_review_days}
                       onChange={(e) => setWorkflowTimeline({ ...workflowTimeline, manager_review_days: parseInt(e.target.value) || 0 })}
+                      title="Manager review days"
                       className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2d8b5f] focus:border-[#2d8b5f]"
                     />
                   </div>
@@ -1183,6 +1552,7 @@ ORDER BY enrollment_date DESC`,
                       min="1"
                       value={workflowTimeline.compliance_review_days}
                       onChange={(e) => setWorkflowTimeline({ ...workflowTimeline, compliance_review_days: parseInt(e.target.value) || 0 })}
+                      title="Compliance review days"
                       className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2d8b5f] focus:border-[#2d8b5f]"
                     />
                   </div>
@@ -1195,6 +1565,7 @@ ORDER BY enrollment_date DESC`,
                       min="1"
                       value={workflowTimeline.final_approval_days}
                       onChange={(e) => setWorkflowTimeline({ ...workflowTimeline, final_approval_days: parseInt(e.target.value) || 0 })}
+                      title="Final approval days"
                       className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2d8b5f] focus:border-[#2d8b5f]"
                     />
                   </div>
@@ -1207,6 +1578,7 @@ ORDER BY enrollment_date DESC`,
                       min="0"
                       value={workflowTimeline.buffer_days}
                       onChange={(e) => setWorkflowTimeline({ ...workflowTimeline, buffer_days: parseInt(e.target.value) || 0 })}
+                      title="Buffer days"
                       className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2d8b5f] focus:border-[#2d8b5f]"
                     />
                   </div>
@@ -1362,6 +1734,7 @@ ORDER BY enrollment_date DESC`,
                           type="text"
                           value={editingLayoutTemplate.template_name}
                           onChange={(e) => handleUpdateLayoutTemplate('template_name', e.target.value)}
+                          title="Layout template name"
                           className="w-full px-4 py-2.5 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2d8b5f] focus:border-[#2d8b5f]"
                         />
                       </div>
@@ -1385,6 +1758,7 @@ ORDER BY enrollment_date DESC`,
                         <select
                           value={editingLayoutTemplate.delimiter}
                           onChange={(e) => handleUpdateLayoutTemplate('delimiter', e.target.value)}
+                          title="Select layout delimiter"
                           className="w-full px-4 py-2.5 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2d8b5f] focus:border-[#2d8b5f]"
                         >
                           <option value=",">Comma (,)</option>
@@ -1556,6 +1930,7 @@ ORDER BY enrollment_date DESC`,
                                     <select
                                       value={section.section_type}
                                       onChange={(e) => handleUpdateSection(sectionIndex, 'section_type', e.target.value)}
+                                      title="Select section type"
                                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2d8b5f] focus:border-[#2d8b5f]"
                                     >
                                       <option value="TABLE">Data Table</option>
@@ -1630,6 +2005,7 @@ ORDER BY enrollment_date DESC`,
                                             <select
                                               value={column.data_type}
                                               onChange={(e) => handleUpdateColumn(sectionIndex, columnIndex, 'data_type', e.target.value)}
+                                              title="Select column data type"
                                               className="w-full px-2 py-1.5 text-xs border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-[#2d8b5f]"
                                             >
                                               <option value="TEXT">Text</option>
@@ -1844,9 +2220,330 @@ ORDER BY enrollment_date DESC"
             </div>
           )}
 
-          {/* Approval Workflow Tab */}
+          {/* Workflow Steps Tab */}
+          {activeTab === 'workflow' && (
+            <div className="space-y-6">
+              {/* Header */}
+              <div className="bg-white rounded-lg shadow-sm p-6">
+                <div className="flex justify-between items-center mb-4">
+                  <div>
+                    <h2 className="text-xl font-bold text-gray-800">Workflow Configuration</h2>
+                    <p className="text-sm text-gray-600 mt-2">
+                      Design your complete end-to-end workflow with approvals, tasks, and automated actions.
+                      Each step can have SLA timelines and email notifications.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleAddWorkflowStep('TASK')}
+                    data-testid="workflow-step-add-task"
+                    className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 flex items-center gap-2 text-sm"
+                  >
+                    <CheckSquare className="w-4 h-4" />
+                    Add Task
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleAddWorkflowStep('APPROVAL')}
+                    data-testid="workflow-step-add-approval"
+                    className="px-4 py-2 bg-[#2d8b5f] text-white rounded-md hover:bg-[#3d9b6f] flex items-center gap-2 text-sm"
+                  >
+                    <GitBranch className="w-4 h-4" />
+                    Add Approval
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleAddWorkflowStep('AUTO_ACTION')}
+                    data-testid="workflow-step-add-auto-action"
+                    className="px-4 py-2 bg-purple-600 text-white rounded-md hover:bg-purple-700 flex items-center gap-2 text-sm"
+                  >
+                    <Send className="w-4 h-4" />
+                    Add Auto Action
+                  </button>
+                </div>
+              </div>
+
+              {/* Workflow Steps List */}
+              {workflowSteps.length === 0 ? (
+                <div className="bg-white rounded-lg shadow-sm p-12 text-center">
+                  <GitBranch className="w-16 h-16 text-gray-400 mx-auto mb-4" />
+                  <h3 className="text-lg font-semibold text-gray-700 mb-2">No Workflow Steps Defined</h3>
+                  <p className="text-gray-600 mb-6 max-w-md mx-auto">
+                    Build your custom workflow by adding tasks, approvals, and automated actions.
+                    Steps will execute in sequence.
+                  </p>
+                  <div className="flex gap-2 justify-center">
+                    <button
+                      type="button"
+                      onClick={() => handleAddWorkflowStep('TASK')}
+                      className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
+                    >
+                      Add First Task
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleAddWorkflowStep('APPROVAL')}
+                      className="px-4 py-2 bg-[#2d8b5f] text-white rounded-md hover:bg-[#3d9b6f]"
+                    >
+                      Add First Approval
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {workflowSteps.map((step, index) => (
+                    <div
+                      key={index}
+                      data-testid={`workflow-step-${index + 1}`}
+                      className={`bg-white border-2 rounded-lg p-5 shadow-sm transition-colors ${
+                        step.step_type === 'APPROVAL' ? 'border-green-200 hover:border-green-400' :
+                        step.step_type === 'TASK' ? 'border-blue-200 hover:border-blue-400' :
+                        'border-purple-200 hover:border-purple-400'
+                      }`}
+                    >
+                      {/* Step Header */}
+                      <div className="flex items-center justify-between mb-4">
+                        <div className="flex items-center gap-3">
+                          <div className={`flex items-center justify-center w-10 h-10 rounded-full font-bold text-white ${
+                            step.step_type === 'APPROVAL' ? 'bg-[#2d8b5f]' :
+                            step.step_type === 'TASK' ? 'bg-blue-600' :
+                            'bg-purple-600'
+                          }`}>
+                            {step.step_order}
+                          </div>
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <span className={`px-2 py-1 rounded text-xs font-semibold ${
+                                step.step_type === 'APPROVAL' ? 'bg-green-100 text-green-800' :
+                                step.step_type === 'TASK' ? 'bg-blue-100 text-blue-800' :
+                                'bg-purple-100 text-purple-800'
+                              }`}>
+                                {step.step_type === 'APPROVAL' ? 'Approval' :
+                                 step.step_type === 'TASK' ? 'Task' :
+                                 'Auto Action'}
+                              </span>
+                              {step.is_required && (
+                                <span className="text-xs text-red-600 font-medium">Required</span>
+                              )}
+                            </div>
+                            <span className="text-sm font-semibold text-gray-700">Step {step.step_order}</span>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleMoveWorkflowStep(index, 'up')}
+                            disabled={index === 0}
+                            className="p-2 text-gray-600 hover:text-gray-800 hover:bg-gray-100 rounded disabled:opacity-30 disabled:cursor-not-allowed"
+                            title="Move Up"
+                          >
+                            ↑
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleMoveWorkflowStep(index, 'down')}
+                            disabled={index === workflowSteps.length - 1}
+                            className="p-2 text-gray-600 hover:text-gray-800 hover:bg-gray-100 rounded disabled:opacity-30 disabled:cursor-not-allowed"
+                            title="Move Down"
+                          >
+                            ↓
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveWorkflowStep(index)}
+                            className="p-2 text-red-600 hover:text-red-800 hover:bg-red-50 rounded"
+                            title="Remove Step"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Step Configuration */}
+                      <div className="grid grid-cols-3 gap-4">
+                        <div className="col-span-3">
+                          <label className="block text-xs font-medium text-gray-700 mb-1.5">
+                            Step Name *
+                          </label>
+                          <input
+                            type="text"
+                            value={step.step_name}
+                            onChange={(e) => handleUpdateWorkflowStep(index, 'step_name', e.target.value)}
+                            placeholder={
+                              step.step_type === 'APPROVAL' ? 'e.g., Manager Approval' :
+                              step.step_type === 'TASK' ? 'e.g., Validate Data Quality' :
+                              'e.g., Send Notification to Regulators'
+                            }
+                            required
+                            className="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-medium text-gray-700 mb-1.5">
+                            {step.step_type === 'APPROVAL' ? 'Approver Name *' : 'Assignee Name *'}
+                          </label>
+                          <select
+                            value={step.assignee_name}
+                            onChange={(e) => handleUpdateWorkflowStep(index, 'assignee_name', e.target.value)}
+                            required
+                            className="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+                          >
+                            {approverOptions.map(approver => (
+                              <option key={approver.name} value={approver.name}>{approver.name}</option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-medium text-gray-700 mb-1.5">
+                            Role *
+                          </label>
+                          <select
+                            value={step.assignee_role}
+                            onChange={(e) => handleUpdateWorkflowStep(index, 'assignee_role', e.target.value)}
+                            required
+                            className="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+                          >
+                            {approverRoleOptions.map(role => (
+                              <option key={role} value={role}>{role}</option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-medium text-gray-700 mb-1.5">
+                            SLA Days *
+                          </label>
+                          <input
+                            type="number"
+                            min="1"
+                            value={step.sla_days}
+                            onChange={(e) => handleUpdateWorkflowStep(index, 'sla_days', parseInt(e.target.value) || 1)}
+                            required
+                            className="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+                          />
+                          <p className="text-xs text-gray-500 mt-1">Days to complete this step</p>
+                        </div>
+
+                        {(step.step_type === 'TASK' || step.step_type === 'AUTO_ACTION') && (
+                          <div className="col-span-3">
+                            <label className="block text-xs font-medium text-gray-700 mb-1.5">
+                              Description / Instructions
+                            </label>
+                            <textarea
+                              value={step.task_description}
+                              onChange={(e) => handleUpdateWorkflowStep(index, 'task_description', e.target.value)}
+                              placeholder={
+                                step.step_type === 'TASK' 
+                                  ? 'Describe what needs to be done (e.g., Extract enrollment data from source system and validate against business rules)'
+                                  : 'Describe the automated action (e.g., Send submission package to state portal via SFTP)'
+                              }
+                              rows={3}
+                              className="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+                            />
+                          </div>
+                        )}
+
+                        <div className="col-span-3 flex flex-wrap items-center gap-6 mt-2">
+                          <label className="flex items-center gap-2 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={step.is_required}
+                              onChange={(e) => handleUpdateWorkflowStep(index, 'is_required', e.target.checked)}
+                              className="rounded border-gray-300 text-[#2d8b5f] focus:ring-[#2d8b5f] w-4 h-4"
+                            />
+                            <span className="text-sm text-gray-700 font-medium">Required Step</span>
+                          </label>
+                          <label className="flex items-center gap-2 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={step.send_email}
+                              onChange={(e) => handleUpdateWorkflowStep(index, 'send_email', e.target.checked)}
+                              className="rounded border-gray-300 text-[#2d8b5f] focus:ring-[#2d8b5f] w-4 h-4"
+                            />
+                            <span className="text-sm text-gray-700 font-medium">Send Email Notification</span>
+                          </label>
+                          {step.step_type === 'AUTO_ACTION' && (
+                            <label className="flex items-center gap-2 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={step.auto_complete || false}
+                                onChange={(e) => handleUpdateWorkflowStep(index, 'auto_complete', e.target.checked)}
+                                className="rounded border-gray-300 text-[#2d8b5f] focus:ring-[#2d8b5f] w-4 h-4"
+                              />
+                              <span className="text-sm text-gray-700 font-medium">Auto Complete</span>
+                            </label>
+                          )}
+                        </div>
+
+                        {step.send_email && (
+                          <div>
+                            <label className="block text-xs font-medium text-gray-700 mb-1.5">
+                              Email Template
+                            </label>
+                            <select
+                              value={step.email_template_id}
+                              onChange={(e) => handleUpdateWorkflowStep(index, 'email_template_id', e.target.value)}
+                              className="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+                            >
+                              {emailTemplateChoices.map(template => (
+                                <option key={template.id} value={template.id}>
+                                  {template.name}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Workflow Summary */}
+              {workflowSteps.length > 0 && (
+                <div className="bg-white rounded-lg shadow-sm p-6">
+                  <h3 className="text-lg font-bold text-gray-800 mb-4">Workflow Summary</h3>
+                  <div className="space-y-2">
+                    <div className="flex justify-between text-sm">
+                      <span className="text-gray-600">Total Steps:</span>
+                      <span className="font-semibold">{workflowSteps.length}</span>
+                    </div>
+                    <div className="flex justify-between text-sm">
+                      <span className="text-gray-600">Approvals:</span>
+                      <span className="font-semibold">{workflowSteps.filter(s => s.step_type === 'APPROVAL').length}</span>
+                    </div>
+                    <div className="flex justify-between text-sm">
+                      <span className="text-gray-600">Tasks:</span>
+                      <span className="font-semibold">{workflowSteps.filter(s => s.step_type === 'TASK').length}</span>
+                    </div>
+                    <div className="flex justify-between text-sm">
+                      <span className="text-gray-600">Auto Actions:</span>
+                      <span className="font-semibold">{workflowSteps.filter(s => s.step_type === 'AUTO_ACTION').length}</span>
+                    </div>
+                    <div className="flex justify-between text-sm border-t pt-2 mt-2">
+                      <span className="text-gray-600">Total SLA Days:</span>
+                      <span className="font-semibold text-[#2d8b5f]">
+                        {workflowSteps.reduce((sum, s) => sum + s.sla_days, 0)} days
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Legacy Approval Workflow Tab */}
           {activeTab === 'approval' && (
             <div className="bg-white rounded-lg shadow-sm p-6">
+              <div className="bg-yellow-50 border border-yellow-200 rounded-md p-4 mb-6">
+                <p className="text-sm text-yellow-800">
+                  <strong>Legacy Mode:</strong> This tab is deprecated. Use the <strong>Workflow Steps</strong> tab for full workflow configuration with tasks, approvals, and auto-actions.
+                </p>
+              </div>
               <div className="flex justify-between items-center mb-6">
                 <div>
                   <h2 className="text-lg font-bold text-gray-800">Approval Workflow Configuration</h2>
@@ -1938,6 +2635,7 @@ ORDER BY enrollment_date DESC"
                             value={step.approver_name}
                             onChange={(e) => handleUpdateApprovalStep(index, 'approver_name', e.target.value)}
                             required
+                            title="Select approver name"
                             className="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2d8b5f] focus:border-[#2d8b5f]"
                           >
                             {approverOptions.map(approver => (
@@ -1953,6 +2651,7 @@ ORDER BY enrollment_date DESC"
                             value={step.approver_role}
                             onChange={(e) => handleUpdateApprovalStep(index, 'approver_role', e.target.value)}
                             required
+                            title="Select approver role"
                             className="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2d8b5f] focus:border-[#2d8b5f]"
                           >
                             {approverRoleOptions.map(role => (
@@ -1969,6 +2668,7 @@ ORDER BY enrollment_date DESC"
                             value={step.approver_email}
                             onChange={(e) => handleUpdateApprovalStep(index, 'approver_email', e.target.value)}
                             required
+                            title="Approver email address"
                             className="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2d8b5f] focus:border-[#2d8b5f] bg-gray-100"
                             readOnly
                           />
@@ -2004,10 +2704,12 @@ ORDER BY enrollment_date DESC"
                               value={step.email_template_id}
                               onChange={(e) => handleUpdateApprovalStep(index, 'email_template_id', e.target.value)}
                               required
+                              title="Select approval email template"
                               className="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2d8b5f] focus:border-[#2d8b5f]"
                             >
-                              <option value="TMPL-DEFAULT">Default Approval Request</option>
-                              {/* Additional templates will be loaded from Admin > Email Templates */}
+                              {emailTemplateChoices.map((template) => (
+                                <option key={template.id} value={template.id}>{template.name}</option>
+                              ))}
                             </select>
                             <p className="text-xs text-gray-500 mt-1">
                               Manage templates in <a href="/admin/email-templates" target="_blank" className="text-blue-600 hover:underline">Admin → Email Templates</a>
@@ -2086,6 +2788,7 @@ ORDER BY enrollment_date DESC"
                           <select
                             value={link.link_type}
                             onChange={(e) => handleUpdateStorageLink(index, 'link_type', e.target.value)}
+                            title="Select storage link type"
                             className="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2d8b5f] focus:border-[#2d8b5f]"
                           >
                             <option value="SHAREPOINT">SharePoint</option>
@@ -2123,7 +2826,16 @@ ORDER BY enrollment_date DESC"
                       <div className="flex justify-between items-center mt-4 pt-3 border-t border-gray-200">
                         <button
                           type="button"
-                          onClick={() => window.open(link.link_url, '_blank')}
+                          onClick={() => {
+                            try {
+                              openExternalUrl(link.link_url);
+                              setErrorMessage('');
+                            } catch (error) {
+                              setErrorMessage(
+                                error instanceof Error ? error.message : 'Unable to open storage link.',
+                              );
+                            }
+                          }}
                           disabled={!link.link_url}
                           className="text-sm text-blue-600 hover:text-blue-800 flex items-center gap-1 disabled:text-gray-400 disabled:cursor-not-allowed"
                         >
@@ -2204,6 +2916,8 @@ ORDER BY enrollment_date DESC"
                             type="button"
                             onClick={() => handleDeleteNote(index)}
                             className="text-xs text-red-600 hover:text-red-800"
+                            title="Delete note"
+                            aria-label="Delete note"
                           >
                             <Trash2 className="w-3 h-3" />
                           </button>
@@ -2272,9 +2986,9 @@ ORDER BY enrollment_date DESC"
                       </div>
                       <span className="text-xs text-gray-500">{new Date(comment.created_at).toLocaleString()}</span>
                     </div>
-                    {comment.tab && (
+                    {comment.tab_context && (
                       <span className="text-xs px-2 py-1 rounded bg-gray-100 text-gray-600">
-                        {tabs.find(t => t.id === comment.tab)?.name}
+                        {tabs.find(t => t.id === comment.tab_context)?.name}
                       </span>
                     )}
                   </div>

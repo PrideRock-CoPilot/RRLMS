@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useRef, useState, type ChangeEvent } from 'react';
 import {
   Type,
   Image as ImageIcon,
@@ -21,9 +21,60 @@ import {
   Code,
   ChevronDown,
   ChevronUp,
+  Variable,
 } from 'lucide-react';
+import {
+  buildEmailTemplateHtml,
+  getSafeTemplateImageUrl,
+  renderEmailBlockPreview,
+  renderEmailTemplatePreview,
+} from '../lib/emailTemplateRendering';
 
-type EmailBlock = {
+// Available font families for email
+const FONT_FAMILIES = [
+  { value: 'Arial, sans-serif', label: 'Arial' },
+  { value: "'Helvetica Neue', Helvetica, sans-serif", label: 'Helvetica' },
+  { value: "'Segoe UI', Tahoma, Geneva, sans-serif", label: 'Segoe UI' },
+  { value: 'Georgia, serif', label: 'Georgia' },
+  { value: "'Times New Roman', Times, serif", label: 'Times New Roman' },
+  { value: "'Courier New', Courier, monospace", label: 'Courier New' },
+  { value: 'Verdana, sans-serif', label: 'Verdana' },
+  { value: 'Trebuchet MS, sans-serif', label: 'Trebuchet MS' },
+];
+
+// Available parameters and their default preview values
+const EMAIL_PARAMETERS = [
+  { placeholder: '{{APPROVER_NAME}}', defaultValue: 'John Smith', description: 'Approver name' },
+  { placeholder: '{{REPORT_NAME}}', defaultValue: 'Quarterly Financial Report', description: 'Report name' },
+  { placeholder: '{{PERIOD}}', defaultValue: 'Q4 2025', description: 'Reporting period' },
+  { placeholder: '{{PAYOR}}', defaultValue: 'Medicare', description: 'Payor name' },
+  { placeholder: '{{STATE}}', defaultValue: 'California', description: 'State' },
+  { placeholder: '{{DUE_DATE}}', defaultValue: 'March 31, 2026', description: 'Due date' },
+  { placeholder: '{{SUBMISSION_ID}}', defaultValue: 'SUB-2026-001', description: 'Submission ID' },
+  { placeholder: '{{APPROVAL_LINK}}', defaultValue: 'https://app.example.com/approve/12345', description: 'Approval link' },
+  { placeholder: '{{REQUESTER_NAME}}', defaultValue: 'Jane Doe', description: 'Requester name' },
+  { placeholder: '{{PRIORITY}}', defaultValue: 'High', description: 'Priority level' },
+  { placeholder: '{{COMMENTS}}', defaultValue: 'Please review the attached documentation', description: 'Additional comments' },
+];
+
+// Set of valid parameter placeholders for quick lookup
+const VALID_PARAMETERS = new Set(EMAIL_PARAMETERS.map(p => p.placeholder));
+
+// Helper to check if a parameter is valid
+const isValidParameter = (param: string): boolean => {
+  return VALID_PARAMETERS.has(param);
+};
+
+// Helper to replace parameters with default values for preview
+const replaceParametersWithDefaults = (text: string): string => {
+  let result = text;
+  EMAIL_PARAMETERS.forEach(({ placeholder, defaultValue }) => {
+    result = result.replace(new RegExp(placeholder.replace(/[{}]/g, '\\$&'), 'g'), defaultValue);
+  });
+  return result;
+};
+
+export type EmailBlock = {
   id: string;
   type: 'header' | 'text' | 'image' | 'button' | 'divider' | 'spacer' | 'bulletList';
   content: string;
@@ -32,6 +83,7 @@ type EmailBlock = {
     fontStyle?: 'normal' | 'italic';
     textDecoration?: 'none' | 'underline';
     fontSize?: string;
+    fontFamily?: string;
     color?: string;
     backgroundColor?: string;
     textAlign?: 'left' | 'center' | 'right';
@@ -41,10 +93,11 @@ type EmailBlock = {
     buttonText?: string;
     buttonLink?: string;
     height?: string;
+    listStyleType?: string;
   };
 };
 
-type EmailTemplate = {
+export type EmailTemplate = {
   id: string;
   name: string;
   subject: string;
@@ -84,7 +137,30 @@ export function EmailTemplateDesigner({ initialTemplate, onSave }: EmailTemplate
   const [showPreview, setShowPreview] = useState(false);
   const [activeView, setActiveView] = useState<'design' | 'html'>('design');
   const [showSettings, setShowSettings] = useState(false);
+  const [showParameterPicker, setShowParameterPicker] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const contentTextareaRef = useRef<HTMLTextAreaElement>(null);
+
+  // Insert parameter at cursor position
+  const insertParameter = (parameter: string) => {
+    if (editingBlock && contentTextareaRef.current) {
+      const textarea = contentTextareaRef.current;
+      const start = textarea.selectionStart;
+      const end = textarea.selectionEnd;
+      const currentContent = editingBlock.content;
+      const newContent = currentContent.substring(0, start) + parameter + currentContent.substring(end);
+      
+      updateBlock({ ...editingBlock, content: newContent });
+      
+      // Set cursor position after inserted parameter
+      setTimeout(() => {
+        textarea.focus();
+        const newPosition = start + parameter.length;
+        textarea.setSelectionRange(newPosition, newPosition);
+      }, 0);
+    }
+    setShowParameterPicker(false);
+  };
 
   const addBlock = (type: string) => {
     const newBlock: EmailBlock = {
@@ -121,6 +197,10 @@ export function EmailTemplateDesigner({ initialTemplate, onSave }: EmailTemplate
       ...template,
       blocks: template.blocks.map(b => (b.id === updatedBlock.id ? updatedBlock : b)),
     });
+    // Also update editingBlock if it's the same block being edited
+    if (editingBlock && editingBlock.id === updatedBlock.id) {
+      setEditingBlock(updatedBlock);
+    }
   };
 
   const deleteBlock = (id: string) => {
@@ -131,7 +211,7 @@ export function EmailTemplateDesigner({ initialTemplate, onSave }: EmailTemplate
     setEditingBlock(null);
   };
 
-  const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleLogoUpload = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
       const reader = new FileReader();
@@ -142,20 +222,26 @@ export function EmailTemplateDesigner({ initialTemplate, onSave }: EmailTemplate
     }
   };
 
-  const renderBlockContent = (block: EmailBlock) => {
+  const renderBlockContent = (block: EmailBlock, useDefaultValues = false) => {
+    return renderEmailBlockPreview(block, template, {
+      resolveText: useDefaultValues ? replaceParametersWithDefaults : undefined,
+    });
+    const getContent = (content: string) => useDefaultValues ? replaceParametersWithDefaults(content) : content;
+    
     switch (block.type) {
       case 'header':
         return (
           <h2
             style={{
               fontSize: block.styles.fontSize || '24px',
+              fontFamily: block.styles.fontFamily || 'Arial, sans-serif',
               fontWeight: block.styles.fontWeight || 'bold',
               color: block.styles.color || '#1f2937',
               textAlign: block.styles.textAlign || 'left',
               margin: 0,
             }}
           >
-            {block.content || 'Header Text'}
+            {getContent(block.content) || 'Header Text'}
           </h2>
         );
       case 'text':
@@ -163,6 +249,7 @@ export function EmailTemplateDesigner({ initialTemplate, onSave }: EmailTemplate
           <p
             style={{
               fontSize: block.styles.fontSize || '16px',
+              fontFamily: block.styles.fontFamily || 'Arial, sans-serif',
               fontWeight: block.styles.fontWeight || 'normal',
               fontStyle: block.styles.fontStyle || 'normal',
               textDecoration: block.styles.textDecoration || 'none',
@@ -172,7 +259,7 @@ export function EmailTemplateDesigner({ initialTemplate, onSave }: EmailTemplate
               lineHeight: '1.6',
             }}
           >
-            {block.content || 'Your text here...'}
+            {getContent(block.content) || 'Your text here...'}
           </p>
         );
       case 'image':
@@ -204,16 +291,24 @@ export function EmailTemplateDesigner({ initialTemplate, onSave }: EmailTemplate
                 fontSize: '16px',
               }}
             >
-              {block.styles.buttonText || 'Click Here'}
+              {getContent(block.styles.buttonText || 'Click Here')}
             </span>
           </div>
         );
       case 'bulletList':
         const items = block.content.split('\n').filter(item => item.trim());
         return (
-          <ul style={{ margin: 0, paddingLeft: '24px', color: block.styles.color || '#4b5563' }}>
+          <ul style={{ 
+            margin: 0, 
+            paddingLeft: '24px', 
+            color: block.styles.color || '#4b5563',
+            fontSize: block.styles.fontSize || '16px',
+            fontFamily: block.styles.fontFamily || 'Arial, sans-serif',
+            lineHeight: '1.6',
+            listStyleType: block.styles.listStyleType || 'disc'
+          }}>
             {items.length > 0 ? (
-              items.map((item, i) => <li key={i} style={{ marginBottom: '8px' }}>{item}</li>)
+              items.map((item, i) => <li key={i} style={{ marginBottom: '8px' }}>{getContent(item)}</li>)
             ) : (
               <li>Bullet point 1</li>
             )}
@@ -236,25 +331,35 @@ export function EmailTemplateDesigner({ initialTemplate, onSave }: EmailTemplate
     }
   };
 
-  const generateHTML = () => {
+  const generateHTML = (useDefaultValues = false) => {
+    return buildEmailTemplateHtml(template, {
+      resolveText: useDefaultValues ? replaceParametersWithDefaults : undefined,
+    });
+    const getContent = (content: string) => useDefaultValues ? replaceParametersWithDefaults(content) : content;
+    const getSubject = (subject: string) => useDefaultValues ? replaceParametersWithDefaults(subject) : subject;
+    
     const blocksHTML = template.blocks
       .map(block => {
         switch (block.type) {
           case 'header':
-            return `<h2 style="font-size: ${block.styles.fontSize || '24px'}; font-weight: ${
+            return `<h2 style="font-size: ${block.styles.fontSize || '24px'}; font-family: ${
+              block.styles.fontFamily || 'Arial, sans-serif'
+            }; font-weight: ${
               block.styles.fontWeight || 'bold'
             }; color: ${block.styles.color || '#1f2937'}; text-align: ${
               block.styles.textAlign || 'left'
-            }; margin: 0; padding: ${block.styles.padding || '16px'};">${block.content}</h2>`;
+            }; margin: 0; padding: ${block.styles.padding || '16px'};">${getContent(block.content)}</h2>`;
           case 'text':
-            return `<p style="font-size: ${block.styles.fontSize || '16px'}; font-weight: ${
+            return `<p style="font-size: ${block.styles.fontSize || '16px'}; font-family: ${
+              block.styles.fontFamily || 'Arial, sans-serif'
+            }; font-weight: ${
               block.styles.fontWeight || 'normal'
             }; font-style: ${block.styles.fontStyle || 'normal'}; text-decoration: ${
               block.styles.textDecoration || 'none'
             }; color: ${block.styles.color || '#4b5563'}; text-align: ${
               block.styles.textAlign || 'left'
             }; margin: 0; line-height: 1.6; padding: ${block.styles.padding || '16px'};">${
-              block.content
+              getContent(block.content)
             }</p>`;
           case 'image':
             return block.styles.imageUrl
@@ -265,17 +370,19 @@ export function EmailTemplateDesigner({ initialTemplate, onSave }: EmailTemplate
           case 'button':
             return `<div style="text-align: ${block.styles.textAlign || 'center'}; padding: ${
               block.styles.padding || '16px'
-            };"><a href="${block.styles.buttonLink || '#'}" style="display: inline-block; padding: 12px 32px; background-color: ${
+            };"><a href="${getContent(block.styles.buttonLink || '#')}" style="display: inline-block; padding: 12px 32px; background-color: ${
               block.styles.buttonColor || template.brandColor
             }; color: #ffffff; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 16px;">${
-              block.styles.buttonText || 'Click Here'
+              getContent(block.styles.buttonText || 'Click Here')
             }</a></div>`;
           case 'bulletList':
             const items = block.content.split('\n').filter(item => item.trim());
             return `<ul style="margin: 0; padding-left: 24px; padding-top: 16px; padding-bottom: 16px; color: ${
               block.styles.color || '#4b5563'
-            };">${items
-              .map(item => `<li style="margin-bottom: 8px;">${item}</li>`)
+            }; font-size: ${block.styles.fontSize || '16px'}; font-family: ${
+              block.styles.fontFamily || 'Arial, sans-serif'
+            }; line-height: 1.6; list-style-type: ${block.styles.listStyleType || 'disc'};">${items
+              .map(item => `<li style="margin-bottom: 8px;">${getContent(item)}</li>`)
               .join('')}</ul>`;
           case 'divider':
             return `<hr style="border: none; border-top: 2px solid #e5e7eb; margin: 16px 0;"/>`;
@@ -292,7 +399,7 @@ export function EmailTemplateDesigner({ initialTemplate, onSave }: EmailTemplate
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${template.subject}</title>
+  <title>${getSubject(template.subject)}</title>
 </head>
 <body style="margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background-color: #f3f4f6;">
   <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #f3f4f6; padding: 40px 20px;">
@@ -332,6 +439,8 @@ export function EmailTemplateDesigner({ initialTemplate, onSave }: EmailTemplate
     a.download = `${template.name.replace(/\s+/g, '_')}.html`;
     a.click();
   };
+
+  const safeLogoUrl = getSafeTemplateImageUrl(template.logoUrl);
 
   const loadPresetTemplate = (preset: 'professional' | 'minimal' | 'colorful') => {
     const presets = {
@@ -585,9 +694,9 @@ export function EmailTemplateDesigner({ initialTemplate, onSave }: EmailTemplate
                 onChange={handleLogoUpload}
                 className="hidden"
               />
-              {template.logoUrl ? (
+              {safeLogoUrl ? (
                 <div className="flex items-center gap-2">
-                  <img src={template.logoUrl} alt="Logo" className="h-10 border rounded" />
+                  <img src={safeLogoUrl} alt="Logo" className="h-10 border rounded" />
                   <button
                     type="button"
                     onClick={(e) => {
@@ -698,9 +807,9 @@ export function EmailTemplateDesigner({ initialTemplate, onSave }: EmailTemplate
 
           {activeView === 'design' ? (
             <div className="space-y-3 max-h-[calc(100vh-450px)] overflow-y-auto pr-2">
-              {template.logoUrl && (
+              {safeLogoUrl && (
                 <div className="border-b-4 pb-4 text-center" style={{ borderColor: template.brandColor }}>
-                  <img src={template.logoUrl} alt="Logo" className="max-h-16 mx-auto" />
+                  <img src={safeLogoUrl} alt="Logo" className="max-h-16 mx-auto" />
                 </div>
               )}
 
@@ -766,14 +875,14 @@ export function EmailTemplateDesigner({ initialTemplate, onSave }: EmailTemplate
                     </div>
 
                     {/* Block Content */}
-                    <div>{renderBlockContent(block)}</div>
+                    <div>{renderBlockContent(block, false)}</div>
                   </div>
                 ))
               )}
             </div>
           ) : (
             <div className="bg-gray-900 text-green-400 p-4 rounded-lg overflow-x-auto max-h-[calc(100vh-450px)] overflow-y-auto">
-              <pre className="text-xs font-mono whitespace-pre-wrap">{generateHTML()}</pre>
+              <pre className="text-xs font-mono whitespace-pre-wrap">{generateHTML(false)}</pre>
             </div>
           )}
         </div>
@@ -802,15 +911,113 @@ export function EmailTemplateDesigner({ initialTemplate, onSave }: EmailTemplate
               {/* Content */}
               {editingBlock.type !== 'divider' && editingBlock.type !== 'spacer' && editingBlock.type !== 'image' && editingBlock.type !== 'button' && (
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 mb-1">
-                    {editingBlock.type === 'bulletList' ? 'List Items (one per line)' : 'Content'}
-                  </label>
-                  <textarea
-                    value={editingBlock.content}
-                    onChange={(e) => updateBlock({ ...editingBlock, content: e.target.value })}
-                    rows={editingBlock.type === 'bulletList' ? 5 : 3}
-                    className="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2d8b5f] focus:border-[#2d8b5f]"
-                  />
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-medium text-gray-700">
+                      {editingBlock.type === 'bulletList' ? 'List Items (one per line)' : 'Content'}
+                    </label>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        setShowParameterPicker(!showParameterPicker);
+                      }}
+                      className="text-xs text-[#2d8b5f] hover:text-[#3d9b6f] flex items-center gap-1 font-medium"
+                    >
+                      <Variable className="w-3 h-3" />
+                      Insert Variable
+                    </button>
+                  </div>
+                  
+                  {/* Parameter Picker Dropdown */}
+                  {showParameterPicker && (
+                    <div className="mb-2 p-2 bg-gray-50 border border-gray-300 rounded-md max-h-48 overflow-y-auto">
+                      <div className="text-xs font-medium text-gray-700 mb-2">Click to insert:</div>
+                      <div className="space-y-1">
+                        {EMAIL_PARAMETERS.map(({ placeholder, description, defaultValue }) => (
+                          <button
+                            key={placeholder}
+                            type="button"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              insertParameter(placeholder);
+                            }}
+                            className="w-full text-left px-2 py-1.5 text-xs bg-white hover:bg-blue-50 border border-gray-200 rounded flex justify-between items-center group"
+                          >
+                            <div>
+                              <div className="font-mono text-blue-600 font-medium">{placeholder}</div>
+                              <div className="text-gray-500 text-xs">{description}</div>
+                            </div>
+                            <div className="text-xs text-gray-400 group-hover:text-gray-600">
+                              e.g., {defaultValue}
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  
+                  <div className="relative">
+                    <textarea
+                      ref={contentTextareaRef}
+                      value={editingBlock.content}
+                      onChange={(e) => updateBlock({ ...editingBlock, content: e.target.value })}
+                      rows={editingBlock.type === 'bulletList' ? 5 : 3}
+                      className="w-full px-3 py-2 text-sm border-2 border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2d8b5f] focus:border-[#2d8b5f] bg-transparent relative z-10"
+                      placeholder={editingBlock.type === 'bulletList' ? 'Enter list items (one per line)\nExample:\nReport: {{REPORT_NAME}}\nPeriod: {{PERIOD}}' : 'Enter your text here...'}
+                      style={{ 
+                        fontFamily: 'Consolas, Monaco, monospace', 
+                        resize: 'vertical',
+                        color: 'transparent',
+                        caretColor: 'black'
+                      }}
+                    />
+                    <div 
+                      className="absolute inset-0 px-3 py-2 text-sm pointer-events-none overflow-hidden rounded-md"
+                      style={{ 
+                        fontFamily: 'Consolas, Monaco, monospace',
+                        whiteSpace: 'pre-wrap',
+                        wordWrap: 'break-word',
+                        lineHeight: '1.5'
+                      }}
+                    >
+                      {editingBlock.content ? (
+                        editingBlock.content.split(/(\{\{[A-Z_]+\}\})/g).map((part, i) => {
+                          // Check if it's a valid parameter from our predefined list
+                          if (part.match(/^\{\{[A-Z_]+\}\}$/) && isValidParameter(part)) {
+                            return (
+                              <span key={i} className="bg-yellow-200 text-gray-900 rounded px-0.5">
+                                {part}
+                              </span>
+                            );
+                          }
+                          return <span key={i} className="text-gray-900">{part}</span>;
+                        })
+                      ) : (
+                        <span className="text-gray-400">
+                          {editingBlock.type === 'bulletList' ? 'Enter list items (one per line)\nExample:\nReport: {{REPORT_NAME}}\nPeriod: {{PERIOD}}' : 'Enter your text here...'}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="text-xs mt-2 text-gray-500 flex items-center gap-1">
+                    💡 Use the Insert Variable button • Valid format: {'{{'}&nbsp;UPPERCASE_NAME&nbsp;{'}}'}
+                    {(() => {
+                      const matches = editingBlock.content.match(/\{\{[A-Z_]+\}\}/g);
+                      if (matches) {
+                        const validCount = matches.filter(m => {
+                          return isValidParameter(m);
+                        }).length;
+                        if (validCount > 0) {
+                          return (
+                            <span className="ml-2 px-2 py-0.5 bg-green-100 text-green-800 rounded text-xs font-semibold">
+                              {validCount} valid parameter(s)
+                            </span>
+                          );
+                        }
+                      }
+                      return null;
+                    })()}
+                  </div>
                 </div>
               )}
 
@@ -914,96 +1121,164 @@ export function EmailTemplateDesigner({ initialTemplate, onSave }: EmailTemplate
                 </div>
               )}
 
+              {/* Bullet List Style */}
+              {editingBlock.type === 'bulletList' && (
+                <div>
+                  <label className="block text-xs font-medium text-gray-700 mb-1">Bullet Style</label>
+                  <select
+                    value={editingBlock.styles.listStyleType || 'disc'}
+                    onChange={(e) =>
+                      updateBlock({
+                        ...editingBlock,
+                        styles: { ...editingBlock.styles, listStyleType: e.target.value },
+                      })
+                    }
+                    className="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2d8b5f] focus:border-[#2d8b5f]"
+                  >
+                    <option value="disc">● Filled Circle (disc)</option>
+                    <option value="circle">○ Empty Circle (circle)</option>
+                    <option value="square">■ Square (square)</option>
+                    <option value="decimal">1. Numbers (1, 2, 3)</option>
+                    <option value="lower-alpha">a. Lowercase Letters (a, b, c)</option>
+                    <option value="upper-alpha">A. Uppercase Letters (A, B, C)</option>
+                    <option value="lower-roman">i. Lowercase Roman (i, ii, iii)</option>
+                    <option value="upper-roman">I. Uppercase Roman (I, II, III)</option>
+                    <option value="none">No Bullet/Number</option>
+                  </select>
+                </div>
+              )}
+
               {/* Text Formatting */}
-              {(editingBlock.type === 'header' || editingBlock.type === 'text') && (
+              {(editingBlock.type === 'header' || editingBlock.type === 'text' || editingBlock.type === 'bulletList') && (
                 <>
-                  <div>
-                    <label className="block text-xs font-medium text-gray-700 mb-2">Text Style</label>
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          updateBlock({
-                            ...editingBlock,
-                            styles: {
-                              ...editingBlock.styles,
-                              fontWeight: editingBlock.styles.fontWeight === 'bold' ? 'normal' : 'bold',
-                            },
-                          });
-                        }}
-                        className={`flex-1 px-3 py-2 border rounded-md ${
-                          editingBlock.styles.fontWeight === 'bold'
-                            ? 'bg-[#2d8b5f] text-white border-[#2d8b5f]'
-                            : 'bg-white text-gray-700 border-gray-300'
-                        }`}
-                      >
-                        <Bold className="w-4 h-4 mx-auto" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          updateBlock({
-                            ...editingBlock,
-                            styles: {
-                              ...editingBlock.styles,
-                              fontStyle: editingBlock.styles.fontStyle === 'italic' ? 'normal' : 'italic',
-                            },
-                          });
-                        }}
-                        className={`flex-1 px-3 py-2 border rounded-md ${
-                          editingBlock.styles.fontStyle === 'italic'
-                            ? 'bg-[#2d8b5f] text-white border-[#2d8b5f]'
-                            : 'bg-white text-gray-700 border-gray-300'
-                        }`}
-                      >
-                        <Italic className="w-4 h-4 mx-auto" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          updateBlock({
-                            ...editingBlock,
-                            styles: {
-                              ...editingBlock.styles,
-                              textDecoration:
-                                editingBlock.styles.textDecoration === 'underline' ? 'none' : 'underline',
-                            },
-                          });
-                        }}
-                        className={`flex-1 px-3 py-2 border rounded-md ${
-                          editingBlock.styles.textDecoration === 'underline'
-                            ? 'bg-[#2d8b5f] text-white border-[#2d8b5f]'
-                            : 'bg-white text-gray-700 border-gray-300'
-                        }`}
-                      >
-                        <Underline className="w-4 h-4 mx-auto" />
-                      </button>
+                  {/* Bold/Italic/Underline only for header and text */}
+                  {(editingBlock.type === 'header' || editingBlock.type === 'text') && (
+                    <div>
+                      <label className="block text-xs font-medium text-gray-700 mb-2">Text Style</label>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            updateBlock({
+                              ...editingBlock,
+                              styles: {
+                                ...editingBlock.styles,
+                                fontWeight: editingBlock.styles.fontWeight === 'bold' ? 'normal' : 'bold',
+                              },
+                            });
+                          }}
+                          className={`flex-1 px-3 py-2 border rounded-md ${
+                            editingBlock.styles.fontWeight === 'bold'
+                              ? 'bg-[#2d8b5f] text-white border-[#2d8b5f]'
+                              : 'bg-white text-gray-700 border-gray-300'
+                          }`}
+                        >
+                          <Bold className="w-4 h-4 mx-auto" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            updateBlock({
+                              ...editingBlock,
+                              styles: {
+                                ...editingBlock.styles,
+                                fontStyle: editingBlock.styles.fontStyle === 'italic' ? 'normal' : 'italic',
+                              },
+                            });
+                          }}
+                          className={`flex-1 px-3 py-2 border rounded-md ${
+                            editingBlock.styles.fontStyle === 'italic'
+                              ? 'bg-[#2d8b5f] text-white border-[#2d8b5f]'
+                              : 'bg-white text-gray-700 border-gray-300'
+                          }`}
+                        >
+                          <Italic className="w-4 h-4 mx-auto" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            updateBlock({
+                              ...editingBlock,
+                              styles: {
+                                ...editingBlock.styles,
+                                textDecoration:
+                                  editingBlock.styles.textDecoration === 'underline' ? 'none' : 'underline',
+                              },
+                            });
+                          }}
+                          className={`flex-1 px-3 py-2 border rounded-md ${
+                            editingBlock.styles.textDecoration === 'underline'
+                              ? 'bg-[#2d8b5f] text-white border-[#2d8b5f]'
+                              : 'bg-white text-gray-700 border-gray-300'
+                          }`}
+                        >
+                          <Underline className="w-4 h-4 mx-auto" />
+                        </button>
+                      </div>
                     </div>
-                  </div>
+                  )}
 
                   <div>
-                    <label className="block text-xs font-medium text-gray-700 mb-1">Font Size</label>
+                    <label className="block text-xs font-medium text-gray-700 mb-1">Font Family</label>
                     <select
-                      value={editingBlock.styles.fontSize || '16px'}
+                      value={editingBlock.styles.fontFamily || 'Arial, sans-serif'}
                       onChange={(e) =>
                         updateBlock({
                           ...editingBlock,
-                          styles: { ...editingBlock.styles, fontSize: e.target.value },
+                          styles: { ...editingBlock.styles, fontFamily: e.target.value },
                         })
                       }
                       className="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2d8b5f] focus:border-[#2d8b5f]"
                     >
-                      <option value="12px">12px</option>
-                      <option value="14px">14px</option>
-                      <option value="16px">16px</option>
-                      <option value="18px">18px</option>
-                      <option value="24px">24px</option>
-                      <option value="28px">28px</option>
-                      <option value="32px">32px</option>
+                      {FONT_FAMILIES.map(({ value, label }) => (
+                        <option key={value} value={value} style={{ fontFamily: value }}>
+                          {label}
+                        </option>
+                      ))}
                     </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-gray-700 mb-1">Font Size</label>
+                    <div className="flex gap-2">
+                      <select
+                        value={editingBlock.styles.fontSize || '16px'}
+                        onChange={(e) =>
+                          updateBlock({
+                            ...editingBlock,
+                            styles: { ...editingBlock.styles, fontSize: e.target.value },
+                          })
+                        }
+                        className="flex-1 px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2d8b5f] focus:border-[#2d8b5f]"
+                      >
+                        <option value="10px">10px - Caption</option>
+                        <option value="12px">12px - Small</option>
+                        <option value="14px">14px - Body Small</option>
+                        <option value="16px">16px - Body</option>
+                        <option value="18px">18px - Body Large</option>
+                        <option value="20px">20px - Subheading</option>
+                        <option value="24px">24px - Heading</option>
+                        <option value="28px">28px - Large Heading</option>
+                        <option value="32px">32px - Title</option>
+                        <option value="36px">36px - Large Title</option>
+                        <option value="48px">48px - Hero</option>
+                      </select>
+                      <input
+                        type="text"
+                        value={editingBlock.styles.fontSize || '16px'}
+                        onChange={(e) =>
+                          updateBlock({
+                            ...editingBlock,
+                            styles: { ...editingBlock.styles, fontSize: e.target.value },
+                          })
+                        }
+                        placeholder="16px"
+                        className="w-20 px-2 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2d8b5f] focus:border-[#2d8b5f]"
+                      />
+                    </div>
                   </div>
 
                   <div>
@@ -1037,7 +1312,7 @@ export function EmailTemplateDesigner({ initialTemplate, onSave }: EmailTemplate
               )}
 
               {/* Alignment */}
-              {(editingBlock.type === 'header' || editingBlock.type === 'text' || editingBlock.type === 'button') && (
+              {(editingBlock.type === 'header' || editingBlock.type === 'text' || editingBlock.type === 'button' || editingBlock.type === 'bulletList') && (
                 <div>
                   <label className="block text-xs font-medium text-gray-700 mb-2">Alignment</label>
                   <div className="grid grid-cols-3 gap-2">
@@ -1119,10 +1394,14 @@ export function EmailTemplateDesigner({ initialTemplate, onSave }: EmailTemplate
 
       {/* Preview Modal */}
       {showPreview && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-8" onClick={() => setShowPreview(false)}>
+        <div 
+          className="fixed inset-0 z-50 flex items-center justify-center p-8" 
+          style={{ backgroundColor: 'rgba(0, 0, 0, 0.25)' }}
+          onClick={() => setShowPreview(false)}
+        >
           <div className="bg-white rounded-lg shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
             <div className="sticky top-0 bg-white border-b border-gray-200 p-4 flex justify-between items-center">
-              <h3 className="font-bold text-gray-800">Email Preview</h3>
+              <h3 className="font-bold text-gray-800">Email Preview (with Sample Data)</h3>
               <button
                 type="button"
                 onClick={(e) => {
@@ -1134,7 +1413,11 @@ export function EmailTemplateDesigner({ initialTemplate, onSave }: EmailTemplate
                 Close
               </button>
             </div>
-            <div className="p-8" dangerouslySetInnerHTML={{ __html: generateHTML() }} />
+            <div className="p-8">
+              {renderEmailTemplatePreview(template, {
+                resolveText: replaceParametersWithDefaults,
+              })}
+            </div>
           </div>
         </div>
       )}

@@ -1,159 +1,182 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+
+import { triggerUrlDownload } from "../lib/download";
+import {
+  buildAuditExportPath,
+  fetchAuditLog,
+  fetchAuditStats,
+} from "../lib/rrlmsApi";
+
+type AuditEvent = {
+  timestamp: string;
+  entity: string;
+  action: string;
+  actor: string;
+  reason: string;
+  comments: string;
+};
+
+type AuditStats = {
+  byAction: Array<{ action: string; count: number }>;
+  byEntity: Array<{ entity_type: string; count: number }>;
+  byUser: Array<{ name: string; count: number }>;
+};
+
+const initialStats: AuditStats = {
+  byAction: [],
+  byEntity: [],
+  byUser: [],
+};
 
 export function AuditLog() {
   const [filterEntityType, setFilterEntityType] = useState("submission_instance");
   const [filterActorId, setFilterActorId] = useState("manager-1");
+  const [auditEvents, setAuditEvents] = useState<AuditEvent[]>([]);
+  const [auditStats, setAuditStats] = useState<AuditStats>(initialStats);
+  const [errorMessage, setErrorMessage] = useState("");
 
-  const auditEvents = [
-    {
-      timestamp: "2026-03-03T06:37:14.2Z",
-      entity: "export_job:1cf5df8-c324-5af4-bd45-0ec54f1906f",
-      action: "CREATE",
-      actor: "admin-1 (ANALYST)",
-      reason: "",
-      comments: "",
-    },
-    {
-      timestamp: "2026-03-03T06:10:29.23.2Z",
-      entity: "artifact_link:f8c1I-a4e9-5d83-bd04-9d8b78f1d5f6",
-      action: "ADD_LINK",
-      actor: "analyst-1 (ANALYST)",
-      reason: "",
-      comments: "",
-    },
-    {
-      timestamp: "2026-03-03T06:10:29.22Z",
-      entity: "submission_instance:7027adbc-24e2-4d3e-ecdf-9ec1c673caa",
-      action: "STATE_TRANSITION",
-      actor: "analyst-1 (ANALYST)",
-      reason: "",
-      comments: "compliance-1 (COMPLIANCE)",
-    },
-    {
-      timestamp: "2026-03-03T06:10:29.22Z",
-      entity: "task_instance:5d796bdc-c1995-470d-8b3f-1d3c061060ac4",
-      action: "CANCELLED_BY_TRANSITION",
-      actor: "owner-1 (BUSINESS_OWNER)",
-      reason: "",
-      comments: "",
-    },
-    {
-      timestamp: "2026-03-03T06:10:29.23Z",
-      entity: "submission_instance:7027adbc-24e2-4d3e-ecdf-9ec1c673caa",
-      action: "STATE_TRANSITION",
-      actor: "analyst-1 (ANALYST)",
-      reason: "",
-      comments: "",
-    },
-    {
-      timestamp: "2026-03-03T06:10:29.22Z",
-      entity: "task_instance:5d6f3c3e7-41f3f-42b0-67a6c-08f2ec55aaeff",
-      action: "CREATE",
-      actor: "owner-1 (BUSINESS_OWNER)",
-      reason: "",
-      comments: "",
-    },
-    {
-      timestamp: "2026-03-03T06:10:29.23Z",
-      entity: "task_instance:96f3b1a0f6-c195-470d-8b3f-1d3c061060ac4",
-      action: "CREATE",
-      actor: "manager-1 (MANAGER)",
-      reason: "",
-      comments: "",
-    },
-    {
-      timestamp: "2026-03-03T06:10:29.22Z",
-      entity: "submission_instance:7027adbc-24e2-4d3e-ecdf-9ec1c673caa",
-      action: "STATE_TRANSITION",
-      actor: "analyst-1 (ANALYST)",
-      reason: "",
-      comments: "",
-    },
-    {
-      timestamp: "2026-03-03T06:10:29.22Z",
-      entity: "task_instance:96f3b36fe7-4195-43f2-bbcf-0d928b307fe2",
-      action: "CANCELLED_BY_TRANSITION",
-      actor: "owner-1 (BUSINESS_OWNER)",
-      reason: "",
-      comments: "",
-    },
-    {
-      timestamp: "2026-03-03T06:10:29.22Z",
-      entity: "submission_instance:7027adbc-24e2-4d3e-ecdf-9ec1c673caa",
-      action: "STATE_TRANSITION",
-      actor: "analyst-1 (ANALYST)",
-      reason: "",
-      comments: "",
-    },
-    {
-      timestamp: "2026-03-03T06:10:29.76Z",
-      entity: "task_instance:c3524899-ba46-4322-acd3-ba4588a3b5a0",
-      action: "CREATE",
-      actor: "owner-1 (BUSINESS_OWNER)",
-      reason: "",
-      comments: "",
-    },
-    {
-      timestamp: "2026-03-03T06:10:29.77Z",
-      entity: "task_instance:03924899-ba46-4322-acd3-ba4588a3b5a0",
-      action: "CANCELLED_BY_TRANSITION",
-      actor: "manager-1 (MANAGER)",
-      reason: "",
-      comments: "",
-    },
-    {
-      timestamp: "2026-03-03T06:10:29.76Z",
-      entity: "artifact_link:7f66d4ee-3196-43f5-bc4c-c027fbe74b62",
-      action: "ADD_LINK",
-      actor: "analyst-1 (ANALYST)",
-      reason: "",
-      comments: "",
-    },
-    {
-      timestamp: "2026-03-03T06:10:26.42Z",
-      entity: "submission_instance:8f7bda71-c195-470d-8075-4d04564f53",
-      action: "CREATE",
-      actor: "analyst-1 (ANALYST)",
-      reason: "DATA_QUALITY",
-      comment: "",
-    },
-    {
-      timestamp: "2026-03-03T06:10:28.76Z",
-      entity: "task_instance:a2e5d6da-7e68-490c-b075-54d62d4e369",
-      action: "STATE_TRANSITION",
-      actor: "compliance-1 (COMPLIANCE)",
-      reason: "",
-      comments: "",
-    },
-    {
-      timestamp: "2026-03-03T06:10:28.77Z",
-      entity: "submission_instance:87fbd971-7e68-490c-b075-94d62d4e369",
-      action: "CANCELLED_BY_TRANSITION",
-      actor: "owner-1 (BUSINESS_OWNER)",
-      reason: "",
-      comments: "",
-    },
-    {
-      timestamp: "2026-03-03T06:10:28.75Z",
-      entity: "submission_instance:87fbd971-7e68-490c-b075-94d62d4e369",
-      action: "STATE_TRANSITION",
-      actor: "analyst-1 (ANALYST)",
-      reason: "",
-      comments: "",
-    },
-  ];
+  function buildAuditQuery() {
+    const query = new URLSearchParams();
+    if (filterEntityType) {
+      query.set("entity_type", filterEntityType);
+    }
+    if (filterActorId) {
+      query.set("actor_id", filterActorId);
+    }
+    return query;
+  }
+
+  async function loadAuditEvents() {
+    try {
+      const data = await fetchAuditLog(buildAuditQuery());
+      const events = (data as { events?: AuditEvent[] }).events ?? [];
+      setAuditEvents(events);
+      setErrorMessage("");
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : "Unable to load audit log.",
+      );
+    }
+  }
+
+  async function loadAuditStats() {
+    try {
+      const data = (await fetchAuditStats()) as Partial<AuditStats>;
+      setAuditStats({
+        byAction: Array.isArray(data.byAction) ? data.byAction : [],
+        byEntity: Array.isArray(data.byEntity) ? data.byEntity : [],
+        byUser: Array.isArray(data.byUser) ? data.byUser : [],
+      });
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : "Unable to load audit statistics.",
+      );
+    }
+  }
+
+  useEffect(() => {
+    void Promise.all([loadAuditEvents(), loadAuditStats()]);
+  }, []);
+
+  const totalEvents = useMemo(
+    () => auditStats.byAction.reduce((sum, item) => sum + item.count, 0),
+    [auditStats.byAction],
+  );
+  const uniqueEntities = auditStats.byEntity.length;
+  const uniqueActors = auditStats.byUser.length;
+  const topAction = auditStats.byAction[0];
+
+  async function handleExport(format: "csv" | "xlsx" | "pdf") {
+    try {
+      await triggerUrlDownload(buildAuditExportPath(format, buildAuditQuery()));
+      setErrorMessage("");
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : "Unable to download audit export.");
+    }
+  }
 
   return (
     <div className="p-6">
       <div className="bg-white/60 px-4 py-3 mb-6 rounded">
         <p className="text-sm text-gray-700">
-          Authenticated as <span className="text-[#2d8b5f] font-medium">admin-1 (ADMIN)</span>
+          Audit results reflect Databricks-managed identity and server-side authorization decisions.
         </p>
       </div>
 
+      {errorMessage && (
+        <div className="mb-4 rounded bg-red-50 px-4 py-3 text-sm text-red-700">
+          {errorMessage}
+        </div>
+      )}
+
       <h2 className="text-2xl font-semibold text-gray-800 mb-6">Audit Log</h2>
 
-      {/* Filters */}
+      <div className="mb-6 grid grid-cols-4 gap-4">
+        <div className="rounded-lg bg-white p-4 shadow-sm">
+          <div className="text-sm text-gray-600">Total Events</div>
+          <div className="mt-1 text-2xl font-bold text-gray-800">{totalEvents}</div>
+        </div>
+        <div className="rounded-lg bg-white p-4 shadow-sm">
+          <div className="text-sm text-gray-600">Entity Types</div>
+          <div className="mt-1 text-2xl font-bold text-gray-800">{uniqueEntities}</div>
+        </div>
+        <div className="rounded-lg bg-white p-4 shadow-sm">
+          <div className="text-sm text-gray-600">Actors</div>
+          <div className="mt-1 text-2xl font-bold text-gray-800">{uniqueActors}</div>
+        </div>
+        <div className="rounded-lg bg-white p-4 shadow-sm">
+          <div className="text-sm text-gray-600">Top Action</div>
+          <div className="mt-1 text-sm font-semibold text-gray-800">
+            {topAction ? `${topAction.action} (${topAction.count})` : "No events"}
+          </div>
+        </div>
+      </div>
+
+      <div className="mb-6 grid grid-cols-3 gap-6">
+        <div className="rounded-lg bg-white p-4 shadow-sm">
+          <h3 className="mb-3 font-semibold text-gray-800">Top Actions</h3>
+          <div className="space-y-2 text-sm text-gray-700">
+            {auditStats.byAction.slice(0, 5).map((item) => (
+              <div key={item.action} className="flex items-center justify-between">
+                <span>{item.action}</span>
+                <span className="font-semibold">{item.count}</span>
+              </div>
+            ))}
+            {auditStats.byAction.length === 0 && (
+              <div className="text-gray-500">No action statistics available.</div>
+            )}
+          </div>
+        </div>
+        <div className="rounded-lg bg-white p-4 shadow-sm">
+          <h3 className="mb-3 font-semibold text-gray-800">Top Entities</h3>
+          <div className="space-y-2 text-sm text-gray-700">
+            {auditStats.byEntity.slice(0, 5).map((item) => (
+              <div key={item.entity_type} className="flex items-center justify-between">
+                <span>{item.entity_type}</span>
+                <span className="font-semibold">{item.count}</span>
+              </div>
+            ))}
+            {auditStats.byEntity.length === 0 && (
+              <div className="text-gray-500">No entity statistics available.</div>
+            )}
+          </div>
+        </div>
+        <div className="rounded-lg bg-white p-4 shadow-sm">
+          <h3 className="mb-3 font-semibold text-gray-800">Top Actors</h3>
+          <div className="space-y-2 text-sm text-gray-700">
+            {auditStats.byUser.slice(0, 5).map((item) => (
+              <div key={item.name} className="flex items-center justify-between">
+                <span>{item.name}</span>
+                <span className="font-semibold">{item.count}</span>
+              </div>
+            ))}
+            {auditStats.byUser.length === 0 && (
+              <div className="text-gray-500">No actor statistics available.</div>
+            )}
+          </div>
+        </div>
+      </div>
+
       <div className="bg-white rounded-lg shadow mb-6">
         <div className="px-6 py-4 border-b border-gray-200">
           <h3 className="font-semibold text-gray-800">Filters</h3>
@@ -172,6 +195,7 @@ export function AuditLog() {
                 <option>artifact_link</option>
                 <option>export_job</option>
                 <option>report_definition</option>
+                <option>operations</option>
               </select>
             </div>
             <div>
@@ -184,16 +208,28 @@ export function AuditLog() {
               />
             </div>
             <div className="flex gap-2 mt-6">
-              <button className="px-4 py-2 bg-[#2d8b5f] hover:bg-[#3d9b6f] text-white rounded text-sm">
+              <button
+                className="px-4 py-2 bg-[#2d8b5f] hover:bg-[#3d9b6f] text-white rounded text-sm"
+                onClick={() => void loadAuditEvents()}
+              >
                 Search
               </button>
-              <button className="px-4 py-2 bg-[#2d8b5f] hover:bg-[#3d9b6f] text-white rounded text-sm">
+              <button
+                className="px-4 py-2 bg-[#2d8b5f] hover:bg-[#3d9b6f] text-white rounded text-sm"
+                onClick={() => handleExport("csv")}
+              >
                 Export CSV
               </button>
-              <button className="px-4 py-2 bg-[#2d8b5f] hover:bg-[#3d9b6f] text-white rounded text-sm">
+              <button
+                className="px-4 py-2 bg-[#2d8b5f] hover:bg-[#3d9b6f] text-white rounded text-sm"
+                onClick={() => handleExport("xlsx")}
+              >
                 Export XLSX
               </button>
-              <button className="px-4 py-2 bg-[#2d8b5f] hover:bg-[#3d9b6f] text-white rounded text-sm">
+              <button
+                className="px-4 py-2 bg-[#2d8b5f] hover:bg-[#3d9b6f] text-white rounded text-sm"
+                onClick={() => handleExport("pdf")}
+              >
                 Export PDF
               </button>
             </div>
@@ -201,7 +237,6 @@ export function AuditLog() {
         </div>
       </div>
 
-      {/* Audit Events */}
       <div className="bg-white rounded-lg shadow">
         <div className="px-6 py-4 border-b border-gray-200">
           <h3 className="font-semibold text-gray-800">Audit Events</h3>
@@ -231,18 +266,26 @@ export function AuditLog() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-200">
-              {auditEvents.map((event, idx) => (
-                <tr key={idx} className="hover:bg-gray-50">
-                  <td className="px-4 py-3 text-sm text-gray-700">{event.timestamp}</td>
-                  <td className="px-4 py-3 text-sm text-gray-700 font-mono text-xs">
-                    {event.entity}
+              {auditEvents.length === 0 ? (
+                <tr className="hover:bg-gray-50">
+                  <td className="px-4 py-3 text-sm text-gray-500" colSpan={6}>
+                    No audit events matched the selected filters.
                   </td>
-                  <td className="px-4 py-3 text-sm text-gray-700">{event.action}</td>
-                  <td className="px-4 py-3 text-sm text-gray-700">{event.actor}</td>
-                  <td className="px-4 py-3 text-sm text-gray-700">{event.reason}</td>
-                  <td className="px-4 py-3 text-sm text-gray-700">{event.comments}</td>
                 </tr>
-              ))}
+              ) : (
+                auditEvents.map((event) => (
+                  <tr key={`${event.timestamp}-${event.entity}-${event.action}`} className="hover:bg-gray-50">
+                    <td className="px-4 py-3 text-sm text-gray-700">{event.timestamp}</td>
+                    <td className="px-4 py-3 text-sm text-gray-700 font-mono text-xs">
+                      {event.entity}
+                    </td>
+                    <td className="px-4 py-3 text-sm text-gray-700">{event.action}</td>
+                    <td className="px-4 py-3 text-sm text-gray-700">{event.actor}</td>
+                    <td className="px-4 py-3 text-sm text-gray-700">{event.reason}</td>
+                    <td className="px-4 py-3 text-sm text-gray-700">{event.comments}</td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>

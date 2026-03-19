@@ -1,185 +1,229 @@
-import { useState } from 'react';
-import { Mail, Plus, Edit, Trash2, Copy, Star, Search } from 'lucide-react';
-import { EmailTemplateDesigner } from '../components/EmailTemplateDesigner';
+import { useEffect, useMemo, useState } from "react";
+import { Copy, Edit, Mail, Plus, Search, Star, Trash2 } from "lucide-react";
 
-type EmailTemplate = {
-  id: string;
-  name: string;
-  subject: string;
-  logoUrl: string;
-  brandColor: string;
-  blocks: any[];
-  isDefault: boolean;
-  createdAt: string;
-  updatedAt: string;
-  createdBy: string;
-};
+import {
+  EmailTemplateDesigner,
+  type EmailBlock,
+  type EmailTemplate,
+} from "../components/EmailTemplateDesigner";
+import { LoadingScreen } from "../components/ui/LoadingScreen";
+import {
+  createEmailTemplate,
+  deleteEmailTemplate,
+  fetchEmailTemplates,
+  setDefaultEmailTemplate,
+  updateEmailTemplate,
+  type JsonRecord,
+} from "../lib/rrlmsApi";
+import type { EmailTemplateSummary } from "../lib/rrlmsModels";
 
-// Default template
-const DEFAULT_TEMPLATE: EmailTemplate = {
-  id: 'TMPL-DEFAULT',
-  name: 'Default Approval Request',
-  subject: 'Approval Required: {{REPORT_NAME}} - {{PERIOD}}',
-  logoUrl: '',
-  brandColor: '#2d8b5f',
-  isDefault: true,
-  createdAt: new Date().toISOString(),
-  updatedAt: new Date().toISOString(),
-  createdBy: 'System',
-  blocks: [
-    {
-      id: 'block-1',
-      type: 'header',
-      content: 'Approval Required',
-      styles: { fontSize: '28px', fontWeight: 'bold', color: '#1f2937', padding: '0 0 16px 0' },
+function isJsonRecord(value: unknown): value is JsonRecord {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function normalizeBlockType(value: unknown): EmailBlock["type"] {
+  switch (value) {
+    case "header":
+    case "text":
+    case "image":
+    case "button":
+    case "divider":
+    case "spacer":
+    case "bulletList":
+      return value;
+    default:
+      return "text";
+  }
+}
+
+function toDesignerBlock(block: JsonRecord, index: number): EmailBlock {
+  const styles = isJsonRecord(block.styles) ? block.styles : {};
+
+  return {
+    id: typeof block.id === "string" ? block.id : `block-${index + 1}`,
+    type: normalizeBlockType(block.type),
+    content: typeof block.content === "string" ? block.content : "",
+    styles: {
+      fontWeight: styles.fontWeight === "bold" ? "bold" : styles.fontWeight === "normal" ? "normal" : undefined,
+      fontStyle: styles.fontStyle === "italic" ? "italic" : styles.fontStyle === "normal" ? "normal" : undefined,
+      textDecoration:
+        styles.textDecoration === "underline"
+          ? "underline"
+          : styles.textDecoration === "none"
+            ? "none"
+            : undefined,
+      fontSize: typeof styles.fontSize === "string" ? styles.fontSize : undefined,
+      color: typeof styles.color === "string" ? styles.color : undefined,
+      backgroundColor:
+        typeof styles.backgroundColor === "string" ? styles.backgroundColor : undefined,
+      textAlign:
+        styles.textAlign === "center" || styles.textAlign === "right" || styles.textAlign === "left"
+          ? styles.textAlign
+          : undefined,
+      padding: typeof styles.padding === "string" ? styles.padding : undefined,
+      imageUrl: typeof styles.imageUrl === "string" ? styles.imageUrl : undefined,
+      buttonColor: typeof styles.buttonColor === "string" ? styles.buttonColor : undefined,
+      buttonText: typeof styles.buttonText === "string" ? styles.buttonText : undefined,
+      buttonLink: typeof styles.buttonLink === "string" ? styles.buttonLink : undefined,
+      height: typeof styles.height === "string" ? styles.height : undefined,
     },
-    {
-      id: 'block-2',
-      type: 'text',
-      content: 'Hello {{APPROVER_NAME}},',
-      styles: { fontSize: '16px', padding: '0 0 16px 0' },
-    },
-    {
-      id: 'block-3',
-      type: 'text',
-      content: 'You have been assigned to review and approve the following regulatory submission:',
-      styles: { fontSize: '16px', padding: '0 0 24px 0' },
-    },
-    {
-      id: 'block-4',
-      type: 'bulletList',
-      content: '📊 Report: {{REPORT_NAME}}\n📅 Reporting Period: {{PERIOD}}\n🏢 Payor/State: {{PAYOR}} - {{STATE}}\n⏰ Due Date: {{DUE_DATE}}',
-      styles: { fontSize: '16px', padding: '0 0 24px 0', color: '#374151' },
-    },
-    {
-      id: 'block-5',
-      type: 'button',
-      content: '',
-      styles: {
-        buttonText: 'Review & Approve',
-        buttonLink: '{{APPROVAL_LINK}}',
-        buttonColor: '#2d8b5f',
-        padding: '0 0 24px 0',
-      },
-    },
-    {
-      id: 'block-6',
-      type: 'divider',
-      content: '',
-      styles: {},
-    },
-    {
-      id: 'block-7',
-      type: 'text',
-      content: 'If you have any questions or concerns, please contact the regulatory team.',
-      styles: { fontSize: '14px', color: '#6b7280', padding: '16px 0 0 0' },
-    },
-  ],
-};
+  };
+}
+
+function toDesignerTemplate(template: EmailTemplateSummary): EmailTemplate {
+  return {
+    id: template.id,
+    name: template.name,
+    subject: template.subject,
+    logoUrl: template.logoUrl,
+    brandColor: template.brandColor,
+    blocks: template.blocks.map((block, index) => toDesignerBlock(block, index)),
+  };
+}
+
+function toPayload(template: EmailTemplate) {
+  return {
+    name: template.name,
+    subject: template.subject,
+    logoUrl: template.logoUrl,
+    brandColor: template.brandColor,
+    blocks: template.blocks,
+  };
+}
 
 export function EmailTemplates() {
-  const [templates, setTemplates] = useState<EmailTemplate[]>([DEFAULT_TEMPLATE]);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [templates, setTemplates] = useState<EmailTemplateSummary[]>([]);
+  const [searchQuery, setSearchQuery] = useState("");
   const [isCreating, setIsCreating] = useState(false);
-  const [editingTemplate, setEditingTemplate] = useState<EmailTemplate | null>(null);
+  const [editingTemplate, setEditingTemplate] = useState<EmailTemplateSummary | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState("");
+  const [notice, setNotice] = useState("");
 
-  const filteredTemplates = templates.filter(
-    (t) =>
-      t.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      t.subject.toLowerCase().includes(searchQuery.toLowerCase())
+  async function loadTemplates() {
+    setIsLoading(true);
+    try {
+      const data = await fetchEmailTemplates();
+      setTemplates(data);
+      setErrorMessage("");
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : "Unable to load email templates.");
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void loadTemplates();
+  }, []);
+
+  const filteredTemplates = useMemo(
+    () =>
+      templates.filter(
+        (template) =>
+          template.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          template.subject.toLowerCase().includes(searchQuery.toLowerCase()),
+      ),
+    [searchQuery, templates],
   );
 
-  const handleSaveTemplate = (template: any) => {
-    if (editingTemplate) {
-      // Update existing
-      setTemplates(
-        templates.map((t) =>
-          t.id === editingTemplate.id
-            ? {
-                ...template,
-                id: editingTemplate.id,
-                isDefault: editingTemplate.isDefault,
-                createdAt: editingTemplate.createdAt,
-                updatedAt: new Date().toISOString(),
-                createdBy: 'admin-1',
-              }
-            : t
-        )
-      );
-      setEditingTemplate(null);
-    } else {
-      // Create new
-      const newTemplate: EmailTemplate = {
-        ...template,
-        id: `TMPL-${Date.now()}`,
-        isDefault: false,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        createdBy: 'admin-1',
-      };
-      setTemplates([...templates, newTemplate]);
-      setIsCreating(false);
+  async function handleSaveTemplate(template: EmailTemplate) {
+    try {
+      if (editingTemplate) {
+        await updateEmailTemplate(editingTemplate.id, toPayload(template));
+        setNotice("Email template updated successfully.");
+        setEditingTemplate(null);
+      } else {
+        await createEmailTemplate(toPayload(template));
+        setNotice("Email template created successfully.");
+        setIsCreating(false);
+      }
+      await loadTemplates();
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : "Unable to save email template.");
     }
-  };
+  }
 
-  const handleDuplicate = (template: EmailTemplate) => {
-    const duplicated: EmailTemplate = {
-      ...template,
-      id: `TMPL-${Date.now()}`,
-      name: `${template.name} (Copy)`,
-      isDefault: false,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      createdBy: 'admin-1',
-    };
-    setTemplates([...templates, duplicated]);
-  };
+  async function handleDuplicate(template: EmailTemplateSummary) {
+    try {
+      await createEmailTemplate({
+        name: `${template.name} (Copy)`,
+        subject: template.subject,
+        logoUrl: template.logoUrl,
+        brandColor: template.brandColor,
+        blocks: template.blocks,
+      });
+      setNotice("Email template duplicated successfully.");
+      await loadTemplates();
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : "Unable to duplicate email template.");
+    }
+  }
 
-  const handleDelete = (id: string) => {
-    if (templates.find((t) => t.id === id)?.isDefault) {
-      alert('Cannot delete the default template');
+  async function handleDelete(template: EmailTemplateSummary) {
+    if (template.isDefault) {
+      setErrorMessage("Cannot delete the default template.");
       return;
     }
-    if (confirm('Are you sure you want to delete this email template?')) {
-      setTemplates(templates.filter((t) => t.id !== id));
-    }
-  };
 
-  const handleSetDefault = (id: string) => {
-    setTemplates(
-      templates.map((t) => ({
-        ...t,
-        isDefault: t.id === id,
-      }))
-    );
-  };
+    if (!window.confirm(`Delete email template "${template.name}"?`)) {
+      return;
+    }
+
+    try {
+      await deleteEmailTemplate(template.id);
+      setNotice("Email template deleted successfully.");
+      await loadTemplates();
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : "Unable to delete email template.");
+    }
+  }
+
+  async function handleSetDefault(template: EmailTemplateSummary) {
+    try {
+      await setDefaultEmailTemplate(template.id);
+      setNotice(`"${template.name}" is now the default email template.`);
+      await loadTemplates();
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : "Unable to update the default email template.");
+    }
+  }
+
+  function resetDesignerState() {
+    setIsCreating(false);
+    setEditingTemplate(null);
+    setErrorMessage("");
+  }
 
   if (isCreating || editingTemplate) {
     return (
       <div className="p-6">
-        <div className="mb-6 flex items-center justify-between">
+        <div className="mb-6 flex items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold text-gray-800">
-              {editingTemplate ? 'Edit Email Template' : 'Create Email Template'}
+              {editingTemplate ? "Edit Email Template" : "Create Email Template"}
             </h1>
-            <p className="text-sm text-gray-600 mt-1">
+            <p className="mt-1 text-sm text-gray-600">
               Design professional email templates for approval requests
             </p>
           </div>
           <button
             type="button"
-            onClick={() => {
-              setIsCreating(false);
-              setEditingTemplate(null);
-            }}
-            className="px-4 py-2 bg-gray-600 text-white rounded-md hover:bg-gray-700"
+            onClick={resetDesignerState}
+            className="rounded-md bg-gray-600 px-4 py-2 text-white hover:bg-gray-700"
           >
             Cancel
           </button>
         </div>
 
+        {errorMessage && (
+          <div className="mb-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            {errorMessage}
+          </div>
+        )}
+
         <EmailTemplateDesigner
-          initialTemplate={editingTemplate || undefined}
+          initialTemplate={editingTemplate ? toDesignerTemplate(editingTemplate) : undefined}
           onSave={handleSaveTemplate}
         />
       </div>
@@ -188,160 +232,182 @@ export function EmailTemplates() {
 
   return (
     <div className="p-6">
-      <div className="mb-6 flex items-center justify-between">
+      <div className="mb-6 flex items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-gray-800">Email Templates</h1>
-          <p className="text-sm text-gray-600 mt-1">
+          <p className="mt-1 text-sm text-gray-600">
             Manage email templates for approval requests and notifications
           </p>
         </div>
         <button
           type="button"
-          onClick={() => setIsCreating(true)}
-          className="px-4 py-2 bg-[#2d8b5f] text-white rounded-md hover:bg-[#3d9b6f] flex items-center gap-2"
+          onClick={() => {
+            setNotice("");
+            setIsCreating(true);
+          }}
+          className="flex items-center gap-2 rounded-md bg-[#2d8b5f] px-4 py-2 text-white hover:bg-[#3d9b6f]"
         >
-          <Plus className="w-4 h-4" />
+          <Plus className="h-4 w-4" />
           Create Template
         </button>
       </div>
 
-      {/* Search */}
+      {notice && (
+        <div className="mb-4 rounded-md border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
+          {notice}
+        </div>
+      )}
+
+      {errorMessage && (
+        <div className="mb-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {errorMessage}
+        </div>
+      )}
+
       <div className="mb-6">
         <div className="relative">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
+          <Search className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 transform text-gray-400" />
           <input
             type="text"
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={(event) => setSearchQuery(event.target.value)}
             placeholder="Search templates by name or subject..."
-            className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2d8b5f] focus:border-[#2d8b5f]"
+            className="w-full rounded-lg border border-gray-300 py-3 pl-10 pr-4 focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
           />
         </div>
       </div>
 
-      {/* Template Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {filteredTemplates.map((template) => (
-          <div
-            key={template.id}
-            className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden hover:shadow-md transition-shadow"
-          >
-            {/* Preview Header */}
-            <div
-              className="h-32 p-4 flex items-center justify-center"
-              style={{
-                background: `linear-gradient(135deg, ${template.brandColor} 0%, ${template.brandColor}dd 100%)`,
-              }}
-            >
-              <Mail className="w-12 h-12 text-white opacity-80" />
-            </div>
+      {isLoading ? (
+        <LoadingScreen message="Loading email templates..." minHeight="400px" />
+      ) : (
+        <>
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+            {filteredTemplates.map((template) => (
+              <div
+                key={template.id}
+                data-testid={`email-template-card-${template.id}`}
+                className="overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm transition-shadow hover:shadow-md"
+              >
+                <div className="flex h-32 items-center justify-center bg-linear-to-br from-[#2d8b5f] via-[#3d9b6f] to-[#5dbb8f] p-4">
+                  <Mail className="h-12 w-12 text-white opacity-80" />
+                </div>
 
-            {/* Content */}
-            <div className="p-4">
-              <div className="flex items-start justify-between mb-2">
-                <h3 className="font-bold text-gray-800 flex items-center gap-2">
-                  {template.name}
-                  {template.isDefault && (
-                    <Star className="w-4 h-4 text-yellow-500 fill-yellow-500" />
-                  )}
-                </h3>
-              </div>
+                <div className="p-4">
+                  <div className="mb-2 flex items-start justify-between gap-3">
+                    <h3 className="flex items-center gap-2 font-bold text-gray-800">
+                      {template.name}
+                      {template.isDefault && (
+                        <Star className="h-4 w-4 fill-yellow-500 text-yellow-500" />
+                      )}
+                    </h3>
+                  </div>
 
-              <p className="text-sm text-gray-600 mb-3 line-clamp-2">{template.subject}</p>
+                  <p className="mb-3 line-clamp-2 text-sm text-gray-600">{template.subject}</p>
 
-              <div className="text-xs text-gray-500 mb-4">
-                <p>Created: {new Date(template.createdAt).toLocaleDateString()}</p>
-                <p>By: {template.createdBy}</p>
-                <p>Blocks: {template.blocks.length}</p>
-              </div>
+                  <div className="mb-4 text-xs text-gray-500">
+                    <p>Created: {new Date(template.createdAt).toLocaleDateString()}</p>
+                    <p>Updated: {new Date(template.updatedAt).toLocaleDateString()}</p>
+                    <p>By: {template.createdBy}</p>
+                    <p>Blocks: {template.blocks.length}</p>
+                    <p>Brand Color: {template.brandColor}</p>
+                  </div>
 
-              {/* Actions */}
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setEditingTemplate(template)}
-                  className="flex-1 px-3 py-2 bg-blue-600 text-white rounded text-sm hover:bg-blue-700 flex items-center justify-center gap-1"
-                >
-                  <Edit className="w-3 h-3" />
-                  Edit
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleDuplicate(template)}
-                  className="px-3 py-2 bg-gray-600 text-white rounded text-sm hover:bg-gray-700"
-                  title="Duplicate"
-                >
-                  <Copy className="w-3 h-3" />
-                </button>
-                {!template.isDefault && (
-                  <>
+                  <div className="flex gap-2">
                     <button
                       type="button"
-                      onClick={() => handleSetDefault(template.id)}
-                      className="px-3 py-2 bg-yellow-600 text-white rounded text-sm hover:bg-yellow-700"
-                      title="Set as Default"
+                      onClick={() => {
+                        setNotice("");
+                        setEditingTemplate(template);
+                      }}
+                      data-testid={`email-template-edit-${template.id}`}
+                      className="flex flex-1 items-center justify-center gap-1 rounded bg-blue-600 px-3 py-2 text-sm text-white hover:bg-blue-700"
                     >
-                      <Star className="w-3 h-3" />
+                      <Edit className="h-3 w-3" />
+                      Edit
                     </button>
                     <button
                       type="button"
-                      onClick={() => handleDelete(template.id)}
-                      className="px-3 py-2 bg-red-600 text-white rounded text-sm hover:bg-red-700"
-                      title="Delete"
+                      onClick={() => void handleDuplicate(template)}
+                      data-testid={`email-template-duplicate-${template.id}`}
+                      className="rounded bg-gray-600 px-3 py-2 text-sm text-white hover:bg-gray-700"
+                      title="Duplicate template"
                     >
-                      <Trash2 className="w-3 h-3" />
+                      <Copy className="h-3 w-3" />
                     </button>
-                  </>
-                )}
+                    {!template.isDefault && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => void handleSetDefault(template)}
+                          data-testid={`email-template-set-default-${template.id}`}
+                          className="rounded bg-yellow-600 px-3 py-2 text-sm text-white hover:bg-yellow-700"
+                          title="Set as default"
+                        >
+                          <Star className="h-3 w-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleDelete(template)}
+                          data-testid={`email-template-delete-${template.id}`}
+                          className="rounded bg-red-600 px-3 py-2 text-sm text-white hover:bg-red-700"
+                          title="Delete template"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
               </div>
-            </div>
+            ))}
           </div>
-        ))}
-      </div>
 
-      {filteredTemplates.length === 0 && (
-        <div className="text-center py-12 bg-white rounded-lg border-2 border-dashed border-gray-300">
-          <Mail className="w-12 h-12 text-gray-400 mx-auto mb-3" />
-          <p className="text-gray-600">No templates found</p>
-          <p className="text-sm text-gray-500 mt-1">Try adjusting your search or create a new template</p>
-        </div>
+          {filteredTemplates.length === 0 && (
+            <div className="rounded-lg border-2 border-dashed border-gray-300 bg-white py-12 text-center">
+              <Mail className="mx-auto mb-3 h-12 w-12 text-gray-400" />
+              <p className="text-gray-600">No templates found</p>
+              <p className="mt-1 text-sm text-gray-500">
+                Try adjusting your search or create a new template
+              </p>
+            </div>
+          )}
+        </>
       )}
 
-      {/* Available Variables Info */}
-      <div className="mt-8 bg-blue-50 border border-blue-200 rounded-lg p-4">
-        <h3 className="font-bold text-blue-900 mb-2">Available Template Variables</h3>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
+      <div className="mt-8 rounded-lg border border-blue-200 bg-blue-50 p-4">
+        <h3 className="mb-2 font-bold text-blue-900">Available Template Variables</h3>
+        <div className="grid grid-cols-2 gap-3 text-sm md:grid-cols-4">
           <div>
-            <code className="text-blue-700 bg-blue-100 px-2 py-1 rounded">{'{{APPROVER_NAME}}'}</code>
-            <p className="text-xs text-blue-600 mt-1">Approver's name</p>
+            <code className="rounded bg-blue-100 px-2 py-1 text-blue-700">{"{{APPROVER_NAME}}"}</code>
+            <p className="mt-1 text-xs text-blue-600">Approver&apos;s name</p>
           </div>
           <div>
-            <code className="text-blue-700 bg-blue-100 px-2 py-1 rounded">{'{{REPORT_NAME}}'}</code>
-            <p className="text-xs text-blue-600 mt-1">Report name</p>
+            <code className="rounded bg-blue-100 px-2 py-1 text-blue-700">{"{{REPORT_NAME}}"}</code>
+            <p className="mt-1 text-xs text-blue-600">Report name</p>
           </div>
           <div>
-            <code className="text-blue-700 bg-blue-100 px-2 py-1 rounded">{'{{PERIOD}}'}</code>
-            <p className="text-xs text-blue-600 mt-1">Reporting period</p>
+            <code className="rounded bg-blue-100 px-2 py-1 text-blue-700">{"{{PERIOD}}"}</code>
+            <p className="mt-1 text-xs text-blue-600">Reporting period</p>
           </div>
           <div>
-            <code className="text-blue-700 bg-blue-100 px-2 py-1 rounded">{'{{PAYOR}}'}</code>
-            <p className="text-xs text-blue-600 mt-1">Payor name</p>
+            <code className="rounded bg-blue-100 px-2 py-1 text-blue-700">{"{{PAYOR}}"}</code>
+            <p className="mt-1 text-xs text-blue-600">Payor name</p>
           </div>
           <div>
-            <code className="text-blue-700 bg-blue-100 px-2 py-1 rounded">{'{{STATE}}'}</code>
-            <p className="text-xs text-blue-600 mt-1">State</p>
+            <code className="rounded bg-blue-100 px-2 py-1 text-blue-700">{"{{STATE}}"}</code>
+            <p className="mt-1 text-xs text-blue-600">State</p>
           </div>
           <div>
-            <code className="text-blue-700 bg-blue-100 px-2 py-1 rounded">{'{{DUE_DATE}}'}</code>
-            <p className="text-xs text-blue-600 mt-1">Due date</p>
+            <code className="rounded bg-blue-100 px-2 py-1 text-blue-700">{"{{DUE_DATE}}"}</code>
+            <p className="mt-1 text-xs text-blue-600">Due date</p>
           </div>
           <div>
-            <code className="text-blue-700 bg-blue-100 px-2 py-1 rounded">{'{{APPROVAL_LINK}}'}</code>
-            <p className="text-xs text-blue-600 mt-1">Approval link</p>
+            <code className="rounded bg-blue-100 px-2 py-1 text-blue-700">{"{{APPROVAL_LINK}}"}</code>
+            <p className="mt-1 text-xs text-blue-600">Approval link</p>
           </div>
           <div>
-            <code className="text-blue-700 bg-blue-100 px-2 py-1 rounded">{'{{SUBMITTER}}'}</code>
-            <p className="text-xs text-blue-600 mt-1">Submitter name</p>
+            <code className="rounded bg-blue-100 px-2 py-1 text-blue-700">{"{{SUBMITTER}}"}</code>
+            <p className="mt-1 text-xs text-blue-600">Submitter name</p>
           </div>
         </div>
       </div>
