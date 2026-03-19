@@ -183,6 +183,11 @@ def create_api_router(service: RrlmsService) -> APIRouter:
         actor = service.resolve_actor(request)
         return service.get_current_access_snapshot(actor)
 
+    @router.get("/me/agreements")
+    def list_current_user_agreements(request: Request) -> list[dict[str, Any]]:
+        actor = authenticated_actor(request)
+        return service.list_current_user_agreements(actor)
+
     @router.get("/genie")
     def get_genie_shell_state(request: Request) -> dict[str, Any]:
         actor = access_granted_actor(request)

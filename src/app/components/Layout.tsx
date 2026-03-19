@@ -419,6 +419,8 @@ export function Layout() {
                   actorEmail={currentAccess.actor.actorEmail}
                   actorRole={currentAccess.actor.actorRole}
                   isSidebarCollapsed={isSidebarCollapsed}
+                  onRefreshAccess={loadAccess}
+                  pendingAgreementCount={currentAccess.pendingAgreements.length}
                 />
               </div>
             </div>

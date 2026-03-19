@@ -44,6 +44,7 @@ class SecurityRemediationTests(unittest.TestCase):
             databricks_sql_warehouse_id=None,
             databricks_catalog="main",
             databricks_schema="rrlms",
+            genie_space_id=None,
             table_prefix="RRLMS_",
             table_format="delta",
             enable_lakebase=False,
@@ -105,6 +106,9 @@ class SecurityRemediationTests(unittest.TestCase):
         catalog_response = self.client.get("/api/catalog")
         self.assertEqual(catalog_response.status_code, 401)
 
+        agreements_response = self.client.get("/api/me/agreements")
+        self.assertEqual(agreements_response.status_code, 401)
+
         access_request_response = self.client.post(
             "/api/access-requests",
             json={
@@ -120,6 +124,32 @@ class SecurityRemediationTests(unittest.TestCase):
             headers=self._headers("manager-1@rrlms.local", "Manager One"),
         )
         self.assertEqual(response.status_code, 403)
+
+    def test_authenticated_users_can_read_current_user_agreements(self) -> None:
+        create_response = self.client.post(
+            "/api/config/user-agreements",
+            headers=self._headers("admin-1@rrlms.local", "Admin One"),
+            json={
+                "agreement_type": "TERMS_OF_SERVICE",
+                "title": "Security Agreement",
+                "content": "Read and acknowledge this agreement.",
+                "version": "2026.03",
+                "effective_from": date.today().isoformat(),
+                "requires_acceptance": True,
+            },
+        )
+        self.assertEqual(create_response.status_code, 200)
+
+        agreements_response = self.client.get(
+            "/api/me/agreements",
+            headers=self._headers("analyst-1@rrlms.local", "Analyst One"),
+        )
+        self.assertEqual(agreements_response.status_code, 200)
+        payload = agreements_response.json()
+        self.assertEqual(len(payload), 1)
+        self.assertEqual(payload[0]["title"], "Security Agreement")
+        self.assertTrue(payload[0]["isPendingAcceptance"])
+        self.assertIsNone(payload[0]["acceptedAt"])
 
     def test_submission_creation_rejects_unsafe_artifact_url(self) -> None:
         report_id = self._first_report_id()

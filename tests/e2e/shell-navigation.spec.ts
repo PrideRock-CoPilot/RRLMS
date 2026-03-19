@@ -1,5 +1,5 @@
 import { test, expect } from "./fixtures/actors";
-import { gotoRoute } from "./support/app";
+import { acceptPendingAgreementIfPresent, gotoRoute } from "./support/app";
 
 test("navigates the routed shell and handles unknown routes", async ({
   createActorPage,
@@ -7,6 +7,7 @@ test("navigates the routed shell and handles unknown routes", async ({
   const page = await createActorPage("admin");
 
   await gotoRoute(page, "/");
+  await acceptPendingAgreementIfPresent(page);
   await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Managed Access" })).toHaveCount(0);
   await expect(page.getByTestId("sidebar-account-trigger")).toContainText("Admin User");
@@ -14,6 +15,9 @@ test("navigates the routed shell and handles unknown routes", async ({
   await page.getByTestId("sidebar-account-trigger").click();
   await expect(page.getByRole("menuitem", { name: "User Agreement" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Help Guide" })).toBeVisible();
+  await page.getByRole("menuitem", { name: "Help Guide" }).click();
+  await expect(page.getByRole("heading", { name: "Help Guide" })).toBeVisible();
+  await expect(page.getByText("Using Genie")).toBeVisible();
   await page.keyboard.press("Escape");
 
   await page.getByTestId("genie-toggle").click();

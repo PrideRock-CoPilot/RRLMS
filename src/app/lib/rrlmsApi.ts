@@ -11,6 +11,7 @@ import {
   mapCatalogEditorData,
   mapCatalogReport,
   mapCurrentAccessData,
+  mapCurrentUserAgreements,
   mapEmailTemplateSummary,
   mapPendingApprovalItem,
   mapSubmissionDetailData,
@@ -24,6 +25,7 @@ import {
   type PendingApprovalItem,
   type SubmissionDetailData,
   type SubmissionListItem,
+  type UserAgreementStatusRecord,
 } from "./rrlmsModels";
 
 export type JsonRecord = Record<string, unknown>;
@@ -47,6 +49,10 @@ export function acceptUserAgreement(agreementId: string) {
   return apiRequest<JsonRecord>(`/api/me/agreements/${agreementId}/accept`, {
     method: "POST",
   });
+}
+
+export function fetchCurrentUserAgreements(): Promise<UserAgreementStatusRecord[]> {
+  return apiRequest<JsonRecord[]>("/api/me/agreements").then(mapCurrentUserAgreements);
 }
 
 export function fetchCatalog(): Promise<CatalogReport[]> {

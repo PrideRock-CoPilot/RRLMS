@@ -124,6 +124,12 @@ class RrlmsService:
     def get_current_access_snapshot(self, actor: ActorContext) -> dict[str, Any]:
         return self.access_control.get_current_access_snapshot(actor)
 
+    def list_current_user_agreements(self, actor: ActorContext) -> list[dict[str, Any]]:
+        return self.access_control.list_user_agreements_for_user(
+            actor.actor_email,
+            user_token=actor.user_token,
+        )
+
     def get_genie_shell_state(self, actor: ActorContext) -> dict[str, Any]:
         return self.genie.get_shell_state(actor)
 

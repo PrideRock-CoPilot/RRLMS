@@ -144,6 +144,38 @@ class AccessControlService:
             for row in self.repository.list_user_agreement_rows(user_token=user_token)
         ]
 
+    def list_user_agreements_for_user(
+        self,
+        user_email: str,
+        *,
+        user_token: str | None = None,
+    ) -> list[dict[str, Any]]:
+        acceptance_rows = self.repository.list_user_agreement_acceptance_rows(
+            user_email,
+            user_token=user_token,
+        )
+        accepted_versions: dict[tuple[Any, Any], dict[str, Any]] = {}
+        for row in acceptance_rows:
+            marker = (row.get("agreement_id"), row.get("agreement_version"))
+            if marker not in accepted_versions:
+                accepted_versions[marker] = row
+
+        agreements: list[dict[str, Any]] = []
+        for row in self.repository.list_user_agreement_rows(user_token=user_token):
+            mapped = self._map_user_agreement(row)
+            accepted_row = accepted_versions.get((row.get("id"), row.get("version")))
+            mapped.update(
+                {
+                    "acceptedAt": accepted_row.get("accepted_at") if accepted_row else None,
+                    "acceptedVersion": accepted_row.get("agreement_version") if accepted_row else None,
+                    "isCurrentVersionAccepted": accepted_row is not None,
+                    "isPendingAcceptance": bool(row.get("requires_acceptance", 0)) and accepted_row is None,
+                }
+            )
+            agreements.append(mapped)
+
+        return agreements
+
     def create_user_agreement(self, payload: dict[str, Any], actor: ActorContext) -> dict[str, Any]:
         return self._map_user_agreement(self.repository.create_user_agreement(payload, actor))
 

@@ -1,5 +1,5 @@
 import { test, expect } from "./fixtures/actors";
-import { gotoRoute, uniqueValue } from "./support/app";
+import { acceptPendingAgreementIfPresent, gotoRoute, uniqueValue } from "./support/app";
 
 test("creates admin configuration records and runs the SLA scan", async ({
   createActorPage,
@@ -18,6 +18,7 @@ test("creates admin configuration records and runs the SLA scan", async ({
 
   const page = await createActorPage("admin");
   await gotoRoute(page, "/admin-config");
+  await acceptPendingAgreementIfPresent(page);
   await expect(
     page.getByRole("heading", { name: "Admin Configuration" }),
   ).toBeVisible();
@@ -72,6 +73,11 @@ test("creates admin configuration records and runs the SLA scan", async ({
   await page.getByRole("button", { name: "Create User Agreement" }).click();
   await expect(page.getByText("User agreement created successfully.")).toBeVisible();
   await expect(page.getByText(/Active agreements:/)).toBeVisible();
+  await page.getByTestId("sidebar-account-trigger").click();
+  await page.getByRole("menuitem", { name: "User Agreement" }).click();
+  await expect(page.getByRole("heading", { name: "User Agreement" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: agreementTitle, exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
 
   await page.getByRole("button", { name: "Notifications" }).click();
   await page.getByPlaceholder("Rule Code").fill(notificationCode);

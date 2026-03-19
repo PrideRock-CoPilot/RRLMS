@@ -9,13 +9,14 @@ import {
 } from "lucide-react";
 import { useTheme } from "next-themes";
 
+import { ApiRequestError } from "../../lib/api";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "../ui/dialog";
+  acceptUserAgreement,
+  fetchCurrentUserAgreements,
+} from "../../lib/rrlmsApi";
+import type { UserAgreementStatusRecord } from "../../lib/rrlmsModels";
+import { HelpGuideDialog } from "./HelpGuideDialog";
+import { UserAgreementDialog } from "./UserAgreementDialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -33,30 +34,11 @@ type SidebarAccountMenuProps = {
   actorName: string;
   actorRole: string;
   isSidebarCollapsed: boolean;
+  onRefreshAccess: () => Promise<void>;
+  pendingAgreementCount: number;
 };
 
-type AccountDialogKey = "agreement" | "help" | null;
 type ThemePreference = "light" | "dark" | "system";
-
-const ACCOUNT_DIALOG_COPY: Record<
-  Exclude<AccountDialogKey, null>,
-  { title: string; description: string; body: string }
-> = {
-  agreement: {
-    title: "User Agreement",
-    description:
-      "RRLMS enforces required user agreements before protected pages open.",
-    body:
-      "Agreement history is not exposed in the shell yet. When a new agreement requires acknowledgement, RRLMS will interrupt access and present it before the workspace unlocks.",
-  },
-  help: {
-    title: "Help Guide",
-    description:
-      "This menu is the new home for shell-level help and support shortcuts.",
-    body:
-      "The help guide entry point is in place, but the guided content is still under development. Keep using existing process documentation until that page lands.",
-  },
-};
 
 function getActorInitials(actorName: string) {
   const initials = actorName
@@ -69,17 +51,61 @@ function getActorInitials(actorName: string) {
   return initials || "U";
 }
 
+function getErrorMessage(error: unknown) {
+  if (error instanceof ApiRequestError) {
+    return error.message;
+  }
+  if (error instanceof Error) {
+    return error.message;
+  }
+  return "Unable to load agreement information.";
+}
+
 export function SidebarAccountMenu({
   actorEmail,
   actorName,
   actorRole,
   isSidebarCollapsed,
+  onRefreshAccess,
+  pendingAgreementCount,
 }: SidebarAccountMenuProps) {
-  const [activeDialog, setActiveDialog] = useState<AccountDialogKey>(null);
+  const [isHelpDialogOpen, setIsHelpDialogOpen] = useState(false);
+  const [isAgreementDialogOpen, setIsAgreementDialogOpen] = useState(false);
+  const [agreements, setAgreements] = useState<UserAgreementStatusRecord[]>([]);
+  const [isAgreementLoading, setIsAgreementLoading] = useState(false);
+  const [agreementErrorMessage, setAgreementErrorMessage] = useState("");
+  const [isAgreementSubmitting, setIsAgreementSubmitting] = useState(false);
   const { theme, setTheme } = useTheme();
 
   const currentTheme = (theme ?? "system") as ThemePreference;
-  const dialogCopy = activeDialog ? ACCOUNT_DIALOG_COPY[activeDialog] : null;
+
+  async function loadAgreementLibrary() {
+    setIsAgreementLoading(true);
+    try {
+      const nextAgreements = await fetchCurrentUserAgreements();
+      setAgreements(nextAgreements);
+      setAgreementErrorMessage("");
+    } catch (error) {
+      setAgreementErrorMessage(getErrorMessage(error));
+    } finally {
+      setIsAgreementLoading(false);
+    }
+  }
+
+  async function openAgreementDialog() {
+    setIsAgreementDialogOpen(true);
+    await loadAgreementLibrary();
+  }
+
+  async function handleAcceptAgreement(agreement: UserAgreementStatusRecord) {
+    setIsAgreementSubmitting(true);
+    try {
+      await acceptUserAgreement(agreement.id);
+      await Promise.all([loadAgreementLibrary(), onRefreshAccess()]);
+    } finally {
+      setIsAgreementSubmitting(false);
+    }
+  }
 
   return (
     <>
@@ -141,15 +167,20 @@ export function SidebarAccountMenu({
           <DropdownMenuSeparator className="bg-[#e6f1ec] dark:bg-[#284339]" />
 
           <DropdownMenuItem
-            onSelect={() => setActiveDialog("agreement")}
+            onSelect={() => void openAgreementDialog()}
             className="rounded-xl px-3 py-2 text-[#163b2e] dark:text-[#eff8f4]"
           >
             <ShieldCheck className="h-4 w-4 text-[#2d8b5f]" />
-            User Agreement
+            <span className="flex-1">User Agreement</span>
+            {pendingAgreementCount > 0 ? (
+              <span className="rounded-full bg-[#fff5e8] px-2 py-0.5 text-[11px] font-semibold text-[#8a5413] dark:bg-[#3b2a16] dark:text-[#ffd39c]">
+                {pendingAgreementCount}
+              </span>
+            ) : null}
           </DropdownMenuItem>
 
           <DropdownMenuItem
-            onSelect={() => setActiveDialog("help")}
+            onSelect={() => setIsHelpDialogOpen(true)}
             className="rounded-xl px-3 py-2 text-[#163b2e] dark:text-[#eff8f4]"
           >
             <CircleHelp className="h-4 w-4 text-[#2d8b5f]" />
@@ -190,30 +221,21 @@ export function SidebarAccountMenu({
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <Dialog
-        open={activeDialog !== null}
-        onOpenChange={(isOpen) => {
-          if (!isOpen) {
-            setActiveDialog(null);
-          }
-        }}
-      >
-        <DialogContent className="max-w-md border border-[#d7ebe1] bg-white text-gray-900 dark:border-[#234034] dark:bg-[#13201b] dark:text-[#f4faf7]">
-          {dialogCopy ? (
-            <>
-              <DialogHeader>
-                <DialogTitle>{dialogCopy.title}</DialogTitle>
-                <DialogDescription className="text-gray-600 dark:text-[#b3c9bd]">
-                  {dialogCopy.description}
-                </DialogDescription>
-              </DialogHeader>
-              <div className="text-sm leading-6 text-gray-700 dark:text-[#d4e7de]">
-                {dialogCopy.body}
-              </div>
-            </>
-          ) : null}
-        </DialogContent>
-      </Dialog>
+      <HelpGuideDialog
+        actorRole={actorRole}
+        open={isHelpDialogOpen}
+        onOpenChange={setIsHelpDialogOpen}
+      />
+
+      <UserAgreementDialog
+        agreements={agreements}
+        errorMessage={agreementErrorMessage}
+        isLoading={isAgreementLoading}
+        isSubmitting={isAgreementSubmitting}
+        open={isAgreementDialogOpen}
+        onAccept={handleAcceptAgreement}
+        onOpenChange={setIsAgreementDialogOpen}
+      />
     </>
   );
 }

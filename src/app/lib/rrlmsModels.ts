@@ -254,6 +254,13 @@ export type UserAgreementRecord = {
   isActive: boolean;
 };
 
+export type UserAgreementStatusRecord = UserAgreementRecord & {
+  acceptedAt: string | null;
+  acceptedVersion: string | null;
+  isCurrentVersionAccepted: boolean;
+  isPendingAcceptance: boolean;
+};
+
 export type CurrentAccessData = {
   actor: {
     actorName: string;
@@ -944,6 +951,19 @@ function mapUserAgreementRecord(value: unknown): UserAgreementRecord {
   };
 }
 
+function mapUserAgreementStatusRecord(value: unknown): UserAgreementStatusRecord {
+  const record = asRecord(value) ?? {};
+  const agreement = mapUserAgreementRecord(record);
+
+  return {
+    ...agreement,
+    acceptedAt: asNullableString(record.acceptedAt),
+    acceptedVersion: asNullableString(record.acceptedVersion),
+    isCurrentVersionAccepted: asBoolean(record.isCurrentVersionAccepted),
+    isPendingAcceptance: asBoolean(record.isPendingAcceptance),
+  };
+}
+
 export function mapAdminConfigData(value: unknown): AdminConfigData {
   const record = asRecord(value) ?? {};
   const dropdownsRecord = asRecord(record.dropdowns) ?? {};
@@ -996,6 +1016,10 @@ export function mapCurrentAccessData(value: unknown): CurrentAccessData {
     pendingAgreements: asRecordArray(record.pendingAgreements).map(mapUserAgreementRecord),
     accessRequests: asRecordArray(record.accessRequests).map(mapAccessRequestRecord),
   };
+}
+
+export function mapCurrentUserAgreements(value: unknown): UserAgreementStatusRecord[] {
+  return asRecordArray(value).map(mapUserAgreementStatusRecord);
 }
 
 export function mapEmailTemplateSummary(value: unknown): EmailTemplateSummary {

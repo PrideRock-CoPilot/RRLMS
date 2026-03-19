@@ -66,6 +66,18 @@ export async function gotoRoute(page: Page, path: string): Promise<void> {
   await waitForSplash(page);
 }
 
+export async function acceptPendingAgreementIfPresent(page: Page): Promise<void> {
+  const agreeButton = page.getByRole("button", { name: "I Agree", exact: true }).first();
+  const isVisible = await agreeButton.isVisible().catch(() => false);
+
+  if (!isVisible) {
+    return;
+  }
+
+  await agreeButton.click();
+  await expect(agreeButton).toBeHidden();
+}
+
 async function waitForSplash(page: Page): Promise<void> {
   const splash = page.locator("div.fixed.inset-0.z-\\[9999\\]").first();
   try {
