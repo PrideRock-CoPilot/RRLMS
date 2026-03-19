@@ -152,6 +152,10 @@ class AccessRequestCreatePayload(StrictModel):
     manager_email: str | None = None
 
 
+class GenieMessageCreatePayload(StrictModel):
+    content: str = Field(min_length=1, max_length=4000)
+
+
 class AccessRequestDecisionPayload(StrictModel):
     request_status: Literal["APPROVED", "DENIED"]
     approved_role: Literal["ANALYST", "MANAGER", "BUSINESS_OWNER", "COMPLIANCE", "ADMIN"] | None = None

@@ -29,6 +29,14 @@ resources:
     sqlWarehouse:
       permission: CAN_USE
 
+  # Genie space for the in-app analytics assistant.
+  # Databricks documents Genie app integration through a Genie space resource plus
+  # an injected environment variable for the space ID.
+  - name: rrlms_genie_space
+    description: Genie space for the RRLMS in-app assistant drawer
+    genieSpace:
+      permission: CAN_RUN
+
   # Unity Catalog schema resource for lakehouse/Delta tables
   # Used when RRLMS_ENABLE_LAKEBASE=false (default)
   - name: rrlms_schema
@@ -81,6 +89,16 @@ env:
   - name: RRLMS_SQL_WAREHOUSE_ID
     valueFrom:
       resourceId: rrlms_sql_warehouse
+
+  # Genie space resource reference.
+  # Keep the Databricks-native GENIE_SPACE_ID alias because the official docs use it,
+  # and expose an RRLMS-prefixed alias for the application config surface.
+  - name: GENIE_SPACE_ID
+    valueFrom:
+      resourceId: rrlms_genie_space
+  - name: RRLMS_GENIE_SPACE_ID
+    valueFrom:
+      resourceId: rrlms_genie_space
 
   # Table storage format configuration
   # Table names and storage type categorization are defined in:

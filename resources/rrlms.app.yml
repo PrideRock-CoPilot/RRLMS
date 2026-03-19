@@ -1,0 +1,8 @@
+resources:
+  apps:
+    rrlms_app:
+      name: rrlms
+      description: Regulatory Reporting Lifecycle Management System
+      source_code_path: ..
+      user_api_scopes:
+        - sql

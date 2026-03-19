@@ -14,6 +14,7 @@ from ..schemas.requests import (
     ConfigDropdownCreatePayload,
     ConfigDropdownDeactivatePayload,
     EmailTemplatePayload,
+    GenieMessageCreatePayload,
     HolidayCreatePayload,
     NotificationRuleCreatePayload,
     RoleAssignmentCreatePayload,
@@ -181,6 +182,41 @@ def create_api_router(service: RrlmsService) -> APIRouter:
     def get_current_access(request: Request) -> dict[str, Any]:
         actor = service.resolve_actor(request)
         return service.get_current_access_snapshot(actor)
+
+    @router.get("/genie")
+    def get_genie_shell_state(request: Request) -> dict[str, Any]:
+        actor = access_granted_actor(request)
+        return service.get_genie_shell_state(actor)
+
+    @router.get("/genie/conversations")
+    def list_genie_conversations(
+        request: Request,
+        page_size: int = Query(default=12, ge=1, le=50),
+    ) -> dict[str, Any]:
+        actor = access_granted_actor(request)
+        return service.list_genie_conversations(actor, page_size=page_size)
+
+    @router.get("/genie/conversations/{conversation_id}/messages")
+    def list_genie_messages(conversation_id: str, request: Request) -> dict[str, Any]:
+        actor = access_granted_actor(request)
+        return service.list_genie_messages(actor, conversation_id)
+
+    @router.post("/genie/conversations")
+    def start_genie_conversation(
+        payload: GenieMessageCreatePayload,
+        request: Request,
+    ) -> dict[str, Any]:
+        actor = access_granted_actor(request)
+        return service.start_genie_conversation(actor, payload.content)
+
+    @router.post("/genie/conversations/{conversation_id}/messages")
+    def create_genie_message(
+        conversation_id: str,
+        payload: GenieMessageCreatePayload,
+        request: Request,
+    ) -> dict[str, Any]:
+        actor = access_granted_actor(request)
+        return service.create_genie_message(actor, conversation_id, payload.content)
 
     @router.post("/access-requests")
     def submit_access_request(

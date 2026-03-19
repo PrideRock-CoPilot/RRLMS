@@ -1,0 +1,28 @@
+bundle:
+  name: rrlms
+
+include:
+  - resources/*.yml
+
+sync:
+  exclude:
+    - .playwright-mcp/
+    - FIGMA/
+    - backend/data/
+    - docs/
+    - playwright-report/
+    - test-results/
+    - tests/
+
+targets:
+  dev:
+    default: true
+    mode: development
+    # Set workspace.host when you connect this repo to a Databricks workspace.
+    # The Databricks VS Code extension can update this target after sign-in.
+
+  prod:
+    mode: production
+    workspace:
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
+    # Set workspace.host before deploying the production target.

@@ -92,6 +92,28 @@ If local development behavior conflicts with Azure Databricks runtime behavior, 
 - If the app needs to query SQL on behalf of the user, it must request the `sql` scope.
 - If a token does not include the required scopes, app requests can fail even when the user otherwise has access.
 
+## Genie Integration
+
+### Use the Conversation API for in-app Genie experiences
+
+- Databricks documents Genie application integration through the Genie Conversation API.
+- For custom app shells, do not rely on iframe-style embedding of the Genie chat UI.
+- Databricks explicitly documents that Ask Genie is not supported for external embedding scenarios and recommends the Genie Conversation API for custom applications.
+- In RRLMS, the right-side Genie drawer should stay a native application surface backed by backend API calls to Databricks Genie.
+
+### Provision Genie as an app resource
+
+- Add the target Genie space to the Databricks app as a `genie-space` resource with at least `Can run` permission.
+- Wire the injected space identifier into the app environment through `app.yaml` rather than hardcoding a space ID in code.
+- The official Databricks Apps Genie resource documentation uses an injected `GENIE_SPACE_ID` environment variable; RRLMS also exposes `RRLMS_GENIE_SPACE_ID` as the repo-specific alias.
+
+### Permission model for Genie requests
+
+- The Databricks Apps Genie resource documentation states that the app service principal needs permission on the Genie space and on the underlying data sources used by that space.
+- The Genie Conversation API documentation recommends OAuth user authorization for browser-present production experiences.
+- RRLMS should prefer forwarded Databricks user authorization when a forwarded access token is available and fall back to app authorization only when user authorization is not available.
+- If Genie requests run with app authorization, the app service principal must have the required warehouse and Unity Catalog access for the curated Genie datasets.
+
 ## Entra ID Integration And User Lookup
 
 ### Recommended identity architecture for RRLMS

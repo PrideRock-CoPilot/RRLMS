@@ -147,10 +147,35 @@ For backend data access:
 
 For Databricks deployment:
 - `app.yaml` uses the Python backend entrypoint directly
+- `databricks.yml` defines the Databricks bundle and target metadata for the repo
+- `resources/rrlms.app.yml` defines the deployable Databricks app resource that points at this repo
 - `requirements.txt` declares the backend Python packages
 - `package.json` remains for frontend install/build only
 - Databricks tables must be provisioned manually from `backend/app/sql/ddl/create_all_tables.sql`
 - Databricks app startup should run with `RRLMS_BOOTSTRAP_SCHEMA_ON_STARTUP=false`
+
+## Databricks Repo Setup
+
+This repo is now structured as a Databricks bundle project for the Databricks VS Code extension and the Databricks CLI.
+
+Tracked Databricks project files:
+
+- `databricks.yml` for bundle metadata, target definitions, and sync exclusions
+- `resources/rrlms.app.yml` for the Databricks app resource definition
+- `app.yaml` for the app runtime command and app environment variables
+
+Local-only Databricks files:
+
+- `.databricks/databricks.env` is created by the Databricks VS Code extension when you sign in to a workspace for this repo
+- `bundle_config_schema.json` can be generated locally with `databricks bundle schema > bundle_config_schema.json` if you want YAML schema validation in the editor
+
+Recommended first-time setup:
+
+1. Use the Databricks VS Code extension to sign in to the target workspace for this repo.
+2. Set the `workspace.host` value for the `dev` and `prod` targets in `databricks.yml`.
+3. Run `databricks bundle validate`.
+4. Run `databricks bundle deploy` to create or update the Databricks app resource.
+5. Run `databricks apps deploy rrlms --source-code-path /Workspace/...` or deploy the app from the Databricks Apps UI.
 
 ## Local Development
 

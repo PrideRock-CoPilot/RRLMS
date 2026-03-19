@@ -22,6 +22,7 @@ class Settings:
     databricks_host: str | None
     databricks_http_path: str | None
     databricks_sql_warehouse_id: str | None
+    genie_space_id: str | None
     databricks_catalog: str
     databricks_schema: str
     table_prefix: str
@@ -73,6 +74,10 @@ def get_settings() -> Settings:
         databricks_host=os.getenv("DATABRICKS_HOST"),
         databricks_http_path=os.getenv("RRLMS_DATABRICKS_HTTP_PATH"),
         databricks_sql_warehouse_id=os.getenv("RRLMS_SQL_WAREHOUSE_ID"),
+        genie_space_id=(
+            os.getenv("RRLMS_GENIE_SPACE_ID")
+            or os.getenv("GENIE_SPACE_ID")
+        ),
         databricks_catalog=os.getenv("RRLMS_CATALOG", "main"),
         databricks_schema=os.getenv("RRLMS_SCHEMA", "rrlms"),
         table_prefix=os.getenv("RRLMS_TABLE_PREFIX", "RRLMS_"),

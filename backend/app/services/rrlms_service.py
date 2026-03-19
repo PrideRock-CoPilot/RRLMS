@@ -14,6 +14,7 @@ from .admin_service import AdminService
 from .analytics_service import AnalyticsService
 from .authorization_service import AuthorizationService
 from .catalog_service import CatalogService
+from .genie_service import GenieService
 from .notification_service import NotificationService
 from .submission_service import SubmissionService
 
@@ -26,6 +27,7 @@ class RrlmsService:
         self.authorization = AuthorizationService(repository, settings, self.identity_directory)
         self.notifications = NotificationService(repository, settings)
         self.catalog = CatalogService(repository)
+        self.genie = GenieService(settings)
         self.admin = AdminService(repository, self.identity_directory)
         self.access_control = AccessControlService(repository, self.identity_directory)
         self.submissions = SubmissionService(
@@ -121,6 +123,21 @@ class RrlmsService:
 
     def get_current_access_snapshot(self, actor: ActorContext) -> dict[str, Any]:
         return self.access_control.get_current_access_snapshot(actor)
+
+    def get_genie_shell_state(self, actor: ActorContext) -> dict[str, Any]:
+        return self.genie.get_shell_state(actor)
+
+    def list_genie_conversations(self, actor: ActorContext, *, page_size: int = 12) -> dict[str, Any]:
+        return self.genie.list_conversations(actor, page_size=page_size)
+
+    def list_genie_messages(self, actor: ActorContext, conversation_id: str) -> dict[str, Any]:
+        return self.genie.list_messages(actor, conversation_id)
+
+    def start_genie_conversation(self, actor: ActorContext, content: str) -> dict[str, Any]:
+        return self.genie.start_conversation(actor, content)
+
+    def create_genie_message(self, actor: ActorContext, conversation_id: str, content: str) -> dict[str, Any]:
+        return self.genie.create_message(actor, conversation_id, content)
 
     def submit_access_request(self, payload: dict[str, Any], actor: ActorContext) -> dict[str, Any]:
         return self.access_control.submit_access_request(payload, actor)

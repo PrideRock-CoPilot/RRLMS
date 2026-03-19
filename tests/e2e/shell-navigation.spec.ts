@@ -8,6 +8,25 @@ test("navigates the routed shell and handles unknown routes", async ({
 
   await gotoRoute(page, "/");
   await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Managed Access" })).toHaveCount(0);
+  await expect(page.getByTestId("sidebar-account-trigger")).toContainText("Admin User");
+
+  await page.getByTestId("sidebar-account-trigger").click();
+  await expect(page.getByRole("menuitem", { name: "User Agreement" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Help Guide" })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await page.getByTestId("genie-toggle").click();
+  await expect(page.getByTestId("genie-panel")).toBeVisible();
+
+  await page
+    .getByRole("complementary")
+    .getByRole("link", { name: "Report Catalog", exact: true })
+    .click();
+  await expect(page.getByRole("heading", { name: "Report Catalog" })).toBeVisible();
+  await expect(page.getByTestId("genie-panel")).toBeVisible();
+  await page.getByTestId("genie-panel").getByRole("button", { name: "Close Genie" }).click();
+  await expect(page.getByTestId("genie-panel")).toHaveCount(0);
 
   await page.getByTestId("sidebar-collapse-toggle").click();
   await expect(page.getByTestId("sidebar-expand-toggle")).toBeVisible();
