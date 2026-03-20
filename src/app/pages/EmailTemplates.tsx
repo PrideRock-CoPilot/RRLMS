@@ -1,7 +1,15 @@
+/**
+ * Breadcrumbs: src > app > pages > EmailTemplates
+ * Purpose: Orchestrate the EmailTemplates page without burying domain logic in JSX.
+ * Public contract: Exports the route-level page component for this feature.
+ */
 import { useEffect, useMemo, useState } from "react";
 import { Copy, Edit, Mail, Plus, Search, Star, Trash2 } from "lucide-react";
 
 import {
+
+// Section: module implementation
+
   EmailTemplateDesigner,
   type EmailBlock,
   type EmailTemplate,

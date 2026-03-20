@@ -1,3 +1,8 @@
+/**
+ * Breadcrumbs: src > app > components > ui > skeleton
+ * Purpose: Render the skeleton UI module for its feature area.
+ * Public contract: Exports the module surface used by adjacent features and callers.
+ */
 import { cn } from "./utils";
 
 function Skeleton({ className, ...props }: React.ComponentProps<"div">) {

@@ -1,4 +1,9 @@
+-- Breadcrumbs: backend > app > sql > ddl > create all tables
+-- Purpose: Define the create all tables DDL owned by the RRLMS persistence layer.
+-- Public contract: Provides the schema statement source consumed by the bootstrap and generation flows.
 -- RRLMS full schema creation script
+-- Section: query body
+
 -- Generated from backend/app/sql/bootstrap.py.
 -- Refresh with:
 --   python scripts/generate_schema_sql.py --catalog main --schema rrlms

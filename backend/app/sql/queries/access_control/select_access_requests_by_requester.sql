@@ -1,3 +1,6 @@
+-- Breadcrumbs: backend > app > sql > queries > access control > select access requests by requester
+-- Purpose: Define the select access requests by requester SQL used by the repository layer.
+-- Public contract: Provides a parameterized SQL source file consumed by repository helpers.
 SELECT
 	id,
 	requester_email,

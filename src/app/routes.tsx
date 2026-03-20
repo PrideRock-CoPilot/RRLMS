@@ -1,3 +1,8 @@
+/**
+ * Breadcrumbs: src > app > routes
+ * Purpose: Implement the routes module for this repository area.
+ * Public contract: Exports the module surface used by adjacent features and callers.
+ */
 import type { ComponentType } from "react";
 import { createBrowserRouter } from "react-router";
 import { Layout } from "./components/Layout";

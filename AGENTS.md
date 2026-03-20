@@ -1,5 +1,7 @@
 # AGENTS.md
 
+Breadcrumbs: AGENTS
+
 ## Purpose
 
 This repository is moving from a prototype into a Databricks-hosted application. Optimize every change for a human engineer who has no AI context and needs to understand, debug, and extend the system safely.

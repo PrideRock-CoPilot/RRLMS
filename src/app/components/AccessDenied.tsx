@@ -1,3 +1,8 @@
+/**
+ * Breadcrumbs: src > app > components > AccessDenied
+ * Purpose: Render the AccessDenied UI module for its feature area.
+ * Public contract: Exports the module surface used by adjacent features and callers.
+ */
 import { useState } from "react";
 
 import type { AccessRequestRecord } from "../lib/rrlmsModels";

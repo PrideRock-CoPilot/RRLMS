@@ -1,61 +1,106 @@
-**Add your own guidelines here**
-<!--
+# Repository File Governance
 
-System Guidelines
+Breadcrumbs: guidelines > repository file governance
 
-Use this file to provide the AI with rules and guidelines you want it to follow.
-This template outlines a few examples of things you can add. You can add your own sections and format it to suit your needs
+## Purpose
 
-TIP: More context isn't always better. It can confuse the LLM. Try and add the most important rules you need
+Define the file hygiene rules that keep RRLMS readable for a human maintainer who does not have AI session context.
 
-# General guidelines
+## Core Standard
 
-Any general rules you want the AI to follow.
-For example:
+- Prefer explicit modules over repeated inline logic.
+- If logic, literals, mapping rules, or workflow behavior appears in two places, move it into a named shared module before adding a third use.
+- Keep files small enough to understand in one reading pass.
+- Large files are allowed only when they are thin barrels or composition shells. They must not become the place where behavior is hidden.
+- Comments must explain intent, seams, or invariants. Comments that restate syntax do not count as meaningful documentation.
 
-* Only use absolute positioning when necessary. Opt for responsive and well structured layouts that use flexbox and grid by default
-* Refactor code as you go to keep code clean
-* Keep file sizes small and put helper functions and components in their own files.
+## Required Top-Of-File Metadata
 
---------------
+Comment-capable code files must start with metadata that includes all three fields:
 
-# Design system guidelines
-Rules for how the AI should make generations look like your company's design system
+- `Breadcrumbs`
+- `Purpose`
+- `Public contract`
 
-Additionally, if you select a design system to use in the prompt box, you can reference
-your design system's components, tokens, variables and components.
-For example:
+The metadata must describe where the file fits, why it exists, and what it exports or guarantees.
 
-* Use a base font-size of 14px
-* Date formats should always be in the format “Jun 10”
-* The bottom toolbar should only ever have a maximum of 4 items
-* Never use the floating action button with the bottom toolbar
-* Chips should always come in sets of 3 or more
-* Don't use a dropdown if there are 2 or fewer options
+Markdown documents must include:
 
-You can also create sub sections and add more specific details
-For example:
+- an H1
+- a `Breadcrumbs:` line near the top
+- a `## Purpose` section
 
+JSON files are exempt because the format cannot safely carry comments.
 
-## Button
-The Button component is a fundamental interactive element in our design system, designed to trigger actions or navigate
-users through the application. It provides visual feedback and clear affordances to enhance user experience.
+## Code-Only Line Counting
 
-### Usage
-Buttons should be used for important actions that users need to take, such as form submissions, confirming choices,
-or initiating processes. They communicate interactivity and should have clear, action-oriented labels.
+Code-only line counts exclude:
 
-### Variants
-* Primary Button
-  * Purpose : Used for the main action in a section or page
-  * Visual Style : Bold, filled with the primary brand color
-  * Usage : One primary button per section to guide users toward the most important action
-* Secondary Button
-  * Purpose : Used for alternative or supporting actions
-  * Visual Style : Outlined with the primary color, transparent background
-  * Usage : Can appear alongside a primary button for less important actions
-* Tertiary Button
-  * Purpose : Used for the least important actions
-  * Visual Style : Text-only with no border, using primary color
-  * Usage : For actions that should be available but not emphasized
--->
+- blank lines
+- header comments
+- docstrings
+- comment-only lines
+
+For React and frontend modules, decorative JSX-only lines are not counted when they contain no executable logic.
+
+## File Size Caps
+
+- Query and helper files: `<= 80` code-only LOC
+- Utility, model, mapper, and hook files: `<= 150` code-only LOC
+- Component, service, repository, and style-module files: `<= 200` code-only LOC
+- Page, router, orchestrator, and test-spec files: `<= 250` code-only LOC
+- Human-authored DDL source files: `<= 200` code-only LOC per domain file
+
+If a file exceeds its cap, split by responsibility rather than adding exceptions.
+
+## Section Comments
+
+Any file above `120` code-only LOC must contain meaningful section comments that mark the major phases of the file.
+
+Examples:
+
+- data coercion and boundary mapping
+- request parsing and authorization
+- derived state and user actions
+- export formatting and response shaping
+
+Section comments should help a reader navigate the file. They are breadcrumbs inside the file, not filler.
+
+## Exemptions
+
+The audit still inventories these files, but they are exempt from header, breadcrumb, comment, and LOC-cap failures:
+
+- archive content under `FIGMA/`
+- machine-managed artifacts such as lockfiles
+- generated schema outputs and generated bundles
+- formats that cannot safely carry comments without breaking the file contract
+
+## Failure Conditions
+
+The repo audit fails a non-exempt file when any of these conditions are present:
+
+- `LOC_LIMIT`
+- `MISSING_HEADER`
+- `MISSING_BREADCRUMBS`
+- `MISSING_SECTION_COMMENTS`
+- `REDUNDANT_FILE`
+- `SQL_BOUNDARY_BYPASS`
+- `AUTH_HEADER_BYPASS`
+- `MAIL_DELIVERY_BYPASS`
+- `API_CLIENT_BYPASS`
+
+## Architecture Boundary Guardrails
+
+- Production startup must stay read-only. Schema bootstrap, seed loading, and data backfills belong in explicit ops commands, not in `backend/app/main.py`.
+- Backend service modules must not call low-level repository SQL helpers such as `_fetch_*_sql`, `_execute_sql`, `_insert`, `_update`, or `_upsert`.
+- Databricks forwarded auth headers may only be parsed inside the auth modules under `backend/app/lib/auth*`.
+- Mail transport libraries such as `smtplib` and `EmailMessage` may only appear in the notification delivery adapter.
+- Frontend code outside `src/app/lib/rrlms-api/` must not call `apiRequest(...)` directly.
+- Ops and infrastructure code may stay separate, but production runtime code must never invoke those ops paths implicitly.
+
+## Cleanup Expectations
+
+- Delete obsolete planning or staging files once their useful content has been merged into durable documentation.
+- Keep route, page, and service entrypoints thin by pushing behavior into named modules.
+- Preserve public behavior while improving ownership and readability.
+- Treat the generated audit report in `docs/reviews/` as an operational artifact that should stay current after structural changes.

@@ -1,5 +1,13 @@
+/**
+ * Breadcrumbs: src > app > components > layout > HelpGuideDialog
+ * Purpose: Render the HelpGuideDialog UI module for its feature area.
+ * Public contract: Exports the module surface used by adjacent features and callers.
+ */
 import type { LucideIcon } from "lucide-react";
 import {
+
+// Section: module implementation
+
   ArrowRight,
   CircleHelp,
   Compass,

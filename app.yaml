@@ -70,12 +70,42 @@ env:
     value: ./dist
   - name: RRLMS_USE_DATABRICKS_USER_AUTH
     value: "true"
-  - name: RRLMS_BOOTSTRAP_SCHEMA_ON_STARTUP
-    value: "false"
   - name: RRLMS_ENABLE_DEV_SEED
     value: "false"
   - name: RRLMS_DEFAULT_ACTOR_NAME
     value: Databricks App
+  - name: RRLMS_USE_DATABRICKS_RESOURCE_BINDINGS
+    value: "false"
+
+  # Databricks credential wiring.
+  # Today, Databricks Apps injects the actual host and OAuth credentials as runtime
+  # system environment variables. RRLMS reads them through these app-owned env names
+  # so the backend no longer depends on hardcoded DATABRICKS_* names.
+  #
+  # When Databricks resource-backed secret bindings are available for this app, flip
+  # RRLMS_USE_DATABRICKS_RESOURCE_BINDINGS to true and provide the bound values through:
+  #   - RRLMS_DATABRICKS_HOST
+  #   - RRLMS_DATABRICKS_CLIENT_ID
+  #   - RRLMS_DATABRICKS_CLIENT_SECRET
+  # Optional token-based auth is also supported through:
+  #   - RRLMS_DATABRICKS_TOKEN
+  - name: RRLMS_DATABRICKS_HOST_ENV
+    value: DATABRICKS_HOST
+  - name: RRLMS_DATABRICKS_CLIENT_ID_ENV
+    value: DATABRICKS_CLIENT_ID
+  - name: RRLMS_DATABRICKS_CLIENT_SECRET_ENV
+    value: DATABRICKS_CLIENT_SECRET
+  - name: RRLMS_DATABRICKS_TOKEN_ENV
+    value: DATABRICKS_TOKEN
+  - name: RRLMS_SQL_GATEWAY_IDLE_TTL_SECONDS
+    value: "300"
+  - name: RRLMS_SQL_GATEWAY_MAX_IDLE_PER_KEY
+    value: "1"
+  # Keep auth resolution fast without letting role or directory data stay stale for long.
+  - name: RRLMS_AUTHORIZATION_CACHE_TTL_SECONDS
+    value: "60"
+  - name: RRLMS_IDENTITY_CACHE_TTL_SECONDS
+    value: "300"
 
   # Unity Catalog configuration
   - name: RRLMS_CATALOG
@@ -86,6 +116,8 @@ env:
     value: RRLMS_
 
   # SQL Warehouse resource reference
+  # The backend derives the SQL connector HTTP path from this warehouse ID unless
+  # RRLMS_DATABRICKS_HTTP_PATH is explicitly supplied for an advanced override.
   - name: RRLMS_SQL_WAREHOUSE_ID
     valueFrom:
       resourceId: rrlms_sql_warehouse

@@ -1,3 +1,8 @@
+/**
+ * Breadcrumbs: tests > e2e > support > app
+ * Purpose: Implement the app module for this repository area.
+ * Public contract: Exports the module surface used by adjacent features and callers.
+ */
 import { expect, type Page } from "@playwright/test";
 
 export function uniqueValue(prefix: string): string {

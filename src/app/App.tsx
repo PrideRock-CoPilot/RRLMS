@@ -1,3 +1,8 @@
+/**
+ * Breadcrumbs: src > app > App
+ * Purpose: Implement the App module for this repository area.
+ * Public contract: Exports the module surface used by adjacent features and callers.
+ */
 import { useState } from 'react';
 import { RouterProvider } from 'react-router';
 import { router } from './routes';

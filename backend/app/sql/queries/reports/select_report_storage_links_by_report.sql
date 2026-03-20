@@ -1,3 +1,6 @@
+-- Breadcrumbs: backend > app > sql > queries > reports > select report storage links by report
+-- Purpose: Define the select report storage links by report SQL used by the repository layer.
+-- Public contract: Provides a parameterized SQL source file consumed by repository helpers.
 SELECT
 	id,
 	report_id,

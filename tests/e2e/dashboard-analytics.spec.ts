@@ -1,3 +1,8 @@
+/**
+ * Breadcrumbs: tests > e2e > dashboard analytics.spec
+ * Purpose: Implement the dashboard analytics.spec module for this repository area.
+ * Public contract: Exports the module surface used by adjacent features and callers.
+ */
 import { test, expect } from "./fixtures/actors";
 import { gotoRoute } from "./support/app";
 

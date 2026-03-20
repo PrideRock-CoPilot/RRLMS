@@ -1,3 +1,8 @@
+/**
+ * Breadcrumbs: tests > e2e > report catalog.spec
+ * Purpose: Implement the report catalog.spec module for this repository area.
+ * Public contract: Exports the module surface used by adjacent features and callers.
+ */
 import { test, expect } from "./fixtures/actors";
 import { gotoRoute, uniqueValue } from "./support/app";
 
@@ -5,6 +10,10 @@ const reportName = uniqueValue("Playwright Report");
 const reportDescription = `${reportName} baseline description`;
 const updatedDescription = `${reportName} updated description`;
 const workflowTaskName = `${reportName} Workflow Task`;
+const approvalStepName = `${reportName} Manager Approval`;
+const approvalGroupLabel = `${reportName} Approval Group`;
+
+// Section: report catalog authoring flow coverage
 
 test.describe.serial("report catalog authoring", () => {
   test("creates a report definition and persists edits across the authoring tabs", async ({
@@ -57,9 +66,22 @@ test.describe.serial("report catalog authoring", () => {
       .getByTestId("workflow-step-1")
       .getByPlaceholder("e.g., Validate Data Quality")
       .fill(workflowTaskName);
-
-    await page.getByTestId("report-form-tab-approval").click();
-    await expect(page.getByRole("heading", { name: "Approval Workflow Configuration" })).toBeVisible();
+    await page.getByTestId("workflow-step-add-approval").click();
+    await page
+      .getByTestId("workflow-step-2")
+      .getByPlaceholder("e.g., Manager Approval")
+      .fill(approvalStepName);
+    await page
+      .getByTestId("workflow-approval-group-label-2")
+      .fill(approvalGroupLabel);
+    await page.getByTestId("workflow-approval-mode-2").selectOption("ANY");
+    await page
+      .getByTestId("workflow-any-activation-strategy-2")
+      .selectOption("PRIMARY_SUBSET_FIRST");
+    await page.getByTestId("workflow-minimum-approvals-2").fill("1");
+    await page
+      .getByTestId("workflow-assignment-targets-2")
+      .fill("Sarah Johnson|sarah.johnson@example.com|MANAGER");
 
     await page.getByTestId("report-form-tab-storage").click();
     await expect(page.getByRole("heading", { name: "Storage & Document Links" })).toBeVisible();
@@ -85,6 +107,15 @@ test.describe.serial("report catalog authoring", () => {
         .getByTestId("workflow-step-1")
         .getByPlaceholder("e.g., Validate Data Quality"),
     ).toHaveValue(workflowTaskName);
+    await expect(
+      page
+        .getByTestId("workflow-step-2")
+        .getByPlaceholder("e.g., Manager Approval"),
+    ).toHaveValue(approvalStepName);
+    await expect(page.getByTestId("workflow-approval-group-label-2")).toHaveValue(
+      approvalGroupLabel,
+    );
+    await expect(page.getByTestId("workflow-approval-mode-2")).toHaveValue("ANY");
   });
 
   test("deactivates, reactivates, and starts a submission from the new report", async ({
@@ -139,6 +170,10 @@ test.describe.serial("report catalog authoring", () => {
 
     await page.waitForURL(/\/submission\/.+/);
     await expect(page.getByText(reportName, { exact: true })).toBeVisible();
-    await expect(page.getByText(workflowTaskName)).toBeVisible();
+    await page.getByTestId("submission-detail-tab-workflow").click();
+    await expect(page.getByRole("heading", { name: approvalStepName })).toBeVisible();
+    await expect(
+      page.getByText(`${approvalGroupLabel} • Minimum approvals: 1`),
+    ).toBeVisible();
   });
 });

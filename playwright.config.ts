@@ -1,3 +1,8 @@
+/**
+ * Breadcrumbs: playwright.config
+ * Purpose: Implement the playwright.config module for this repository area.
+ * Public contract: Exports the module surface used by adjacent features and callers.
+ */
 import { defineConfig } from "@playwright/test";
 
 const baseURL = process.env.RRLMS_E2E_BASE_URL ?? "http://127.0.0.1:3101";

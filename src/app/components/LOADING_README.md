@@ -1,5 +1,12 @@
 # RRLMS Loading States Documentation
 
+Breadcrumbs: src > app > components > LOADING README
+
+## Purpose
+
+Describe the LOADING README contract and maintenance guidance for this repository area.
+
+
 ## Overview
 
 Professional loading components for RRLMS that provide clear feedback during backend API calls and data fetching operations. All components follow the RRLMS design system and are optimized for enterprise regulatory reporting workflows.

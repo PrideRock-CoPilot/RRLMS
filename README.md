@@ -1,5 +1,12 @@
 # RRLMS - Regulatory Reporting Lifecycle Management System
 
+Breadcrumbs: README
+
+## Purpose
+
+Describe the README contract and maintenance guidance for this repository area.
+
+
 A comprehensive enterprise web application for managing the end-to-end lifecycle of regulatory report submissions across multi-state Medicaid and Exchange portfolios.
 
 ## Features
@@ -152,7 +159,7 @@ For Databricks deployment:
 - `requirements.txt` declares the backend Python packages
 - `package.json` remains for frontend install/build only
 - Databricks tables must be provisioned manually from `backend/app/sql/ddl/create_all_tables.sql`
-- Databricks app startup should run with `RRLMS_BOOTSTRAP_SCHEMA_ON_STARTUP=false`
+- Databricks app startup is read-only and must not bootstrap schema, seed data, or backfills implicitly
 
 ## Databricks Repo Setup
 
@@ -188,7 +195,8 @@ Recommended startup options:
 1. Run `npm run local:test` on Windows to open both the backend and frontend shells with the expected local environment.
 2. Or start them separately:
    - frontend: `npm run dev`
-  - backend: `set RRLMS_BOOTSTRAP_SCHEMA_ON_STARTUP=true && python -m backend.app.main`
+   - bootstrap: `npm run ops:bootstrap`
+   - backend: `python -m backend.app.main`
 
 Quick checks:
 
@@ -222,6 +230,7 @@ The E2E runtime starts a disposable local stack with these defaults:
 - builds the frontend once and serves `dist/` through `backend/app/main.py`
 - creates a fresh temporary SQLite database for the run
 - listens on `http://127.0.0.1:3101` by default so it does not collide with the normal dev API on `3001`
+- runs `python scripts/bootstrap_runtime.py` before backend startup
 - enables development seed data with `RRLMS_ENABLE_DEV_SEED=true`
 - switches actors through forwarded Databricks-style headers for `admin`, `manager`, `analyst`, `reviewer`, and `compliance`
 - avoids the Windows-only `start-local-testing.bat`

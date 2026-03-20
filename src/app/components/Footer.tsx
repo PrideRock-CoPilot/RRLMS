@@ -1,3 +1,8 @@
+/**
+ * Breadcrumbs: src > app > components > Footer
+ * Purpose: Render the Footer UI module for its feature area.
+ * Public contract: Exports the module surface used by adjacent features and callers.
+ */
 import { Link } from "react-router";
 
 const FOOTER_LINKS = [

@@ -1,7 +1,17 @@
+/**
+ * Breadcrumbs: src > app > pages > Dashboard
+ * Purpose: Orchestrate the Dashboard page without burying domain logic in JSX.
+ * Public contract: Exports the route-level page component for this feature.
+ */
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 
 import { fetchDashboard } from "../lib/rrlmsApi";
+import {
+  formatApprovalRuntimeValue,
+  getApprovalAssignmentStatusBadge,
+  getApprovalDueBadge,
+} from "../lib/approvalRuntimeDisplay";
 import { CardSkeleton, ListSkeleton } from "../components/ui/skeleton";
 import type { DashboardData, SlaStatus } from "../lib/rrlmsModels";
 import { formatSlaStatus, getSubmissionOverallSlaStatus } from "../lib/submissionSla";
@@ -40,6 +50,8 @@ function getSlaBadgeClass(status: SlaStatus) {
       return "bg-blue-100 text-blue-800";
   }
 }
+
+// Section: dashboard route orchestration
 
 export function Dashboard() {
   const [dashboard, setDashboard] = useState<DashboardData>(initialDashboardState);
@@ -99,20 +111,20 @@ export function Dashboard() {
           ))}
         </div>
       ) : (
-      <div className="mb-6 grid gap-4 md:grid-cols-5">
-        {[
-          ["My Pending Approvals", dashboard.metrics.my_pending_approvals, "text-[#2d8b5f]"],
-          ["Overdue Approvals", dashboard.metrics.overdue_approvals, "text-red-600"],
-          ["Overdue Tasks", dashboard.metrics.overdue_tasks, "text-red-600"],
-          ["Overdue Submissions", dashboard.metrics.overdue_submissions, "text-red-600"],
-          ["Upcoming Deadlines", dashboard.metrics.upcoming_deadlines, "text-amber-600"],
-        ].map(([label, value, tone]) => (
-          <div key={label} className="rounded-lg bg-white p-5 shadow-sm">
-            <h3 className="text-sm text-gray-600">{label}</h3>
-            <p className={`mt-2 text-4xl font-semibold ${tone}`}>{value}</p>
-          </div>
-        ))}
-      </div>
+        <div className="mb-6 grid gap-4 md:grid-cols-5">
+          {[
+            ["My Pending Approvals", dashboard.metrics.my_pending_approvals, "text-[#2d8b5f]"],
+            ["Overdue Approvals", dashboard.metrics.overdue_approvals, "text-red-600"],
+            ["Overdue Tasks", dashboard.metrics.overdue_tasks, "text-red-600"],
+            ["Overdue Submissions", dashboard.metrics.overdue_submissions, "text-red-600"],
+            ["Upcoming Deadlines", dashboard.metrics.upcoming_deadlines, "text-amber-600"],
+          ].map(([label, value, tone]) => (
+            <div key={label} className="rounded-lg bg-white p-5 shadow-sm">
+              <h3 className="text-sm text-gray-600">{label}</h3>
+              <p className={`mt-2 text-4xl font-semibold ${tone}`}>{value}</p>
+            </div>
+          ))}
+        </div>
       )}
 
       <div className="mb-6 grid gap-6 xl:grid-cols-2">
@@ -151,12 +163,22 @@ export function Dashboard() {
                       </Link>
                       <div className="text-xs text-gray-500">{approval.report_name}</div>
                     </td>
-                    <td className="px-4 py-3 text-sm text-gray-700">{approval.step_name}</td>
-                    <td className="px-4 py-3 text-sm text-gray-700">{approval.due_date ?? "-"}</td>
+                    <td className="px-4 py-3 text-sm text-gray-700">
+                      <div>{approval.workflow_step_name}</div>
+                      <div className="text-xs text-gray-500">
+                        {approval.assignee_name} • {formatApprovalRuntimeValue(approval.group_mode)}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 text-sm text-gray-700">{approval.due_at ?? "-"}</td>
                     <td className="px-4 py-3 text-sm">
-                      <span className={`rounded-full px-2 py-1 text-xs font-semibold ${getSlaBadgeClass(approval.sla_status)}`}>
-                        {formatSlaStatus(approval.sla_status)}
+                      <span className={`rounded-full px-2 py-1 text-xs font-semibold ${getApprovalAssignmentStatusBadge(approval.assignment_status).className}`}>
+                        {getApprovalAssignmentStatusBadge(approval.assignment_status).label}
                       </span>
+                      <div className="mt-2">
+                        <span className={`rounded-full px-2 py-1 text-xs font-semibold ${getApprovalDueBadge(approval.due_at).className}`}>
+                          {getApprovalDueBadge(approval.due_at).label}
+                        </span>
+                      </div>
                     </td>
                   </tr>
                 ))

@@ -1,81 +1,36 @@
+/**
+ * Breadcrumbs: src > app > pages > SubmissionQueue
+ * Purpose: Orchestrate the SubmissionQueue page without burying domain logic in JSX.
+ * Public contract: Exports the route-level page component for this feature.
+ */
 import { useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router";
-import { Download, Eye, Filter, RotateCcw, Search } from "lucide-react";
+import { useSearchParams } from "react-router";
+import { Download, Filter, RotateCcw, Search } from "lucide-react";
 
-import { fetchDashboard, fetchSubmissions } from "../lib/rrlmsApi";
+import { SubmissionQueueTable } from "../features/submission-queue/SubmissionQueueTable";
+import { downloadSubmissionQueueCsv } from "../features/submission-queue/submissionQueueExport";
+import { useCurrentAccess } from "../lib/accessPolicy";
+import { fetchSubmissions } from "../lib/rrlmsApi";
 import {
+
+// Section: module implementation
+
   displayWorkflowState,
-  formatReportingPeriod,
-  type DashboardData,
   type SubmissionListItem,
 } from "../lib/rrlmsModels";
 import {
-  formatSlaStatus,
-  getSlaBadgeClass,
-  getSubmissionOverallSlaStatus,
   isSubmissionAtRisk,
   isSubmissionOverdue,
 } from "../lib/submissionSla";
-import { TableSkeleton } from "../components/ui/skeleton";
 
 type QueueMode = "ALL" | "OVERDUE" | "AT_RISK" | "NEEDS_APPROVAL" | "MY_WORK";
-
-function downloadCsv(rows: SubmissionListItem[]) {
-  const headers = [
-    "Submission ID",
-    "Report Name",
-    "State",
-    "LOB",
-    "Workflow State",
-    "Current Step",
-    "Current Owner",
-    "Submission SLA",
-    "Approval SLA",
-    "Task SLA",
-    "Next Due",
-    "Due To State",
-    "Alerts",
-    "Lifecycle Flagged",
-    "Lifecycle Flag Reason",
-  ];
-
-  const values = rows.map((submission) => [
-    submission.submission_id,
-    submission.report_name,
-    submission.state,
-    submission.lob,
-    submission.workflow_state,
-    submission.current_step_name,
-    submission.current_owner_name,
-    submission.submission_sla_status,
-    submission.approval_sla_status,
-    submission.task_sla_status,
-    submission.next_due_at ?? "",
-    submission.due_to_state,
-    String(submission.alert_count),
-    submission.lifecycle_flagged ? "Yes" : "No",
-    submission.lifecycle_flag_reason,
-  ]);
-
-  const csv = [headers, ...values]
-    .map((row) => row.map((value) => `"${String(value).replaceAll('"', '""')}"`).join(","))
-    .join("\n");
-
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = "rrlms-submission-queue.csv";
-  anchor.click();
-  URL.revokeObjectURL(url);
-}
 
 export function SubmissionQueue() {
   const [searchParams, setSearchParams] = useSearchParams();
   const reportIdFromUrl = searchParams.get("report_definition_id") ?? "";
+  const currentAccess = useCurrentAccess();
 
   const [submissions, setSubmissions] = useState<SubmissionListItem[]>([]);
-  const [dashboard, setDashboard] = useState<DashboardData | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedReportId, setSelectedReportId] = useState(reportIdFromUrl);
   const [selectedPayor, setSelectedPayor] = useState("");
@@ -91,13 +46,12 @@ export function SubmissionQueue() {
     let isMounted = true;
     setIsLoading(true);
 
-    Promise.all([fetchSubmissions(), fetchDashboard()])
-      .then(([submissionData, dashboardData]) => {
+    fetchSubmissions()
+      .then((submissionData) => {
         if (!isMounted) {
           return;
         }
         setSubmissions(submissionData);
-        setDashboard(dashboardData);
         setErrorMessage("");
       })
       .catch((error: Error) => {
@@ -126,7 +80,7 @@ export function SubmissionQueue() {
     setShowFilters(true);
   }, [reportIdFromUrl]);
 
-  const actorName = (dashboard?.auth.actor_name ?? "").trim().toLowerCase();
+  const actorName = (currentAccess?.actor.actorName ?? "").trim().toLowerCase();
   const uniqueReports = useMemo(
     () =>
       Array.from(
@@ -311,7 +265,7 @@ export function SubmissionQueue() {
           </div>
 
           <button
-            onClick={() => downloadCsv(filteredSubmissions)}
+            onClick={() => downloadSubmissionQueueCsv(filteredSubmissions)}
             className="rounded-md bg-gray-600 px-4 py-2 text-white"
           >
             <span className="flex items-center gap-2">
@@ -416,113 +370,7 @@ export function SubmissionQueue() {
         )}
       </div>
 
-      <div className="overflow-hidden rounded-lg bg-white shadow-sm">
-        <div className="overflow-x-auto">
-          <table className="w-full">
-            <thead className="border-b border-gray-200 bg-gray-50">
-              <tr>
-                <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">Submission</th>
-                <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">Period</th>
-                <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">Current Step</th>
-                <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">Owner</th>
-                <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">Due Date</th>
-                <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-200">
-              {isLoading ? (
-                <tr>
-                  <td colSpan={6} className="px-6 py-2">
-                    <TableSkeleton rows={8} columns={6} />
-                  </td>
-                </tr>
-              ) : filteredSubmissions.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="px-6 py-12 text-center text-gray-500">
-                    No submissions found. Try adjusting your filters.
-                  </td>
-                </tr>
-              ) : (
-                filteredSubmissions.map((submission) => {
-                  const overallSlaStatus = getSubmissionOverallSlaStatus(submission);
-                  const isOverdue = isSubmissionOverdue(submission);
-                  const isAtRisk = isSubmissionAtRisk(submission);
-
-                  return (
-                    <tr
-                      key={submission.id}
-                      data-testid={`submission-queue-row-${submission.id}`}
-                      className={isOverdue ? "bg-red-50 hover:bg-red-100/50" : "hover:bg-gray-50"}
-                    >
-                      <td className="px-4 py-3 text-sm">
-                        <Link
-                          to={`/submission/${submission.id}`}
-                          className="font-medium text-blue-600 hover:text-blue-800 hover:underline"
-                        >
-                          {submission.submission_id}
-                        </Link>
-                        <div className="mt-0.5 text-xs text-gray-500">{submission.report_name}</div>
-                        {submission.lifecycle_flagged ? (
-                          <div className="mt-1">
-                            <span className="inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
-                              Lifecycle Flag: {submission.lifecycle_flag_reason || "Tracked"}
-                            </span>
-                          </div>
-                        ) : null}
-                      </td>
-                      <td className="px-4 py-3 text-sm text-gray-700">
-                        {formatReportingPeriod(submission)}
-                      </td>
-                      <td className="px-4 py-3 text-sm">
-                        <div className="font-medium text-gray-900">
-                          {submission.current_step_name || displayWorkflowState(submission.workflow_state)}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 text-sm text-gray-700">
-                        {submission.current_owner_name || submission.assigned_analyst || "-"}
-                      </td>
-                      <td className="px-4 py-3 text-sm">
-                        <div className={`font-medium ${isOverdue ? "text-red-700" : isAtRisk ? "text-amber-700" : "text-gray-700"}`}>
-                          {submission.next_due_at ?? submission.due_to_state}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 text-sm">
-                        <div className="space-y-2">
-                          <div>
-                            <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${getSlaBadgeClass(overallSlaStatus)}`}>
-                              Overall {formatSlaStatus(overallSlaStatus)}
-                            </span>
-                          </div>
-                          <div className="space-y-1">
-                            <div className="flex items-center gap-2">
-                              <span className="w-20 text-xs text-gray-500">Submission:</span>
-                              <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${getSlaBadgeClass(submission.submission_sla_status)}`}>
-                                {formatSlaStatus(submission.submission_sla_status)}
-                              </span>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <span className="w-20 text-xs text-gray-500">Approval:</span>
-                              <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${getSlaBadgeClass(submission.approval_sla_status)}`}>
-                                {formatSlaStatus(submission.approval_sla_status)}
-                              </span>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <span className="w-20 text-xs text-gray-500">Task:</span>
-                              <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${getSlaBadgeClass(submission.task_sla_status)}`}>
-                                {formatSlaStatus(submission.task_sla_status)}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      <SubmissionQueueTable submissions={filteredSubmissions} isLoading={isLoading} />
     </div>
   );
 }

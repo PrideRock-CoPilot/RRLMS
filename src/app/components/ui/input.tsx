@@ -1,3 +1,8 @@
+/**
+ * Breadcrumbs: src > app > components > ui > input
+ * Purpose: Render the input UI module for its feature area.
+ * Public contract: Exports the module surface used by adjacent features and callers.
+ */
 import * as React from "react";
 
 import { cn } from "./utils";

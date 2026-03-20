@@ -1,3 +1,8 @@
+/**
+ * Breadcrumbs: src > app > pages > Analytics
+ * Purpose: Orchestrate the Analytics page without burying domain logic in JSX.
+ * Public contract: Exports the route-level page component for this feature.
+ */
 import { useEffect, useState } from "react";
 
 import { triggerUrlDownload } from "../lib/download";

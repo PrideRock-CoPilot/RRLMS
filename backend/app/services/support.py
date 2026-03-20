@@ -1,3 +1,6 @@
+# Breadcrumbs: backend > app > services > support
+# Purpose: Implement the support service behavior for the backend domain layer.
+# Public contract: Exports the module surface used by adjacent features and callers.
 from __future__ import annotations
 
 from ..config import Settings

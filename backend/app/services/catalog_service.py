@@ -1,3 +1,6 @@
+# Breadcrumbs: backend > app > services > catalog service
+# Purpose: Implement the catalog service service behavior for the backend domain layer.
+# Public contract: Exports the module surface used by adjacent features and callers.
 from __future__ import annotations
 
 from typing import Any

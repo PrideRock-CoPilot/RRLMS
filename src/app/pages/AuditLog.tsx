@@ -1,10 +1,17 @@
+/**
+ * Breadcrumbs: src > app > pages > AuditLog
+ * Purpose: Orchestrate the AuditLog page without burying domain logic in JSX.
+ * Public contract: Exports the route-level page component for this feature.
+ */
 import { useEffect, useMemo, useState } from "react";
 
 import { triggerUrlDownload } from "../lib/download";
 import {
+
+// Section: module implementation
+
   buildAuditExportPath,
   fetchAuditLog,
-  fetchAuditStats,
 } from "../lib/rrlmsApi";
 
 type AuditEvent = {
@@ -22,17 +29,40 @@ type AuditStats = {
   byUser: Array<{ name: string; count: number }>;
 };
 
-const initialStats: AuditStats = {
-  byAction: [],
-  byEntity: [],
-  byUser: [],
-};
+function buildAuditStats(events: AuditEvent[]): AuditStats {
+  const byAction = new Map<string, number>();
+  const byEntity = new Map<string, number>();
+  const byUser = new Map<string, number>();
+
+  for (const event of events) {
+    byAction.set(event.action, (byAction.get(event.action) ?? 0) + 1);
+
+    const entityType = event.entity.split(":", 1)[0] ?? event.entity;
+    byEntity.set(entityType, (byEntity.get(entityType) ?? 0) + 1);
+
+    const actorName = event.actor.split(" (", 1)[0] ?? event.actor;
+    byUser.set(actorName, (byUser.get(actorName) ?? 0) + 1);
+  }
+
+  const toSortedEntries = (entries: Map<string, number>) =>
+    Array.from(entries.entries()).sort(
+      (left, right) => right[1] - left[1] || left[0].localeCompare(right[0]),
+    );
+
+  return {
+    byAction: toSortedEntries(byAction).map(([action, count]) => ({ action, count })),
+    byEntity: toSortedEntries(byEntity).map(([entity_type, count]) => ({
+      entity_type,
+      count,
+    })),
+    byUser: toSortedEntries(byUser).map(([name, count]) => ({ name, count })),
+  };
+}
 
 export function AuditLog() {
   const [filterEntityType, setFilterEntityType] = useState("submission_instance");
   const [filterActorId, setFilterActorId] = useState("manager-1");
   const [auditEvents, setAuditEvents] = useState<AuditEvent[]>([]);
-  const [auditStats, setAuditStats] = useState<AuditStats>(initialStats);
   const [errorMessage, setErrorMessage] = useState("");
 
   function buildAuditQuery() {
@@ -59,24 +89,11 @@ export function AuditLog() {
     }
   }
 
-  async function loadAuditStats() {
-    try {
-      const data = (await fetchAuditStats()) as Partial<AuditStats>;
-      setAuditStats({
-        byAction: Array.isArray(data.byAction) ? data.byAction : [],
-        byEntity: Array.isArray(data.byEntity) ? data.byEntity : [],
-        byUser: Array.isArray(data.byUser) ? data.byUser : [],
-      });
-    } catch (error) {
-      setErrorMessage(
-        error instanceof Error ? error.message : "Unable to load audit statistics.",
-      );
-    }
-  }
-
   useEffect(() => {
-    void Promise.all([loadAuditEvents(), loadAuditStats()]);
+    void loadAuditEvents();
   }, []);
+
+  const auditStats = useMemo(() => buildAuditStats(auditEvents), [auditEvents]);
 
   const totalEvents = useMemo(
     () => auditStats.byAction.reduce((sum, item) => sum + item.count, 0),

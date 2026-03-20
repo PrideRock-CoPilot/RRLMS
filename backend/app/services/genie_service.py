@@ -1,26 +1,35 @@
+# Breadcrumbs: backend > app > services > genie service
+# Purpose: Coordinate Genie workspace calls while delegating payload shaping to focused helpers.
+# Public contract: Exports GenieService for shell state, conversation, and message operations.
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 import logging
 from typing import Any
 
 from databricks.sdk import WorkspaceClient
-from databricks.sdk.service.dashboards import (
-    GenieAttachment,
-    GenieConversation,
-    GenieConversationSummary,
-    GenieMessage,
-    GenieSpace,
-)
+from databricks.sdk.service.dashboards import GenieMessage
 from fastapi import HTTPException
 
 from ..config import Settings
 from ..lib.auth import ActorContext
+from ..lib.databricks_runtime import resolve_app_databricks_credentials
+from .genie_payloads import (
+    conversation_from_message,
+    genie_authorization_mode,
+    map_conversation,
+    map_conversation_summary,
+    map_message,
+    uses_user_genie_authorization,
+)
+from .genie_query_preview import load_query_result_preview
 
 
 LOGGER = logging.getLogger(__name__)
 QUERY_RESULT_PREVIEW_LIMIT = 25
 
+
+# Section: Genie API coordination
 
 class GenieService:
     def __init__(self, settings: Settings):
@@ -33,7 +42,7 @@ class GenieService:
                 "spaceId": None,
                 "spaceTitle": "Genie",
                 "spaceDescription": "",
-                "authorizationMode": self._authorization_mode(actor),
+                "authorizationMode": genie_authorization_mode(self.settings, actor),
                 "statusMessage": (
                     "Genie is not configured for this deployment. Add a Genie space app resource and "
                     "wire RRLMS_GENIE_SPACE_ID in app.yaml."
@@ -52,7 +61,7 @@ class GenieService:
             "spaceId": self.settings.genie_space_id,
             "spaceTitle": space.title or "Genie",
             "spaceDescription": space.description or "",
-            "authorizationMode": self._authorization_mode(actor),
+            "authorizationMode": genie_authorization_mode(self.settings, actor),
             "statusMessage": "",
         }
 
@@ -65,12 +74,11 @@ class GenieService:
             LOGGER.exception("Unable to list Genie conversations for %s", space_id)
             raise self._genie_error(error, fallback_detail="Unable to load recent Genie conversations.")
 
-        items = [
-            self._map_conversation_summary(conversation)
-            for conversation in response.conversations or []
-        ]
         return {
-            "items": items,
+            "items": [
+                map_conversation_summary(conversation)
+                for conversation in response.conversations or []
+            ],
             "nextPageToken": response.next_page_token,
         }
 
@@ -88,11 +96,10 @@ class GenieService:
             if isinstance(message, dict)
         ]
         message_records.sort(key=lambda message: message.created_timestamp or 0)
-
         return {
             "conversationId": conversation_id,
             "messages": [
-                self._map_message(client, message)
+                map_message(message, self._build_preview_loader(client))
                 for message in message_records
             ],
         }
@@ -108,15 +115,12 @@ class GenieService:
             LOGGER.exception("Unable to start Genie conversation for %s", space_id)
             raise self._genie_error(error, fallback_detail="Unable to start a new Genie conversation.")
 
-        conversation = None
-        if started and isinstance(started, object):
-            conversation = getattr(started, "conversation", None)
+        conversation = getattr(started, "conversation", None) if started else None
         if conversation is None:
-            conversation = self._conversation_from_message(message)
-
+            conversation = conversation_from_message(message)
         return {
-            "conversation": self._map_conversation(conversation),
-            "message": self._map_message(client, message),
+            "conversation": map_conversation(conversation),
+            "message": map_message(message, self._build_preview_loader(client)),
         }
 
     def create_message(self, actor: ActorContext, conversation_id: str, content: str) -> dict[str, Any]:
@@ -134,23 +138,17 @@ class GenieService:
             raise self._genie_error(error, fallback_detail="Unable to send the Genie message.")
 
         return {
-            "conversation": {
-                "id": conversation_id,
-                "title": "",
-                "createdAt": None,
-            },
-            "message": self._map_message(client, message),
+            "conversation": {"id": conversation_id, "title": "", "createdAt": None},
+            "message": map_message(message, self._build_preview_loader(client)),
         }
 
     def _workspace_client(self, actor: ActorContext) -> WorkspaceClient:
-        if self._use_user_authorization(actor):
+        if uses_user_genie_authorization(self.settings, actor):
             return WorkspaceClient(
                 host=self.settings.databricks_host,
                 token=actor.user_token,
             )
-        if self.settings.databricks_host:
-            return WorkspaceClient(host=self.settings.databricks_host)
-        return WorkspaceClient()
+        return resolve_app_databricks_credentials(self.settings).build_workspace_client()
 
     def _raw_list_messages(
         self,
@@ -168,163 +166,18 @@ class GenieService:
             LOGGER.exception("Unable to list Genie messages for %s/%s", space_id, conversation_id)
             raise self._genie_error(error, fallback_detail="Unable to load Genie conversation history.")
 
-    def _map_conversation_summary(self, conversation: GenieConversationSummary) -> dict[str, Any]:
-        return {
-            "id": conversation.conversation_id,
-            "title": conversation.title,
-            "createdAt": self._timestamp_to_iso(conversation.created_timestamp),
-        }
-
-    def _map_conversation(self, conversation: GenieConversation | None) -> dict[str, Any]:
-        return {
-            "id": conversation.conversation_id if conversation else "",
-            "title": conversation.title if conversation else "",
-            "createdAt": self._timestamp_to_iso(
-                conversation.created_timestamp if conversation else None,
-            ),
-        }
-
-    def _map_message(self, client: WorkspaceClient, message: GenieMessage) -> dict[str, Any]:
-        return {
-            "id": message.message_id or message.id,
-            "conversationId": message.conversation_id,
-            "spaceId": message.space_id,
-            "content": message.content,
-            "status": message.status.value if message.status else None,
-            "createdAt": self._timestamp_to_iso(message.created_timestamp),
-            "updatedAt": self._timestamp_to_iso(message.last_updated_timestamp),
-            "errorMessage": message.error.error if message.error else None,
-            "attachments": [
-                self._map_attachment(client, message, attachment)
-                for attachment in message.attachments or []
-            ],
-        }
-
-    def _map_attachment(
-        self,
-        client: WorkspaceClient,
-        message: GenieMessage,
-        attachment: GenieAttachment,
-    ) -> dict[str, Any]:
-        query_result = None
-        if attachment.query and attachment.attachment_id:
-            query_result = self._query_result_preview(
-                client,
-                conversation_id=message.conversation_id,
-                message_id=message.message_id or message.id,
-                attachment_id=attachment.attachment_id,
-                row_count=attachment.query.query_result_metadata.row_count
-                if attachment.query.query_result_metadata
-                else None,
-                is_truncated=attachment.query.query_result_metadata.is_truncated
-                if attachment.query.query_result_metadata
-                else None,
-            )
-
-        return {
-            "id": attachment.attachment_id or "",
-            "text": attachment.text.content if attachment.text else None,
-            "query": (
-                {
-                    "title": attachment.query.title,
-                    "description": attachment.query.description,
-                    "sql": attachment.query.query,
-                    "statementId": attachment.query.statement_id,
-                    "result": query_result,
-                }
-                if attachment.query
-                else None
-            ),
-        }
-
-    def _query_result_preview(
-        self,
-        client: WorkspaceClient,
-        *,
-        conversation_id: str,
-        message_id: str,
-        attachment_id: str,
-        row_count: int | None,
-        is_truncated: bool | None,
-    ) -> dict[str, Any] | None:
+    def _build_preview_loader(self, client: WorkspaceClient):
         space_id = self._required_space_id()
-        try:
-            response = client.genie.get_message_attachment_query_result(
-                space_id=space_id,
-                conversation_id=conversation_id,
-                message_id=message_id,
-                attachment_id=attachment_id,
-            )
-        except Exception:
-            LOGGER.warning(
-                "Unable to load query preview for Genie attachment %s in conversation %s",
-                attachment_id,
-                conversation_id,
-            )
-            return {
-                "columns": [],
-                "rows": [],
-                "rowCount": row_count,
-                "previewRowCount": 0,
-                "isTruncated": bool(is_truncated),
-                "statementState": None,
-            }
-
-        statement_response = response.statement_response
-        if statement_response is None:
-            return None
-
-        columns = [
-            column.name or f"Column {index + 1}"
-            for index, column in enumerate(
-                (statement_response.manifest.schema.columns or [])
-                if statement_response.manifest and statement_response.manifest.schema
-                else []
-            )
-        ]
-        rows = statement_response.result.data_array or [] if statement_response.result else []
-        preview_rows = rows[:QUERY_RESULT_PREVIEW_LIMIT]
-        return {
-            "columns": columns,
-            "rows": preview_rows,
-            "rowCount": (
-                statement_response.manifest.total_row_count
-                if statement_response.manifest and statement_response.manifest.total_row_count is not None
-                else row_count
-            ),
-            "previewRowCount": len(preview_rows),
-            "isTruncated": (
-                statement_response.manifest.truncated
-                if statement_response.manifest and statement_response.manifest.truncated is not None
-                else bool(is_truncated)
-            ),
-            "statementState": (
-                statement_response.status.state.value
-                if statement_response.status and statement_response.status.state
-                else None
-            ),
-        }
-
-    def _conversation_from_message(self, message: GenieMessage) -> GenieConversation:
-        conversation_id = message.conversation_id
-        return GenieConversation(
-            id=conversation_id,
+        return lambda conversation_id, message_id, attachment_id, row_count, is_truncated: load_query_result_preview(
+            client,
+            space_id=space_id,
             conversation_id=conversation_id,
-            created_timestamp=message.created_timestamp,
-            last_updated_timestamp=message.last_updated_timestamp,
-            space_id=message.space_id,
-            title=message.content,
-            user_id=message.user_id or 0,
-        )
-
-    def _authorization_mode(self, actor: ActorContext) -> str:
-        return "user" if self._use_user_authorization(actor) else "app"
-
-    def _use_user_authorization(self, actor: ActorContext) -> bool:
-        return bool(
-            self.settings.use_databricks_user_auth
-            and actor.user_token
-            and self.settings.databricks_host
+            message_id=message_id,
+            attachment_id=attachment_id,
+            row_count=row_count,
+            is_truncated=is_truncated,
+            preview_limit=QUERY_RESULT_PREVIEW_LIMIT,
+            logger=LOGGER,
         )
 
     def _required_space_id(self) -> str:
@@ -338,9 +191,3 @@ class GenieService:
     def _genie_error(self, error: Exception, *, fallback_detail: str) -> HTTPException:
         detail = str(error).strip() or fallback_detail
         return HTTPException(status_code=502, detail=detail)
-
-    @staticmethod
-    def _timestamp_to_iso(value: int | None) -> str | None:
-        if value is None:
-            return None
-        return datetime.fromtimestamp(value, tz=timezone.utc).isoformat().replace("+00:00", "Z")

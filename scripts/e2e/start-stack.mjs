@@ -1,4 +1,9 @@
-import { spawn } from "node:child_process";
+/**
+ * Breadcrumbs: scripts > e2e > start stack
+ * Purpose: Implement the start stack module for this repository area.
+ * Public contract: Exports the module surface used by adjacent features and callers.
+ */
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -23,26 +28,39 @@ const roleScopes = [
   createRoleScope("emily.davis@rrlms.local", "COMPLIANCE"),
 ];
 
+const runtimeEnv = {
+  ...process.env,
+  RRLMS_API_PORT: serverPort,
+  RRLMS_APP_BASE_URL: serverBaseUrl,
+  RRLMS_CORS_ORIGIN: serverBaseUrl,
+  RRLMS_DATA_BACKEND: "sqlite",
+  RRLMS_ENABLE_DEV_SEED: "true",
+  RRLMS_FRONTEND_DIST_DIR: frontendDistDir,
+  RRLMS_LOCAL_DEV_AUTH_MODE: "disabled",
+  RRLMS_NOTIFICATION_SINK: "log",
+  RRLMS_ROLE_SCOPES: JSON.stringify(roleScopes),
+  RRLMS_SERVE_FRONTEND: "true",
+  RRLMS_SYSTEM_ACTOR_EMAIL: "system@rrlms.local",
+  RRLMS_SYSTEM_ACTOR_NAME: "RRLMS System",
+  RRLMS_SYSTEM_ACTOR_ROLE: "ADMIN",
+  RRLMS_SQLITE_PATH: sqlitePath,
+  RRLMS_USE_DATABRICKS_USER_AUTH: "true",
+};
+
+const bootstrap = spawnSync(pythonCommand, ["scripts/bootstrap_runtime.py"], {
+  cwd: repoRoot,
+  env: runtimeEnv,
+  stdio: "inherit",
+});
+
+if (bootstrap.status !== 0) {
+  cleanup();
+  process.exit(bootstrap.status ?? 1);
+}
+
 const child = spawn(pythonCommand, ["-m", "backend.app.main"], {
   cwd: repoRoot,
-  env: {
-    ...process.env,
-    RRLMS_API_PORT: serverPort,
-    RRLMS_APP_BASE_URL: serverBaseUrl,
-    RRLMS_CORS_ORIGIN: serverBaseUrl,
-    RRLMS_DATA_BACKEND: "sqlite",
-    RRLMS_ENABLE_DEV_SEED: "true",
-    RRLMS_FRONTEND_DIST_DIR: frontendDistDir,
-    RRLMS_LOCAL_DEV_AUTH_MODE: "disabled",
-    RRLMS_NOTIFICATION_SINK: "log",
-    RRLMS_ROLE_SCOPES: JSON.stringify(roleScopes),
-    RRLMS_SERVE_FRONTEND: "true",
-    RRLMS_SYSTEM_ACTOR_EMAIL: "system@rrlms.local",
-    RRLMS_SYSTEM_ACTOR_NAME: "RRLMS System",
-    RRLMS_SYSTEM_ACTOR_ROLE: "ADMIN",
-    RRLMS_SQLITE_PATH: sqlitePath,
-    RRLMS_USE_DATABRICKS_USER_AUTH: "true",
-  },
+  env: runtimeEnv,
   stdio: "inherit",
 });
 

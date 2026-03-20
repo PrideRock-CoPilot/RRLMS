@@ -1,3 +1,6 @@
+# Breadcrumbs: backend > app > schemas > responses
+# Purpose: Implement the responses module for this repository area.
+# Public contract: Exports the module surface used by adjacent features and callers.
 from __future__ import annotations
 
 from typing import Any

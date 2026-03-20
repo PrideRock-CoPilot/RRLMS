@@ -1,3 +1,6 @@
+# Breadcrumbs: backend > app > sql > query store
+# Purpose: Implement the query store module for this repository area.
+# Public contract: Exports the module surface used by adjacent features and callers.
 from __future__ import annotations
 
 from functools import lru_cache

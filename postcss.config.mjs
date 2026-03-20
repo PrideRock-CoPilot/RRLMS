@@ -1,4 +1,9 @@
 /**
+ * Breadcrumbs: postcss.config
+ * Purpose: Implement the postcss.config module for this repository area.
+ * Public contract: Exports the module surface used by adjacent features and callers.
+ */
+/**
  * PostCSS Configuration
  *
  * Tailwind CSS v4 (via @tailwindcss/vite) automatically sets up all required

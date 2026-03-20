@@ -1,3 +1,8 @@
+/**
+ * Breadcrumbs: vite.config
+ * Purpose: Implement the vite.config module for this repository area.
+ * Public contract: Exports the module surface used by adjacent features and callers.
+ */
 import { defineConfig } from 'vite'
 import path from 'path'
 import tailwindcss from '@tailwindcss/vite'

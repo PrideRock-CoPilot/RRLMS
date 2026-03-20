@@ -46,7 +46,7 @@ if /I "%LOCAL_AUTH_MODE%"=="fake-user" (
     set "API_AUTH_ENV=%API_AUTH_ENV%set RRLMS_USE_DATABRICKS_USER_AUTH=false && "
 )
 
-start "RRLMS API" cmd /k "cd /d ""%CD%"" && set RRLMS_DATA_BACKEND=sqlite && set RRLMS_BOOTSTRAP_SCHEMA_ON_STARTUP=true && set RRLMS_ENABLE_DEV_SEED=true && %API_AUTH_ENV%set RRLMS_CORS_ORIGIN=http://localhost:%FRONTEND_PORT% && set RRLMS_APP_BASE_URL=http://localhost:%BACKEND_PORT% && set RRLMS_API_PORT=%BACKEND_PORT% && set RRLMS_SERVE_FRONTEND=false && ""%CD%\.venv\Scripts\python.exe"" -m backend.app.main"
+start "RRLMS API" cmd /k "cd /d ""%CD%"" && set RRLMS_DATA_BACKEND=sqlite && set RRLMS_ENABLE_DEV_SEED=true && %API_AUTH_ENV%set RRLMS_CORS_ORIGIN=http://localhost:%FRONTEND_PORT% && set RRLMS_APP_BASE_URL=http://localhost:%BACKEND_PORT% && set RRLMS_API_PORT=%BACKEND_PORT% && set RRLMS_SERVE_FRONTEND=false && ""%CD%\.venv\Scripts\python.exe"" scripts\bootstrap_runtime.py && ""%CD%\.venv\Scripts\python.exe"" -m backend.app.main"
 
 start "RRLMS Frontend" cmd /k "cd /d ""%CD%"" && set RRLMS_API_PROXY_TARGET=http://localhost:%BACKEND_PORT% && npm run dev -- --port %FRONTEND_PORT%"
 

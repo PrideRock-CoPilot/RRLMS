@@ -1,5 +1,12 @@
 # RRLMS Splash Screen
 
+Breadcrumbs: src > app > components > SPLASH README
+
+## Purpose
+
+Describe the SPLASH README contract and maintenance guidance for this repository area.
+
+
 ## Overview
 
 Professional splash screen component for the Regulatory Reporting Lifecycle Management System (RRLMS). Displays on initial app load to provide brand presence and smooth loading experience.

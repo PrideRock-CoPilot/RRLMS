@@ -1,5 +1,12 @@
 # RRLMS Database Documentation
 
+Breadcrumbs: DATABASE
+
+## Purpose
+
+Describe the DATABASE contract and maintenance guidance for this repository area.
+
+
 ## Overview
 The RRLMS (Regulatory Reporting Lifecycle Management System) now runs on a Python backend that can use SQLite for local development and Databricks SQL in the target environment.
 
@@ -28,7 +35,7 @@ The legacy, unprefixed schema examples that previously appeared in this document
 
 For Databricks deployment, every application-owned table must use the `RRLMS_` prefix.
 
-The application runtime should not create or alter these tables in Databricks. Create them manually before startup and run the app with `RRLMS_BOOTSTRAP_SCHEMA_ON_STARTUP=false`.
+The application runtime should not create or alter these tables in Databricks. Create them manually before startup and keep the production app process read-only during startup.
 
 Example:
 
@@ -106,6 +113,8 @@ CREATE TABLE IF NOT EXISTS main.rrlms.RRLMS_SUBMISSION_INSTANCES (...);
 The full statement set lives in `backend/app/sql/ddl/create_all_tables.sql` and is generated from `backend/app/sql/bootstrap.py`.
 
 Once those statements have been applied, the Databricks app runtime should use read, insert, and update operations against the provisioned schema rather than attempting schema creation on startup.
+
+For local development and E2E bootstrap only, run `python scripts/bootstrap_runtime.py` before starting the backend when you want explicit schema setup plus optional development seed data.
 
 ## API Endpoints
 

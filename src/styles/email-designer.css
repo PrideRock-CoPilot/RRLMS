@@ -1,3 +1,8 @@
+/**
+ * Breadcrumbs: src > styles > email designer
+ * Purpose: Implement the email designer module for this repository area.
+ * Public contract: Exports the module surface used by adjacent features and callers.
+ */
 /* Email Designer Custom Styles */
 
 .rdp-custom {

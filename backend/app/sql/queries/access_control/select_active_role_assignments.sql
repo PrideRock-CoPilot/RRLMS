@@ -1,3 +1,6 @@
+-- Breadcrumbs: backend > app > sql > queries > access control > select active role assignments
+-- Purpose: Define the select active role assignments SQL used by the repository layer.
+-- Public contract: Provides a parameterized SQL source file consumed by repository helpers.
 SELECT
 	id,
 	assignment_type,

@@ -1,3 +1,8 @@
+/**
+ * Breadcrumbs: src > app > components > Splash
+ * Purpose: Render the Splash UI module for its feature area.
+ * Public contract: Exports the module surface used by adjacent features and callers.
+ */
 import { useState, useEffect } from 'react';
 
 interface SplashProps {

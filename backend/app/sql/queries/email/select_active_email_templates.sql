@@ -1,3 +1,6 @@
+-- Breadcrumbs: backend > app > sql > queries > email > select active email templates
+-- Purpose: Define the select active email templates SQL used by the repository layer.
+-- Public contract: Provides a parameterized SQL source file consumed by repository helpers.
 SELECT
 	id,
 	name,

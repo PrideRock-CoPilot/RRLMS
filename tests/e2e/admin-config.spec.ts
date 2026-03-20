@@ -1,3 +1,8 @@
+/**
+ * Breadcrumbs: tests > e2e > admin config.spec
+ * Purpose: Implement the admin config.spec module for this repository area.
+ * Public contract: Exports the module surface used by adjacent features and callers.
+ */
 import { test, expect } from "./fixtures/actors";
 import { acceptPendingAgreementIfPresent, gotoRoute, uniqueValue } from "./support/app";
 
