@@ -1,3 +1,6 @@
+-- Breadcrumbs: backend > app > sql > queries > config > select active notification events
+-- Purpose: Define the select active notification events SQL used by the repository layer.
+-- Public contract: Provides a parameterized SQL source file consumed by repository helpers.
 SELECT
 	id,
 	trigger_event,

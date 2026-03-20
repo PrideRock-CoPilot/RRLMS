@@ -1,3 +1,6 @@
+# Breadcrumbs: backend > tests > test security remediation
+# Purpose: Implement the test security remediation module for this repository area.
+# Public contract: Exports the module surface used by adjacent features and callers.
 from __future__ import annotations
 
 from datetime import date
@@ -11,7 +14,12 @@ from fastapi.testclient import TestClient
 from backend.app.config import Settings
 from backend.app.lib.tabular_exports import build_tabular_export
 from backend.app.main import create_application
+from backend.app.ops.runtime_bootstrap import bootstrap_runtime
+from backend.app.repositories.rrlms_repository import RrlmsRepository
 
+
+
+# Section: module implementation
 
 def _wildcard_scope(principal: str, role: str) -> dict[str, str]:
     return {
@@ -39,9 +47,17 @@ class SecurityRemediationTests(unittest.TestCase):
             api_port=3101,
             data_backend="sqlite",
             sqlite_path=temp_path / "rrlms-security-tests.db",
+            databricks_use_resource_bindings=False,
             databricks_host=None,
+            databricks_client_id=None,
+            databricks_client_secret=None,
+            databricks_token=None,
             databricks_http_path=None,
             databricks_sql_warehouse_id=None,
+            databricks_sql_gateway_idle_ttl_seconds=300,
+            databricks_sql_gateway_max_idle_per_key=1,
+            authorization_cache_ttl_seconds=60,
+            identity_cache_ttl_seconds=300,
             databricks_catalog="main",
             databricks_schema="rrlms",
             genie_space_id=None,
@@ -49,7 +65,6 @@ class SecurityRemediationTests(unittest.TestCase):
             table_format="delta",
             enable_lakebase=False,
             cors_origin="http://testserver",
-            bootstrap_schema_on_startup=True,
             enable_dev_seed=True,
             frontend_dist_dir=temp_path,
             serve_frontend=False,
@@ -65,7 +80,19 @@ class SecurityRemediationTests(unittest.TestCase):
             default_user_role="REQUESTER",
             app_base_url="http://testserver",
             notification_sink="disabled",
+            notification_smtp_host=None,
+            notification_smtp_port=25,
+            notification_smtp_username=None,
+            notification_smtp_password=None,
+            notification_sender_email=None,
+            notification_sender_name="RRLMS",
+            notification_smtp_use_tls=True,
         )
+        repository = RrlmsRepository(settings)
+        try:
+            bootstrap_runtime(repository)
+        finally:
+            repository.close()
         cls.client = TestClient(create_application(settings))
         cls.client.__enter__()
 

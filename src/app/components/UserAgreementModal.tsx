@@ -1,3 +1,8 @@
+/**
+ * Breadcrumbs: src > app > components > UserAgreementModal
+ * Purpose: Render the UserAgreementModal UI module for its feature area.
+ * Public contract: Exports the module surface used by adjacent features and callers.
+ */
 import type { UserAgreementRecord } from "../lib/rrlmsModels";
 import { UserAgreementDocument } from "./user-agreements/UserAgreementDocument";
 

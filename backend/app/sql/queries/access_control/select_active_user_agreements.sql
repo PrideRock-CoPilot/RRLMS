@@ -1,3 +1,6 @@
+-- Breadcrumbs: backend > app > sql > queries > access control > select active user agreements
+-- Purpose: Define the select active user agreements SQL used by the repository layer.
+-- Public contract: Provides a parameterized SQL source file consumed by repository helpers.
 SELECT
 	id,
 	agreement_type,

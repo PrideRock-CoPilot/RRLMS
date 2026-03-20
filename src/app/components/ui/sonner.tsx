@@ -1,3 +1,8 @@
+/**
+ * Breadcrumbs: src > app > components > ui > sonner
+ * Purpose: Render the sonner UI module for its feature area.
+ * Public contract: Exports the module surface used by adjacent features and callers.
+ */
 "use client";
 
 import { useTheme } from "next-themes";

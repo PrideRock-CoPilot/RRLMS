@@ -1,3 +1,6 @@
+# Breadcrumbs: scripts > generate schema sql
+# Purpose: Implement the generate schema sql module for this repository area.
+# Public contract: Exports the module surface used by adjacent features and callers.
 from __future__ import annotations
 
 import argparse

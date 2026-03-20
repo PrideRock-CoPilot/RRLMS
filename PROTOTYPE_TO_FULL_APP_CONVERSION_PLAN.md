@@ -1,5 +1,12 @@
 # Prototype-to-Full-App Conversion Plan
 
+Breadcrumbs: PROTOTYPE TO FULL APP CONVERSION PLAN
+
+## Purpose
+
+Describe the PROTOTYPE TO FULL APP CONVERSION PLAN contract and maintenance guidance for this repository area.
+
+
 Last updated: 2026-03-18
 
 ## Summary

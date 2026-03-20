@@ -1,3 +1,6 @@
+-- Breadcrumbs: backend > app > sql > queries > analytics > select export artifact by job
+-- Purpose: Define the select export artifact by job SQL used by the repository layer.
+-- Public contract: Provides a parameterized SQL source file consumed by repository helpers.
 SELECT
 	id,
 	export_job_id,

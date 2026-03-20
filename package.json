@@ -4,9 +4,11 @@
   "version": "0.0.1",
   "type": "module",
   "scripts": {
+    "audit:repo-files": "python scripts/repo_file_audit.py",
     "build": "vite build",
     "dev": "vite",
     "api": "python -m backend.app.main",
+    "ops:bootstrap": "python scripts/bootstrap_runtime.py",
     "start": "python -m backend.app.main",
     "local:test": "start-local-testing.bat",
     "test:e2e": "npm run build && playwright test",

@@ -1,5 +1,12 @@
 # Dynamic Workflow Progression System
 
+Breadcrumbs: WORKFLOW PROGRESSION
+
+## Purpose
+
+Describe the WORKFLOW PROGRESSION contract and maintenance guidance for this repository area.
+
+
 ## Overview
 
 The RRLMS system now supports **dynamic workflow progression**, where workflow steps auto-create as previous steps complete. This enables end users to define complex, dependency-based workflows without manual intervention.

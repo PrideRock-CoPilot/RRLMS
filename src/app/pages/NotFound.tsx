@@ -1,3 +1,8 @@
+/**
+ * Breadcrumbs: src > app > pages > NotFound
+ * Purpose: Orchestrate the NotFound page without burying domain logic in JSX.
+ * Public contract: Exports the route-level page component for this feature.
+ */
 import { Link } from "react-router";
 import { Home, Search, ArrowLeft } from "lucide-react";
 

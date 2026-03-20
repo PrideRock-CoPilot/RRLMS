@@ -1,3 +1,8 @@
+/**
+ * Breadcrumbs: src > app > pages > index
+ * Purpose: Orchestrate the index page without burying domain logic in JSX.
+ * Public contract: Exports the route-level page component for this feature.
+ */
 export { Dashboard } from "./Dashboard";
 export { ReportCatalog } from "./ReportCatalog";
 export { ReportCatalogForm } from "./ReportCatalogForm";

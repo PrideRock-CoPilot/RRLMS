@@ -1,5 +1,9 @@
+# Breadcrumbs: backend > app > main
+# Purpose: Implement the main module for this repository area.
+# Public contract: Exports the module surface used by adjacent features and callers.
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
@@ -13,12 +17,23 @@ from .repositories.rrlms_repository import RrlmsRepository
 from .services.rrlms_service import RrlmsService
 
 
+@asynccontextmanager
+async def _application_lifespan(service: RrlmsService):
+    try:
+        yield
+    finally:
+        service.close()
+
+
 def create_application(settings_override: Settings | None = None) -> FastAPI:
     resolved_settings = settings_override or get_settings()
     repository = RrlmsRepository(resolved_settings)
     service = RrlmsService(repository, resolved_settings)
 
-    fastapi_app = FastAPI(title=resolved_settings.app_name)
+    fastapi_app = FastAPI(
+        title=resolved_settings.app_name,
+        lifespan=lambda app: _application_lifespan(service),
+    )
     fastapi_app.state.settings = resolved_settings
     fastapi_app.state.service = service
 
@@ -30,11 +45,6 @@ def create_application(settings_override: Settings | None = None) -> FastAPI:
         allow_headers=["*"],
     )
     fastapi_app.include_router(create_api_router(service))
-
-    @fastapi_app.on_event("startup")
-    def on_startup() -> None:
-        if resolved_settings.bootstrap_schema_on_startup:
-            service.bootstrap()
 
     def _frontend_index() -> Path:
         return resolved_settings.frontend_dist_dir / "index.html"

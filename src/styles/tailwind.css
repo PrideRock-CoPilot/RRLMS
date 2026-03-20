@@ -1,3 +1,8 @@
+/**
+ * Breadcrumbs: src > styles > tailwind
+ * Purpose: Implement the tailwind module for this repository area.
+ * Public contract: Exports the module surface used by adjacent features and callers.
+ */
 @import 'tailwindcss' source(none);
 @source '../**/*.{js,ts,jsx,tsx}';
 

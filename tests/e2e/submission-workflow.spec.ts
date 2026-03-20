@@ -1,6 +1,14 @@
+/**
+ * Breadcrumbs: tests > e2e > submission workflow.spec
+ * Purpose: Implement the submission workflow.spec module for this repository area.
+ * Public contract: Exports the module surface used by adjacent features and callers.
+ */
 import { test, expect } from "./fixtures/actors";
 import { gotoRoute, readOpenedUrls } from "./support/app";
 import type { ActorName } from "./support/actors";
+
+
+// Section: module implementation
 
 test("creates a seeded submission, updates detail records, and advances approvals", async ({
   createActorPage,
@@ -15,7 +23,7 @@ test("creates a seeded submission, updates detail records, and advances approval
   expect(submissionRecordId).not.toBe("");
   expect(submissionDisplayId).toContain("SUB-");
 
-  await expect(adminPage.getByText("Current Owner")).toBeVisible();
+  await expect(adminPage.getByText("Current Owner").first()).toBeVisible();
   await expect(
     adminPage
       .getByRole("main")
@@ -24,6 +32,7 @@ test("creates a seeded submission, updates detail records, and advances approval
   ).toBeVisible();
 
   const taskName = `${submissionDisplayId} Playwright Task`;
+  await adminPage.getByRole("button", { name: /^Work Items/ }).click();
   await adminPage.getByRole("button", { name: "Add Task" }).click();
   await adminPage.getByTitle("Task name").fill(taskName);
   await adminPage.getByTitle("Task description").fill("Playwright task description");
@@ -34,9 +43,7 @@ test("creates a seeded submission, updates detail records, and advances approval
     .locator('[data-testid^="submission-task-"]')
     .filter({ hasText: taskName });
   await taskRow.getByTitle("Update task status").selectOption("COMPLETED");
-  await expect(
-    adminPage.getByText("Task status updated to COMPLETED."),
-  ).toBeVisible();
+  await expect(adminPage.getByText("Task status updated to COMPLETED.")).toBeVisible();
 
   const artifactName = `${submissionDisplayId} Artifact`;
   await adminPage.getByRole("button", { name: "Upload Artifact" }).click();
@@ -64,11 +71,12 @@ test("creates a seeded submission, updates detail records, and advances approval
   await expect(artifactRow.getByTitle("Archive")).toHaveCount(0);
 
   const commentText = `${submissionDisplayId} detail comment`;
-  await adminPage.getByPlaceholder("Add a comment...").fill(commentText);
+  await adminPage.getByPlaceholder(/Add a comment/).fill(commentText);
   await adminPage.getByRole("button", { name: "Post Comment" }).click();
   await expect(adminPage.getByText(commentText)).toBeVisible();
 
   const extendedDueDate = "2026-04-30";
+  await adminPage.getByRole("button", { name: "Filing" }).click();
   await adminPage
     .getByTestId("submission-action-select")
     .selectOption("EXTENSION_REQUESTED");
@@ -82,10 +90,8 @@ test("creates a seeded submission, updates detail records, and advances approval
     .getByTestId("submission-action-comments")
     .fill("Playwright extension request");
   await adminPage.getByTestId("submission-action-submit").click();
-  await expect(
-    adminPage.getByText("Request Extension completed successfully."),
-  ).toBeVisible();
-  await expect(adminPage.getByText(`Due to State: ${extendedDueDate}`)).toBeVisible();
+  await expect(adminPage.getByText("Request Extension completed successfully.")).toBeVisible();
+  await expect(adminPage.getByText(extendedDueDate).first()).toBeVisible();
 
   await gotoRoute(adminPage, "/submission-queue");
   await adminPage
@@ -103,9 +109,10 @@ test("creates a seeded submission, updates detail records, and advances approval
   );
 
   await gotoRoute(adminPage, `/submission/${submissionRecordId}`);
+  await adminPage.getByTestId("submission-detail-tab-workflow").click();
   await expect(
     adminPage.locator('[data-testid^="submission-approval-"]').filter({
-      hasText: "Approved on",
+      hasText: "Resolved by Approve",
     }),
   ).toHaveCount(3);
   await expect(adminPage.getByText("Status: Ready to Submit")).toBeVisible();
@@ -130,9 +137,7 @@ test("creates a seeded submission, updates detail records, and advances approval
     successMessage: "Returned by State completed successfully.",
   });
   await expect(adminPage.getByText("Status: Returned by State")).toBeVisible();
-  await expect(
-    adminPage.getByText("Lifecycle Flag: Returned by State"),
-  ).toBeVisible();
+  await expect(adminPage.getByText("Lifecycle Flag: Returned by State")).toBeVisible();
   await expect(
     adminPage.getByText("Playwright returned-by-state action").first(),
   ).toBeVisible();
@@ -177,9 +182,7 @@ test("creates a seeded submission, updates detail records, and advances approval
     comments: "Playwright accepted-by-state action",
     successMessage: "Accepted by State completed successfully.",
   });
-  await expect(
-    adminPage.getByText("Status: Completed"),
-  ).toBeVisible();
+  await expect(adminPage.getByText("Status: Completed")).toBeVisible();
   await expect(
     adminPage.getByText("Playwright accepted-by-state action").first(),
   ).toBeVisible();
@@ -203,8 +206,14 @@ test("records a rejection from the approval inbox", async ({ createActorPage }) 
   );
 
   await gotoRoute(adminPage, `/submission/${submissionRecordId}`);
-  await expect(adminPage.getByText(/^Rejected$/).first()).toBeVisible();
-  await expect(adminPage.getByText("Manager rejected via Playwright")).toBeVisible();
+  await adminPage.getByTestId("submission-detail-tab-workflow").click();
+  await expect(adminPage.getByText(/^Denied$/).first()).toBeVisible();
+  await expect(
+    adminPage
+      .locator('[data-testid^="submission-approval-"]')
+      .filter({ hasText: "Manager rejected via Playwright" })
+      .first(),
+  ).toBeVisible();
 });
 
 test("closes a submission through submission actions", async ({ createActorPage }) => {
@@ -233,9 +242,7 @@ async function createSubmissionFromCatalog(
   await page.waitForURL(/\/submission\/.+/);
 
   const submissionRecordId = page.url().split("/submission/").pop()?.split("?")[0] ?? "";
-  const submissionDisplayId =
-    (await page.getByRole("main").getByRole("heading", { level: 1 }).textContent())?.trim() ??
-    "";
+  const submissionDisplayId = ((await page.getByRole("main").getByText(/^Submission ID:/).textContent()) ?? "").replace("Submission ID:", "").trim();
 
   return { submissionRecordId, submissionDisplayId };
 }
@@ -254,6 +261,7 @@ async function applyLifecycleAction(
     successMessage: string;
   },
 ) {
+  await page.getByRole("button", { name: "Filing" }).click();
   await page.getByTestId("submission-action-select").selectOption(options.action);
 
   const effectiveDateInput = page.getByTestId("submission-action-effective-date");
@@ -277,29 +285,25 @@ async function reviewSubmission(
   comments = `${decision} through Playwright`,
 ) {
   const page = await createActorPage(actor);
+  const actionValue = decision === "Rejected" ? "DENY" : "APPROVE";
+  const actionLabel = decision === "Rejected" ? "Deny" : "Approve";
 
   await gotoRoute(page, "/approval-inbox");
   await page
     .getByPlaceholder("Search by submission, report, step, or approver...")
     .fill(submissionDisplayId);
-  await page.getByRole("link", { name: "Review Submission" }).click();
-  await expect(page.getByText(submissionDisplayId)).toBeVisible();
-  await page.getByRole("button", { name: "Review" }).click();
+  await page
+    .getByRole("row", { name: new RegExp(submissionDisplayId) })
+    .getByRole("link", { name: "Review Assignment" })
+    .click();
+  await expect(page.getByText(`Submission ID: ${submissionDisplayId}`)).toBeVisible();
+  await page.getByTestId("submission-detail-tab-workflow").click();
+  await page.getByRole("button", { name: "Review Current Assignment" }).click();
+  await page.getByTestId("submission-approval-action").selectOption(actionValue);
+  await page.getByTestId("submission-approval-comments").fill(comments);
+  await page.getByTestId("submission-approval-submit").click();
 
-  if (decision === "Rejected") {
-    await page.getByLabel("Reject").check();
-  } else {
-    await page.getByLabel("Approve").check();
-  }
-
-  await page.getByPlaceholder(/Add optional comments|Please provide a reason/).fill(
-    comments,
-  );
-  await page.getByRole("button", { name: `Submit ${decision}` }).click();
-
-  await expect(
-    page.getByText(`Approval decision recorded as ${decision}.`),
-  ).toBeVisible();
+  await expect(page.getByText(`${actionLabel} completed successfully.`)).toBeVisible();
 
   return page;
 }

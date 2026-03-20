@@ -1,3 +1,8 @@
+/**
+ * Breadcrumbs: tests > e2e > audit approval history.spec
+ * Purpose: Implement the audit approval history.spec module for this repository area.
+ * Public contract: Exports the module surface used by adjacent features and callers.
+ */
 import { test, expect } from "./fixtures/actors";
 import { gotoRoute } from "./support/app";
 

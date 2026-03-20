@@ -1,9 +1,17 @@
+/**
+ * Breadcrumbs: src > app > components > layout > UserAgreementDialog
+ * Purpose: Render the UserAgreementDialog UI module for its feature area.
+ * Public contract: Exports the module surface used by adjacent features and callers.
+ */
 import { useEffect, useState } from "react";
 import { CheckCircle2, Clock3, FileText } from "lucide-react";
 
 import type { UserAgreementStatusRecord } from "../../lib/rrlmsModels";
 import { UserAgreementDocument } from "../user-agreements/UserAgreementDocument";
 import {
+
+// Section: module implementation
+
   Dialog,
   DialogContent,
   DialogDescription,

@@ -1,3 +1,6 @@
+# Breadcrumbs: backend > app > services > rrlms service
+# Purpose: Implement the rrlms service service behavior for the backend domain layer.
+# Public contract: Exports the module surface used by adjacent features and callers.
 from __future__ import annotations
 
 from typing import Any
@@ -7,33 +10,51 @@ from fastapi import Request
 from ..config import Settings
 from ..lib.auth import ActorContext
 from ..lib.identity_directory import IdentityDirectory
-from ..lib.tabular_exports import ExportFile
 from ..repositories.rrlms_repository import RrlmsRepository
 from .access_control_service import AccessControlService
 from .admin_service import AdminService
+from .approval_automation_service import ApprovalAutomationService
+from .approval_runtime_service import ApprovalRuntimeService
 from .analytics_service import AnalyticsService
 from .authorization_service import AuthorizationService
 from .catalog_service import CatalogService
 from .genie_service import GenieService
 from .notification_service import NotificationService
+from .review_link_service import ReviewLinkService
+from .rrlms_service_admin import RrlmsServiceAdminMixin
 from .submission_service import SubmissionService
 
 
-class RrlmsService:
+# Section: module implementation
+
+class RrlmsService(RrlmsServiceAdminMixin):
     def __init__(self, repository: RrlmsRepository, settings: Settings):
         self.repository = repository
         self.settings = settings
         self.identity_directory = IdentityDirectory(settings)
         self.authorization = AuthorizationService(repository, settings, self.identity_directory)
-        self.notifications = NotificationService(repository, settings)
+        self.review_links = ReviewLinkService(repository, settings)
+        self.notifications = NotificationService(repository, settings, self.review_links)
         self.catalog = CatalogService(repository)
         self.genie = GenieService(settings)
-        self.admin = AdminService(repository, self.identity_directory)
+        self.admin = AdminService(repository)
         self.access_control = AccessControlService(repository, self.identity_directory)
+        self.approval_runtime = ApprovalRuntimeService(
+            repository,
+            self.authorization,
+            self.notifications,
+            self.review_links,
+        )
+        self.approval_automation = ApprovalAutomationService(
+            repository,
+            self.approval_runtime,
+        )
         self.submissions = SubmissionService(
             repository,
             self.authorization,
             self.notifications,
+            self.approval_runtime,
+            self.approval_automation,
         )
         self.analytics = AnalyticsService(
             repository,
@@ -41,14 +62,19 @@ class RrlmsService:
             self.notifications,
         )
 
-    def bootstrap(self) -> None:
-        self.repository.bootstrap()
+    def close(self) -> None:
+        self.repository.close()
 
     def dispatch_pending_notifications(self) -> int:
         return self.notifications.dispatch_pending_events()
 
     def resolve_actor(self, request: Request) -> ActorContext:
-        return self.authorization.resolve_actor(request)
+        cached_actor = getattr(request.state, "rrlms_actor_context", None)
+        if isinstance(cached_actor, ActorContext):
+            return cached_actor
+        actor = self.authorization.resolve_actor(request)
+        request.state.rrlms_actor_context = actor
+        return actor
 
     def require_authenticated_user(self, actor: ActorContext) -> None:
         self.authorization.ensure_authenticated_user(actor)
@@ -105,30 +131,71 @@ class RrlmsService:
         return self.submissions.add_submission_comment(submission_id, payload, actor)
 
     def apply_approval_action(self, submission_id: str, approval_id: str, payload: dict[str, Any], actor: ActorContext) -> dict[str, Any] | None:
-        return self.submissions.apply_approval_action(submission_id, approval_id, payload, actor)
+        return self.approval_runtime.apply_assignment_action(submission_id, approval_id, payload, actor)
+
+    def get_submission_approval_groups(self, submission_id: str, actor: ActorContext) -> list[dict[str, Any]]:
+        detail = self.get_submission_detail(submission_id, actor)
+        return [] if not detail else detail.get("approval_groups", [])
+
+    def get_approval_assignment_history(
+        self,
+        submission_id: str,
+        assignment_id: str,
+        actor: ActorContext,
+    ) -> list[dict[str, Any]]:
+        return self.approval_runtime.assignment_history(submission_id, assignment_id, actor)
+
+    def remind_approval_assignment(
+        self,
+        submission_id: str,
+        assignment_id: str,
+        actor: ActorContext,
+    ) -> dict[str, Any] | None:
+        return self.approval_runtime.remind_assignment(submission_id, assignment_id, actor)
+
+    def escalate_approval_assignment(
+        self,
+        submission_id: str,
+        assignment_id: str,
+        payload: dict[str, Any],
+        actor: ActorContext,
+    ) -> dict[str, Any] | None:
+        return self.approval_runtime.escalate_assignment(submission_id, assignment_id, payload, actor)
+
+    def delegate_approval_assignment(
+        self,
+        submission_id: str,
+        assignment_id: str,
+        payload: dict[str, Any],
+        actor: ActorContext,
+    ) -> dict[str, Any] | None:
+        return self.approval_runtime.delegate_assignment(submission_id, assignment_id, payload, actor)
 
     def apply_submission_action(self, submission_id: str, payload: dict[str, Any], actor: ActorContext) -> dict[str, Any] | None:
         return self.submissions.apply_submission_action(submission_id, payload, actor)
 
     def list_pending_approvals(self, actor: ActorContext) -> list[dict[str, Any]]:
-        return self.submissions.list_pending_approvals(actor)
+        return self.approval_runtime.list_pending_assignments(actor)
 
     def run_sla_scan(self, actor: ActorContext) -> dict[str, Any]:
         return self.submissions.run_sla_scan(actor)
 
-    def get_admin_config(self, actor: ActorContext) -> dict[str, Any]:
-        config = self.admin.get_admin_config(actor)
-        config.update(self.access_control.build_admin_access_control(user_token=actor.user_token))
-        return config
+    def run_approval_automation(self, actor: ActorContext) -> dict[str, Any]:
+        return self.approval_automation.run_once(actor)
 
-    def get_current_access_snapshot(self, actor: ActorContext) -> dict[str, Any]:
-        return self.access_control.get_current_access_snapshot(actor)
+    def list_approval_policies(self, actor: ActorContext) -> list[dict[str, Any]]:
+        return self.repository.list_approval_policies(user_token=actor.user_token)
 
-    def list_current_user_agreements(self, actor: ActorContext) -> list[dict[str, Any]]:
-        return self.access_control.list_user_agreements_for_user(
-            actor.actor_email,
-            user_token=actor.user_token,
-        )
+    def create_approval_policy(self, payload: dict[str, Any], actor: ActorContext) -> dict[str, Any]:
+        return self.repository.save_approval_policy(payload, actor)
+
+    def update_approval_policy(
+        self,
+        policy_id: str,
+        payload: dict[str, Any],
+        actor: ActorContext,
+    ) -> dict[str, Any]:
+        return self.repository.save_approval_policy(payload, actor, policy_id=policy_id)
 
     def get_genie_shell_state(self, actor: ActorContext) -> dict[str, Any]:
         return self.genie.get_shell_state(actor)
@@ -145,70 +212,6 @@ class RrlmsService:
     def create_genie_message(self, actor: ActorContext, conversation_id: str, content: str) -> dict[str, Any]:
         return self.genie.create_message(actor, conversation_id, content)
 
-    def submit_access_request(self, payload: dict[str, Any], actor: ActorContext) -> dict[str, Any]:
-        return self.access_control.submit_access_request(payload, actor)
-
-    def review_access_request(self, request_id: str, payload: dict[str, Any], actor: ActorContext) -> dict[str, Any] | None:
-        return self.access_control.review_access_request(request_id, payload, actor)
-
-    def create_role_assignment(self, payload: dict[str, Any], actor: ActorContext) -> dict[str, Any]:
-        return self.access_control.create_role_assignment(payload, actor)
-
-    def deactivate_role_assignment(self, assignment_id: str, actor: ActorContext) -> dict[str, Any] | None:
-        return self.access_control.deactivate_role_assignment(assignment_id, actor)
-
-    def create_user_agreement(self, payload: dict[str, Any], actor: ActorContext) -> dict[str, Any]:
-        return self.access_control.create_user_agreement(payload, actor)
-
-    def accept_user_agreement(self, agreement_id: str, request: Request, actor: ActorContext) -> dict[str, Any] | None:
-        return self.access_control.accept_user_agreement(agreement_id, request, actor)
-
-    def create_config_value(self, payload: dict[str, Any], actor: ActorContext) -> dict[str, Any]:
-        return self.admin.create_config_value(payload, actor)
-
-    def end_config_value(self, config_value_id: str, payload: dict[str, Any], actor: ActorContext) -> dict[str, Any] | None:
-        return self.admin.end_config_value(config_value_id, payload, actor)
-
-    def create_holiday(self, payload: dict[str, Any], actor: ActorContext) -> dict[str, Any]:
-        return self.admin.create_holiday(payload, actor)
-
-    def create_role_scope(self, payload: dict[str, Any], actor: ActorContext) -> dict[str, Any]:
-        return self.admin.create_role_scope(payload, actor)
-
-    def create_notification_rule(self, payload: dict[str, Any], actor: ActorContext) -> dict[str, Any]:
-        return self.admin.create_notification_rule(payload, actor)
-
-    def create_sla_profile(self, payload: dict[str, Any], actor: ActorContext) -> dict[str, Any]:
-        return self.admin.create_sla_profile(payload, actor)
-
-    def archive_export_job(self, export_job_id: str, actor: ActorContext) -> dict[str, Any] | None:
-        return self.admin.archive_export_job(export_job_id, actor)
-
-    def get_audit_log(self, actor: ActorContext, filters: dict[str, Any] | None = None) -> dict[str, Any]:
-        return self.admin.list_audit_log(actor, filters)
-
-    def get_audit_stats(self, actor: ActorContext) -> dict[str, Any]:
-        return self.admin.get_audit_stats(actor)
-
-    def export_audit_log(
-        self,
-        actor: ActorContext,
-        filters: dict[str, Any] | None = None,
-        export_format: str = "csv",
-    ) -> ExportFile:
-        return self.admin.export_audit_log(actor, filters, export_format=export_format)
-
-    def get_approval_history(self, actor: ActorContext) -> list[dict[str, Any]]:
-        return self.admin.list_approval_history(actor)
-
-    def export_approval_history(
-        self,
-        actor: ActorContext,
-        filters: dict[str, Any] | None = None,
-        export_format: str = "csv",
-    ) -> ExportFile:
-        return self.admin.export_approval_history(actor, filters, export_format=export_format)
-
     def get_analytics_summary(self, actor: ActorContext) -> dict[str, Any]:
         return self.analytics.get_summary(actor)
 
@@ -221,14 +224,8 @@ class RrlmsService:
     def get_export_download(self, export_job_id: str, actor: ActorContext) -> dict[str, Any] | None:
         return self.analytics.get_export_download(export_job_id, actor)
 
-    def list_email_templates(self, actor: ActorContext) -> list[dict[str, Any]]:
-        return self.admin.list_email_templates(actor)
+    def resolve_review_link(self, token: str, actor: ActorContext) -> dict[str, Any]:
+        return self.review_links.resolve_token(token, actor)
 
-    def save_email_template(self, template_id: str | None, payload: dict[str, Any], actor: ActorContext) -> dict[str, Any]:
-        return self.admin.save_email_template(template_id, payload, actor)
-
-    def set_default_email_template(self, template_id: str, actor: ActorContext) -> None:
-        self.admin.set_default_email_template(template_id, actor)
-
-    def deactivate_email_template(self, template_id: str, actor: ActorContext) -> bool:
-        return self.admin.deactivate_email_template(template_id, actor)
+    def consume_review_link(self, token: str, actor: ActorContext) -> dict[str, Any]:
+        return self.review_links.consume_token(token, actor)

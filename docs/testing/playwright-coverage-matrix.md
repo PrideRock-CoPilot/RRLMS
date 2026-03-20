@@ -1,5 +1,12 @@
 # Playwright Coverage Matrix
 
+Breadcrumbs: docs > testing > playwright coverage matrix
+
+## Purpose
+
+Describe the playwright coverage matrix contract and maintenance guidance for this repository area.
+
+
 ## Summary
 
 - Scope: current routed user-facing functions exercised through the live React app and Python backend.

@@ -1,3 +1,8 @@
+/**
+ * Breadcrumbs: src > app > lib > download
+ * Purpose: Provide the download shared module used across the application.
+ * Public contract: Exports the module surface used by adjacent features and callers.
+ */
 import { ApiRequestError } from "./api";
 
 function formatDownloadError(detail: unknown, fallback: string) {

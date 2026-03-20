@@ -1,15 +1,19 @@
+/**
+ * Breadcrumbs: src > app > components > genie > GenieDrawer
+ * Purpose: Render the GenieDrawer UI module for its feature area.
+ * Public contract: Exports the module surface used by adjacent features and callers.
+ */
 import { useEffect, useRef, useState } from "react";
 import {
+
+// Section: module implementation
+
   Loader2,
   MessageSquare,
-  Plus,
-  RefreshCw,
   Send,
   Sparkles,
-  X,
 } from "lucide-react";
 
-import { ApiRequestError } from "../../lib/api";
 import {
   createGenieMessage,
   fetchGenieConversations,
@@ -18,9 +22,14 @@ import {
   startGenieConversation,
   type GenieConversationRecord,
   type GenieMessageRecord,
-  type GenieQueryResultPreview,
   type GenieShellState,
 } from "../../lib/genieApi";
+import {
+  formatTimestamp,
+  getErrorMessage,
+  MessageExchange,
+} from "./geniePresentation";
+import { GenieDrawerHeader } from "./GenieDrawerHeader";
 import { cn } from "../ui/utils";
 
 
@@ -28,149 +37,6 @@ type GenieDrawerProps = {
   isOpen: boolean;
   onClose: () => void;
 };
-
-
-function getErrorMessage(error: unknown) {
-  if (error instanceof ApiRequestError) {
-    return error.message;
-  }
-  if (error instanceof Error) {
-    return error.message;
-  }
-  return "Genie is unavailable right now.";
-}
-
-
-function formatTimestamp(value: string | null) {
-  if (!value) {
-    return "";
-  }
-
-  try {
-    return new Intl.DateTimeFormat("en-US", {
-      month: "short",
-      day: "numeric",
-      hour: "numeric",
-      minute: "2-digit",
-    }).format(new Date(value));
-  } catch {
-    return value;
-  }
-}
-
-
-function QueryPreview({ preview }: { preview: GenieQueryResultPreview | null }) {
-  if (!preview) {
-    return null;
-  }
-
-  return (
-    <div className="space-y-3 rounded-2xl border border-[#dbeee3] bg-white p-4 shadow-sm">
-      <div className="flex flex-wrap items-center gap-2 text-xs text-gray-600">
-        <span className="rounded-full bg-[#edf7f2] px-2.5 py-1 font-medium text-[#1a4d3a]">
-          {preview.previewRowCount} row{preview.previewRowCount === 1 ? "" : "s"} shown
-        </span>
-        {preview.rowCount !== null ? <span>{preview.rowCount} total rows</span> : null}
-        {preview.isTruncated ? <span>Preview is truncated</span> : null}
-        {preview.statementState ? <span>{preview.statementState}</span> : null}
-      </div>
-
-      {preview.columns.length > 0 && preview.rows.length > 0 ? (
-        <div className="overflow-x-auto rounded-xl border border-[#e4f0ea]">
-          <table className="min-w-full border-collapse text-left text-sm">
-            <thead className="bg-[#f4faf7] text-xs uppercase tracking-[0.08em] text-gray-500">
-              <tr>
-                {preview.columns.map((column) => (
-                  <th key={column} className="border-b border-[#e4f0ea] px-3 py-2 font-semibold">
-                    {column}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {preview.rows.map((row, rowIndex) => (
-                <tr key={`${rowIndex}-${row.join("|")}`} className="odd:bg-white even:bg-[#fcfefd]">
-                  {row.map((cell, cellIndex) => (
-                    <td key={`${rowIndex}-${cellIndex}`} className="border-b border-[#eef5f1] px-3 py-2 align-top text-gray-700">
-                      {cell ?? "-"}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <div className="rounded-xl border border-dashed border-[#d5e8dd] bg-[#f7fbf9] px-3 py-4 text-sm text-gray-600">
-          Query metadata is available, but no inline row preview was returned.
-        </div>
-      )}
-    </div>
-  );
-}
-
-
-function MessageExchange({ message }: { message: GenieMessageRecord }) {
-  return (
-    <div className="space-y-3">
-      <div className="flex justify-end">
-        <div className="max-w-[85%] rounded-[20px] rounded-tr-md bg-gradient-to-br from-[#1a4d3a] to-[#2d6b4f] px-4 py-3 text-sm text-white shadow-[0_12px_28px_rgba(26,77,58,0.18)]">
-          <div className="whitespace-pre-wrap">{message.content}</div>
-          {message.createdAt ? (
-            <div className="mt-2 text-[11px] text-white/70">{formatTimestamp(message.createdAt)}</div>
-          ) : null}
-        </div>
-      </div>
-
-      <div className="flex justify-start">
-        <div className="max-w-[92%] space-y-3 rounded-[22px] rounded-tl-md border border-[#d7ebe1] bg-[#f7fbf9] px-4 py-3 text-sm text-[#163b2e] shadow-sm">
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-[#2d6b4f]">
-            <Sparkles className="h-3.5 w-3.5" />
-            Genie
-          </div>
-
-          {message.errorMessage ? (
-            <div className="rounded-xl border border-[#f4d4d4] bg-[#fff7f7] px-3 py-3 text-sm text-[#8c3131]">
-              {message.errorMessage}
-            </div>
-          ) : null}
-
-          {message.attachments.length > 0 ? (
-            message.attachments.map((attachment) => (
-              <div key={attachment.id || `${message.id}-${attachment.text ?? "query"}`} className="space-y-3">
-                {attachment.text ? <div className="whitespace-pre-wrap text-sm leading-6 text-gray-700">{attachment.text}</div> : null}
-
-                {attachment.query ? (
-                  <div className="space-y-3 rounded-2xl border border-[#dbeee3] bg-[#fcfefd] p-4">
-                    <div className="space-y-1">
-                      {attachment.query.title ? (
-                        <div className="text-sm font-semibold text-[#163b2e]">{attachment.query.title}</div>
-                      ) : null}
-                      {attachment.query.description ? (
-                        <div className="text-sm text-gray-600">{attachment.query.description}</div>
-                      ) : null}
-                    </div>
-
-                    {attachment.query.sql ? (
-                      <div className="overflow-x-auto rounded-xl bg-[#10251d] p-3 text-xs text-[#dcf5e8]">
-                        <pre className="whitespace-pre-wrap">{attachment.query.sql}</pre>
-                      </div>
-                    ) : null}
-
-                    <QueryPreview preview={attachment.query.result} />
-                  </div>
-                ) : null}
-              </div>
-            ))
-          ) : !message.errorMessage ? (
-            <div className="text-sm text-gray-600">Genie did not return any attachments for this message.</div>
-          ) : null}
-        </div>
-      </div>
-    </div>
-  );
-}
-
 
 export function GenieDrawer({ isOpen, onClose }: GenieDrawerProps) {
   const [shellState, setShellState] = useState<GenieShellState | null>(null);
@@ -291,10 +157,6 @@ export function GenieDrawer({ isOpen, onClose }: GenieDrawerProps) {
     messageEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [isOpen, messages, isLoadingMessages, isSending]);
 
-  async function refreshShell() {
-    setRefreshToken((currentValue) => currentValue + 1);
-  }
-
   async function handleSendMessage() {
     const content = draft.trim();
     if (!content || isSending || !shellState?.enabled) {
@@ -360,56 +222,12 @@ export function GenieDrawer({ isOpen, onClose }: GenieDrawerProps) {
         aria-label="Genie panel"
         className="pointer-events-auto absolute inset-x-4 bottom-4 top-20 flex flex-col overflow-hidden rounded-[28px] border border-[#cfe3d8] bg-[#f4faf7] shadow-[0_24px_60px_rgba(15,32,25,0.2)] sm:left-auto sm:right-6 sm:w-[32rem] xl:right-8 xl:top-24 xl:bottom-6 dark:border-[#244035] dark:bg-[#101a16] dark:shadow-[0_24px_60px_rgba(5,10,8,0.45)]"
       >
-        <div className="border-b border-[#dceee5] bg-white px-5 py-4 dark:border-[#244035] dark:bg-[#13201b]">
-          <div className="flex items-start justify-between gap-4">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 text-[#1a4d3a]">
-                <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-[#1a4d3a] to-[#2d6b4f] text-white shadow-sm dark:from-[#23503e] dark:to-[#356851]">
-                  <Sparkles className="h-5 w-5" />
-                </div>
-                <div className="min-w-0">
-                  <div className="truncate text-base font-semibold text-gray-900 dark:text-[#f4faf7]">
-                    {shellState?.spaceTitle || "Genie"}
-                  </div>
-                  <div className="truncate text-xs text-gray-500 dark:text-[#9ab8ab]">
-                    {shellState?.enabled
-                      ? shellState.spaceDescription || "Natural language analytics for RRLMS"
-                      : "Databricks Genie assistant"}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={handleStartFreshConversation}
-                className="inline-flex items-center gap-2 rounded-xl border border-[#d5e8dd] bg-[#f7fbf9] px-3 py-2 text-sm font-medium text-[#1a4d3a] transition-colors hover:bg-[#edf7f2] dark:border-[#274338] dark:bg-[#16231e] dark:text-[#e5f2ec] dark:hover:bg-[#1c2d26]"
-              >
-                <Plus className="h-4 w-4" />
-                New chat
-              </button>
-              <button
-                type="button"
-                onClick={() => void refreshShell()}
-                className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#d5e8dd] bg-[#f7fbf9] text-[#1a4d3a] transition-colors hover:bg-[#edf7f2] dark:border-[#274338] dark:bg-[#16231e] dark:text-[#e5f2ec] dark:hover:bg-[#1c2d26]"
-                title="Refresh Genie"
-                aria-label="Refresh Genie"
-              >
-                <RefreshCw className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={onClose}
-                className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#d5e8dd] bg-[#f7fbf9] text-[#1a4d3a] transition-colors hover:bg-[#edf7f2] dark:border-[#274338] dark:bg-[#16231e] dark:text-[#e5f2ec] dark:hover:bg-[#1c2d26]"
-                title="Close Genie"
-                aria-label="Close Genie"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-        </div>
+        <GenieDrawerHeader
+          shellState={shellState}
+          onClose={onClose}
+          onRefresh={() => setRefreshToken((currentValue) => currentValue + 1)}
+          onStartFreshConversation={handleStartFreshConversation}
+        />
 
         <div className="flex min-h-0 flex-1 flex-col px-5 py-4">
           {isLoadingShell ? (

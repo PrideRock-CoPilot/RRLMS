@@ -1,3 +1,6 @@
+-- Breadcrumbs: backend > app > sql > queries > submissions > select submission tasks by submission
+-- Purpose: Define the select submission tasks by submission SQL used by the repository layer.
+-- Public contract: Provides a parameterized SQL source file consumed by repository helpers.
 SELECT
 	id,
 	submission_id,

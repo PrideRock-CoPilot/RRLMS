@@ -1,5 +1,12 @@
 # RRLMS Admin and Access Control Schema
 
+Breadcrumbs: backend > app > sql > schemas > ADMIN ACCESS CONTROL
+
+## Purpose
+
+Describe the ADMIN ACCESS CONTROL contract and maintenance guidance for this repository area.
+
+
 ## Overview
 
 RRLMS implements a comprehensive role-based access control (RBAC) system with support for:

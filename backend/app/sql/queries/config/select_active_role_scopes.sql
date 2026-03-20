@@ -1,3 +1,6 @@
+-- Breadcrumbs: backend > app > sql > queries > config > select active role scopes
+-- Purpose: Define the select active role scopes SQL used by the repository layer.
+-- Public contract: Provides a parameterized SQL source file consumed by repository helpers.
 SELECT
 	id,
 	principal,

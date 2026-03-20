@@ -1,3 +1,8 @@
+/**
+ * Breadcrumbs: src > app > lib > genieApi
+ * Purpose: Provide the genieApi shared module used across the application.
+ * Public contract: Exports the module surface used by adjacent features and callers.
+ */
 import { apiRequest } from "./api";
 
 export type GenieQueryResultPreview = {

@@ -1,6 +1,8 @@
 # Azure Databricks Environment Notes
 
-Last verified against official Azure Databricks and Microsoft Learn documentation on 2026-03-18.
+Breadcrumbs: AZURE DATABRICKS ENVIRONMENT
+
+Last verified against official Azure Databricks and Microsoft Learn documentation on 2026-03-19.
 
 ## Purpose
 
@@ -18,7 +20,7 @@ If local development behavior conflicts with Azure Databricks runtime behavior, 
 - Use OAuth-based authentication flows, not username/password authentication and not app-local sign-in.
 - Keep production state in governed Databricks resources, not in process memory, local files, or SQLite.
 - Do not rely on the running app to create schemas, create tables, alter tables, or drop data in Databricks.
-- Provision Unity Catalog schemas and `RRLMS_` tables before app startup, then run the app with `RRLMS_BOOTSTRAP_SCHEMA_ON_STARTUP=false`.
+- Provision Unity Catalog schemas and `RRLMS_` tables before app startup. The production app process must stay read-only at startup and must not bootstrap schema, seed data, or backfills implicitly.
 - Production Databricks runtime permissions should be limited to the minimum needed for reads plus application inserts and updates.
 
 ## Identity And Access
@@ -343,6 +345,31 @@ If the `RRLMS_USERS` table exists, use it only for RRLMS-specific state, not as 
 - Use `valueFrom` for Databricks-managed resources such as SQL warehouses, secrets, tables, and other supported app resources.
 - Keep environment-specific resource IDs out of application code whenever Azure Databricks can inject them through resources.
 
+### RRLMS Databricks credential wiring
+
+- RRLMS now treats `app.yaml` as the app-owned control plane for Databricks authentication wiring.
+- Actual secret values should still remain Databricks-managed runtime or secret-resource values. Do not commit plaintext client secrets into `app.yaml`.
+- Current deployment mode uses these `app.yaml` variables to tell the backend which runtime variables contain the Databricks app credentials:
+  - `RRLMS_USE_DATABRICKS_RESOURCE_BINDINGS=false`
+  - `RRLMS_DATABRICKS_HOST_ENV=DATABRICKS_HOST`
+  - `RRLMS_DATABRICKS_CLIENT_ID_ENV=DATABRICKS_CLIENT_ID`
+  - `RRLMS_DATABRICKS_CLIENT_SECRET_ENV=DATABRICKS_CLIENT_SECRET`
+  - optional local or alternate token path: `RRLMS_DATABRICKS_TOKEN_ENV=DATABRICKS_TOKEN`
+- Future resource-binding mode is a one-flag switch:
+  - set `RRLMS_USE_DATABRICKS_RESOURCE_BINDINGS=true`
+  - provide `RRLMS_DATABRICKS_HOST`, `RRLMS_DATABRICKS_CLIENT_ID`, and `RRLMS_DATABRICKS_CLIENT_SECRET` through supported resource or secret bindings
+  - if token auth is preferred, provide `RRLMS_DATABRICKS_TOKEN` instead of OAuth client credentials
+- For SQL warehouse access, RRLMS derives the Databricks SQL connector HTTP path from `RRLMS_SQL_WAREHOUSE_ID` as `/sql/1.0/warehouses/<warehouse-id>`.
+- `RRLMS_DATABRICKS_HTTP_PATH` remains available only as an explicit advanced override.
+- RRLMS now routes Databricks SQL traffic through a single in-process SQL gateway with bounded idle reuse:
+  - `RRLMS_SQL_GATEWAY_IDLE_TTL_SECONDS` controls how long an authenticated SQL connection may stay open in the idle cache
+  - `RRLMS_SQL_GATEWAY_MAX_IDLE_PER_KEY` controls how many idle connections may be retained per auth identity
+- SQL connections are cached separately per auth key. User-authorized requests must not share a live SQL connection with a different user token.
+- RRLMS also uses short-lived auth metadata caches to reduce repeated Databricks and metadata round trips while staying fail-closed:
+  - `RRLMS_AUTHORIZATION_CACHE_TTL_SECONDS` controls how long role scopes and role assignments may stay cached in memory
+  - `RRLMS_IDENTITY_CACHE_TTL_SECONDS` controls how long Databricks directory user and group lookups may stay cached in memory
+- Actor resolution should happen once per request and then be reused from request state rather than re-running directory and role resolution inside the same request path.
+
 ### RRLMS system actor configuration
 
 - Internal background tasks should use explicit system-actor settings:
@@ -352,12 +379,32 @@ If the `RRLMS_USERS` table exists, use it only for RRLMS-specific state, not as 
 - `RRLMS_DEFAULT_ACTOR_*` remains a short-lived backward-compatible alias only and must not be used as a production request-auth fallback.
 - Production HTTP requests must never inherit admin access from environment defaults when forwarded user identity is missing.
 
+### RRLMS approval runtime delivery configuration
+
+- Native approval reminders, escalations, review links, and delivery telemetry now depend on explicit notification runtime settings rather than a hard-coded provider path.
+- `RRLMS_NOTIFICATION_SINK` selects the provider adapter:
+  - `log` for local development and low-risk smoke testing
+  - `disabled` when delivery must be fully suppressed
+  - `smtp` when the app should send real email
+- SMTP-backed delivery also requires:
+  - `RRLMS_NOTIFICATION_SMTP_HOST`
+  - `RRLMS_NOTIFICATION_SMTP_PORT`
+  - optional auth: `RRLMS_NOTIFICATION_SMTP_USERNAME`, `RRLMS_NOTIFICATION_SMTP_PASSWORD`
+  - sender identity: `RRLMS_NOTIFICATION_SENDER_EMAIL`, `RRLMS_NOTIFICATION_SENDER_NAME`
+  - transport toggle: `RRLMS_NOTIFICATION_SMTP_USE_TLS`
+- Approval review links are context grants, not auth bypasses:
+  - RRLMS stores only hashed review-link tokens in `RRLMS_REVIEW_LINK_TOKENS`
+  - review links resolve into `/submission/:id?tab=workflow&assignmentId=...`
+  - the caller must still arrive as an authenticated Databricks user before the app should expose submission content
+- Approval automation and notification dispatch use the explicit system actor and must keep operating safely when no forwarded user token is present.
+
 ### Manual schema provisioning
 
 - If you need to create the current RRLMS table set outside application startup, use the generated DDL at `backend/app/sql/ddl/create_all_tables.sql`.
 - That file is generated from `backend/app/sql/bootstrap.py`; do not hand-edit the SQL file and the bootstrap module separately.
 - Refresh the checked-in script with `python scripts/generate_schema_sql.py --catalog <catalog> --schema <schema>` when the schema changes.
 - The checked-in script defaults to `main.rrlms`, which matches the backend's default Databricks catalog and schema configuration.
+- For local development and E2E only, run `python scripts/bootstrap_runtime.py` before starting the backend when you need schema setup plus optional dev seed data.
 
 ## Databricks App Resources
 
@@ -433,7 +480,7 @@ If the `RRLMS_USERS` table exists, use it only for RRLMS-specific state, not as 
 - `backend/app/lib/auth.py` should continue treating forwarded Databricks headers as runtime integration points, not as a generic public-internet auth contract.
 - `backend/app/lib/auth.py` should continue returning `anonymous` for missing forwarded Databricks identity on HTTP requests instead of upgrading the request to app mode.
 - `backend/app/repositories/rrlms_repository.py` should continue using connector parameter APIs and should not interpolate user input into SQL text.
-- `backend/app/config.py` should prefer Databricks-provided environment variables in deployed runtime and should avoid assuming a fixed local port.
+- `backend/app/config.py` should resolve Databricks host and app credentials through the `app.yaml`-owned `RRLMS_*` wiring layer and should avoid assuming a fixed local port.
 - Protected routes should continue requiring explicit backend authentication, `access_granted`, and minimum-role checks even when the frontend hides the entry points.
 - Production persistence should target Databricks resources, not the prototype SQLite path.
 - New deployment assumptions belong in this file with a verification date and official source links.

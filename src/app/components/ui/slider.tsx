@@ -1,3 +1,8 @@
+/**
+ * Breadcrumbs: src > app > components > ui > slider
+ * Purpose: Render the slider UI module for its feature area.
+ * Public contract: Exports the module surface used by adjacent features and callers.
+ */
 "use client";
 
 import * as React from "react";

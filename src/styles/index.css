@@ -1,3 +1,8 @@
+/**
+ * Breadcrumbs: src > styles > index
+ * Purpose: Implement the index module for this repository area.
+ * Public contract: Exports the module surface used by adjacent features and callers.
+ */
 @import './fonts.css';
 @import './tailwind.css';
 @import './theme.css';

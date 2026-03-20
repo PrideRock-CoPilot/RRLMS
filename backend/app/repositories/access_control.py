@@ -1,3 +1,6 @@
+# Breadcrumbs: backend > app > repositories > access control
+# Purpose: Own the access control persistence behavior for the backend data layer.
+# Public contract: Exports the module surface used by adjacent features and callers.
 from __future__ import annotations
 
 from typing import Any
@@ -7,6 +10,9 @@ from ..lib.auth import ActorContext
 from ..sql import table_names as tables
 from .base import utc_now_iso
 
+
+
+# Section: module implementation
 
 class AccessControlRepositoryMixin:
     def list_role_assignment_rows(self, *, user_token: str | None = None) -> list[dict[str, Any]]:

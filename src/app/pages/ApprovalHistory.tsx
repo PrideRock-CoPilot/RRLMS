@@ -1,8 +1,16 @@
+/**
+ * Breadcrumbs: src > app > pages > ApprovalHistory
+ * Purpose: Orchestrate the ApprovalHistory page without burying domain logic in JSX.
+ * Public contract: Exports the route-level page component for this feature.
+ */
 import { useEffect, useState } from 'react';
 import { Search, UserCheck, CheckCircle, XCircle, Clock, Calendar, FileText, Filter, Download } from 'lucide-react';
 
 import { triggerUrlDownload } from "../lib/download";
 import { buildApprovalHistoryExportPath, fetchApprovalHistory } from '../lib/rrlmsApi';
+
+
+// Section: module implementation
 
 type ApprovalRecord = {
   id: string;

@@ -1,5 +1,13 @@
+/**
+ * Breadcrumbs: src > app > components > layout > SidebarAccountMenu
+ * Purpose: Render the SidebarAccountMenu UI module for its feature area.
+ * Public contract: Exports the module surface used by adjacent features and callers.
+ */
 import { useState } from "react";
 import {
+
+// Section: module implementation
+
   ChevronsUpDown,
   CircleHelp,
   Monitor,

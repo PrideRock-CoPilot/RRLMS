@@ -1,3 +1,8 @@
+/**
+ * Breadcrumbs: src > app > lib > submissionSla
+ * Purpose: Provide the submissionSla shared module used across the application.
+ * Public contract: Exports the module surface used by adjacent features and callers.
+ */
 import type { SlaStatus } from "./rrlmsModels";
 
 type SubmissionSlaSummary = {

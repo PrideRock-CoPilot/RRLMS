@@ -1,3 +1,8 @@
+/**
+ * Breadcrumbs: tests > e2e > support > actors
+ * Purpose: Implement the actors module for this repository area.
+ * Public contract: Exports the module surface used by adjacent features and callers.
+ */
 export type ActorName =
   | "admin"
   | "manager"

@@ -1,5 +1,12 @@
 # RRLMS SQL Layout
 
+Breadcrumbs: backend > app > sql > README
+
+## Purpose
+
+Describe the README contract and maintenance guidance for this repository area.
+
+
 Production data-access SQL for the Python backend lives under `backend/app/sql/queries/`.
 
 Seeded report-definition extraction queries live under `backend/app/sql/report_queries/`.

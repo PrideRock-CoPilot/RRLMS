@@ -1,28 +1,20 @@
+/**
+ * Breadcrumbs: src > app > pages > ApprovalInbox
+ * Purpose: Orchestrate the ApprovalInbox page without burying domain logic in JSX.
+ * Public contract: Exports the route-level page component for this feature.
+ */
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { Eye, Search } from "lucide-react";
 
+import {
+  formatApprovalRuntimeValue,
+  getApprovalAssignmentStatusBadge,
+  getApprovalDueBadge,
+  getApprovalDueSlaStatus,
+} from "../lib/approvalRuntimeDisplay";
 import { fetchPendingApprovals } from "../lib/rrlmsApi";
-import { displayWorkflowState, type PendingApprovalItem, type SlaStatus } from "../lib/rrlmsModels";
-
-function getSlaBadgeClass(status: SlaStatus) {
-  switch (status) {
-    case "OVERDUE":
-      return "bg-red-100 text-red-800";
-    case "AT_RISK":
-      return "bg-amber-100 text-amber-800";
-    case "COMPLETED":
-      return "bg-green-100 text-green-800";
-    case "REJECTED":
-      return "bg-slate-200 text-slate-700";
-    default:
-      return "bg-blue-100 text-blue-800";
-  }
-}
-
-function formatSlaStatus(status: SlaStatus) {
-  return status.replaceAll("_", " ");
-}
+import { displayWorkflowState, type PendingApprovalItem } from "../lib/rrlmsModels";
 
 export function ApprovalInbox() {
   const [items, setItems] = useState<PendingApprovalItem[]>([]);
@@ -68,12 +60,18 @@ export function ApprovalInbox() {
         return (
           item.submission_id.toLowerCase().includes(query) ||
           item.report_name.toLowerCase().includes(query) ||
-          item.step_name.toLowerCase().includes(query) ||
-          item.approver_name.toLowerCase().includes(query)
+          item.workflow_step_name.toLowerCase().includes(query) ||
+          item.assignee_name.toLowerCase().includes(query)
         );
       }),
     [items, searchTerm],
   );
+  const overdueCount = filteredItems.filter(
+    (item) => getApprovalDueSlaStatus(item.due_at) === "OVERDUE",
+  ).length;
+  const atRiskCount = filteredItems.filter(
+    (item) => getApprovalDueSlaStatus(item.due_at) === "AT_RISK",
+  ).length;
 
   return (
     <div className="bg-[#e8f5f0] p-6">
@@ -96,13 +94,13 @@ export function ApprovalInbox() {
         <div className="rounded-lg bg-white p-4 shadow-sm">
           <div className="text-sm text-gray-600">Overdue</div>
           <div className="mt-1 text-2xl font-bold text-red-600">
-            {filteredItems.filter((item) => item.sla_status === "OVERDUE").length}
+            {overdueCount}
           </div>
         </div>
         <div className="rounded-lg bg-white p-4 shadow-sm">
           <div className="text-sm text-gray-600">At Risk</div>
           <div className="mt-1 text-2xl font-bold text-amber-600">
-            {filteredItems.filter((item) => item.sla_status === "AT_RISK").length}
+            {atRiskCount}
           </div>
         </div>
         <div className="rounded-lg bg-white p-4 shadow-sm">
@@ -132,10 +130,10 @@ export function ApprovalInbox() {
             <thead className="border-b border-gray-200 bg-gray-50">
               <tr>
                 <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">Submission</th>
-                <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">Workflow</th>
-                <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">Step Owner</th>
+                <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">Approval Group</th>
+                <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">Assignment</th>
                 <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">Due</th>
-                <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">SLA</th>
+                <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">Runtime</th>
                 <th className="px-4 py-3 text-right text-xs font-medium uppercase text-gray-500">Actions</th>
               </tr>
             </thead>
@@ -154,7 +152,14 @@ export function ApprovalInbox() {
                 </tr>
               ) : (
                 filteredItems.map((item) => (
-                  <tr key={item.id} className={item.sla_status === "OVERDUE" ? "bg-red-50 hover:bg-red-100/40" : "hover:bg-gray-50"}>
+                  <tr
+                    key={item.id}
+                    className={
+                      getApprovalDueSlaStatus(item.due_at) === "OVERDUE"
+                        ? "bg-red-50 hover:bg-red-100/40"
+                        : "hover:bg-gray-50"
+                    }
+                  >
                     <td className="px-4 py-4 text-sm">
                       <div className="font-medium text-gray-900">{item.submission_id}</div>
                       <div className="text-xs text-gray-500">{item.report_name}</div>
@@ -163,21 +168,43 @@ export function ApprovalInbox() {
                       </div>
                     </td>
                     <td className="px-4 py-4 text-sm text-gray-700">
-                      <div>{item.step_name}</div>
-                      <div className="text-xs text-gray-500">{displayWorkflowState(item.workflow_state)}</div>
+                      <div>{item.workflow_step_name}</div>
+                      <div className="text-xs text-gray-500">
+                        {formatApprovalRuntimeValue(item.group_mode)} • {formatApprovalRuntimeValue(item.group_status)}
+                      </div>
                     </td>
                     <td className="px-4 py-4 text-sm text-gray-700">
-                      <div>{item.approver_name}</div>
-                      <div className="text-xs text-gray-500">{item.approver_role}</div>
+                      <div>{item.assignee_name}</div>
+                      <div className="text-xs text-gray-500">{item.assignee_role}</div>
                     </td>
                     <td className="px-4 py-4 text-sm text-gray-700">
-                      <div>{item.due_date ?? "-"}</div>
+                      <div>{item.due_at ?? "-"}</div>
                       <div className="text-xs text-gray-500">State due: {item.submission_due_to_state}</div>
                     </td>
                     <td className="px-4 py-4 text-sm">
-                      <span className={`rounded-full px-2 py-1 text-xs font-semibold ${getSlaBadgeClass(item.sla_status)}`}>
-                        {formatSlaStatus(item.sla_status)}
+                      <span
+                        className={`rounded-full px-2 py-1 text-xs font-semibold ${getApprovalAssignmentStatusBadge(item.assignment_status).className}`}
+                      >
+                        {getApprovalAssignmentStatusBadge(item.assignment_status).label}
                       </span>
+                      <div className="mt-2 flex flex-wrap gap-1">
+                        <span className={`rounded-full px-2 py-1 text-xs font-semibold ${getApprovalDueBadge(item.due_at).className}`}>
+                          {getApprovalDueBadge(item.due_at).label}
+                        </span>
+                        {item.is_escalated ? (
+                          <span className="rounded-full bg-purple-100 px-2 py-1 text-xs font-semibold text-purple-800">
+                            Escalated
+                          </span>
+                        ) : null}
+                        {item.is_delegated ? (
+                          <span className="rounded-full bg-sky-100 px-2 py-1 text-xs font-semibold text-sky-800">
+                            Delegated
+                          </span>
+                        ) : null}
+                      </div>
+                      <div className="mt-2 text-xs text-gray-500">
+                        Reminders: {item.reminder_count} • Review link: {item.review_link_status}
+                      </div>
                     </td>
                     <td className="px-4 py-4 text-right text-sm">
                       <Link
@@ -185,8 +212,11 @@ export function ApprovalInbox() {
                         className="inline-flex items-center gap-1.5 rounded bg-blue-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-600"
                       >
                         <Eye className="h-3.5 w-3.5" />
-                        Review Submission
+                        Review Assignment
                       </Link>
+                      <div className="mt-2 text-xs text-gray-500">
+                        {displayWorkflowState(item.workflow_state)}
+                      </div>
                     </td>
                   </tr>
                 ))

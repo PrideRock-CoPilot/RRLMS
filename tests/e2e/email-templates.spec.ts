@@ -1,3 +1,8 @@
+/**
+ * Breadcrumbs: tests > e2e > email templates.spec
+ * Purpose: Implement the email templates.spec module for this repository area.
+ * Public contract: Exports the module surface used by adjacent features and callers.
+ */
 import type { Page } from "@playwright/test";
 
 import { test, expect } from "./fixtures/actors";

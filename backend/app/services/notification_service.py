@@ -1,3 +1,6 @@
+# Breadcrumbs: backend > app > services > notification service
+# Purpose: Queue and deliver notifications through provider-neutral adapters with per-attempt telemetry.
+# Public contract: Exports NotificationService used by submission, analytics, and automation workflows.
 from __future__ import annotations
 
 import logging
@@ -5,22 +8,29 @@ from typing import Any
 
 from ..config import Settings
 from ..domain.constants import (
+    DELIVERY_STATUS_FAILED,
+    DELIVERY_STATUS_SENT,
     NOTIFICATION_STATUS_FAILED,
     NOTIFICATION_STATUS_QUEUED,
     NOTIFICATION_STATUS_SENT,
 )
 from ..lib.auth import ActorContext
 from ..repositories.rrlms_repository import RrlmsRepository
+from .notification_delivery import build_notification_provider
 from .support import build_system_actor
 
 
 LOGGER = logging.getLogger(__name__)
 
 
+# Section: notification orchestration
+
 class NotificationService:
-    def __init__(self, repository: RrlmsRepository, settings: Settings):
+    def __init__(self, repository: RrlmsRepository, settings: Settings, review_links):
         self.repository = repository
         self.settings = settings
+        self.review_links = review_links
+        self.provider = build_notification_provider(settings)
 
     def queue_events(
         self,
@@ -32,7 +42,7 @@ class NotificationService:
         context: dict[str, Any],
     ) -> list[dict[str, Any]]:
         events: list[dict[str, Any]] = []
-        for rule in self.repository.list_notification_rule_rows():
+        for rule in self.repository.list_notification_rule_rows(user_token=actor.user_token):
             if not bool(rule.get("enabled", 1)):
                 continue
             if str(rule.get("trigger_event", "")).strip().upper() != trigger_event.strip().upper():
@@ -71,15 +81,35 @@ class NotificationService:
         processed = 0
         for event in events:
             processed += 1
+            attempt_number = int(event.get("attempts") or 0) + 1
+            attempt = self.repository.save_notification_delivery_attempt(
+                {
+                    "notification_event_id": event["id"],
+                    "provider": self.provider.provider_name,
+                    "channel": event.get("channel", "EMAIL"),
+                    "status": DELIVERY_STATUS_SENT,
+                    "attempt_number": attempt_number,
+                },
+                system_actor,
+            )
             try:
-                self._deliver_event(event)
+                provider_message_id = self._deliver_event(event, system_actor)
                 self.repository.update_notification_event(
                     event["id"],
                     {
                         "status": NOTIFICATION_STATUS_SENT,
-                        "attempts": int(event.get("attempts") or 0) + 1,
+                        "attempts": attempt_number,
                         "sent_at": self._now(),
                         "error_message": "",
+                    },
+                    system_actor,
+                )
+                self.repository.save_notification_delivery_attempt(
+                    {
+                        **attempt,
+                        "status": DELIVERY_STATUS_SENT,
+                        "provider_message_id": provider_message_id,
+                        "completed_at": self._now(),
                     },
                     system_actor,
                 )
@@ -89,24 +119,46 @@ class NotificationService:
                     event["id"],
                     {
                         "status": NOTIFICATION_STATUS_FAILED,
-                        "attempts": int(event.get("attempts") or 0) + 1,
+                        "attempts": attempt_number,
                         "error_message": str(error),
+                    },
+                    system_actor,
+                )
+                self.repository.save_notification_delivery_attempt(
+                    {
+                        **attempt,
+                        "status": DELIVERY_STATUS_FAILED,
+                        "error_message": str(error),
+                        "completed_at": self._now(),
                     },
                     system_actor,
                 )
         return processed
 
-    def _deliver_event(self, event: dict[str, Any]) -> None:
-        sink = self.settings.notification_sink
-        if sink == "disabled":
-            return
-        LOGGER.info(
-            "Notification[%s] sent via %s for %s/%s",
-            event["id"],
-            event.get("channel", "EMAIL"),
-            event.get("related_entity_type", "entity"),
-            event.get("related_entity_id", "unknown"),
+    def _deliver_event(self, event: dict[str, Any], actor: ActorContext) -> str | None:
+        return self.provider.send(
+            channel=event.get("channel", "EMAIL"),
+            recipients=event.get("recipients", ""),
+            subject=event.get("subject", ""),
+            body=self._body_with_runtime_context(event, actor),
         )
+
+    def _body_with_runtime_context(self, event: dict[str, Any], actor: ActorContext) -> str:
+        body = event.get("body", "")
+        if str(event.get("related_entity_type", "")).strip() != "approval_assignment":
+            return body
+        assignment = self.repository.get_approval_assignment(
+            str(event.get("related_entity_id") or ""),
+            user_token=actor.user_token,
+        )
+        if not assignment:
+            return body
+        review_link = self.review_links.issue_assignment_link(assignment, actor)
+        assignment["review_link_token_id"] = review_link["token_id"]
+        self.repository.save_approval_assignment(assignment, actor)
+        if "{{APPROVAL_LINK}}" in body:
+            return body.replace("{{APPROVAL_LINK}}", review_link["url"])
+        return f"{body}\nreview_link: {review_link['url']}".strip()
 
     def _has_open_event(
         self,

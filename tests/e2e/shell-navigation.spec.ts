@@ -1,3 +1,8 @@
+/**
+ * Breadcrumbs: tests > e2e > shell navigation.spec
+ * Purpose: Implement the shell navigation.spec module for this repository area.
+ * Public contract: Exports the module surface used by adjacent features and callers.
+ */
 import { test, expect } from "./fixtures/actors";
 import { acceptPendingAgreementIfPresent, gotoRoute } from "./support/app";
 

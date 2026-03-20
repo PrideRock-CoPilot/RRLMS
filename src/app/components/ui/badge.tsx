@@ -1,3 +1,8 @@
+/**
+ * Breadcrumbs: src > app > components > ui > badge
+ * Purpose: Render the badge UI module for its feature area.
+ * Public contract: Exports the module surface used by adjacent features and callers.
+ */
 import * as React from "react";
 import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";

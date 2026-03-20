@@ -1,3 +1,8 @@
+/**
+ * Breadcrumbs: src > app > components > ui > navigation menu
+ * Purpose: Render the navigation menu UI module for its feature area.
+ * Public contract: Exports the module surface used by adjacent features and callers.
+ */
 import * as React from "react";
 import * as NavigationMenuPrimitive from "@radix-ui/react-navigation-menu";
 import { cva } from "class-variance-authority";

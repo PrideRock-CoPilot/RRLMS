@@ -1,3 +1,8 @@
+/**
+ * Breadcrumbs: src > app > lib > accessPolicy
+ * Purpose: Provide the accessPolicy shared module used across the application.
+ * Public contract: Exports the module surface used by adjacent features and callers.
+ */
 import { createContext, useContext, type ReactNode } from "react";
 
 import type { CurrentAccessData } from "./rrlmsModels";

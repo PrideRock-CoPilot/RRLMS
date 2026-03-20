@@ -1,3 +1,8 @@
+/**
+ * Breadcrumbs: src > app > lib > api
+ * Purpose: Provide the api shared module used across the application.
+ * Public contract: Exports the module surface used by adjacent features and callers.
+ */
 export class ApiRequestError extends Error {
   status: number;
 

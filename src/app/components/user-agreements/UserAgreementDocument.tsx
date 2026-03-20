@@ -1,3 +1,8 @@
+/**
+ * Breadcrumbs: src > app > components > user agreements > UserAgreementDocument
+ * Purpose: Render the UserAgreementDocument UI module for its feature area.
+ * Public contract: Exports the module surface used by adjacent features and callers.
+ */
 import type { ReactNode } from "react";
 
 import type { UserAgreementRecord } from "../../lib/rrlmsModels";

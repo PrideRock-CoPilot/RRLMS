@@ -1,3 +1,6 @@
+# Breadcrumbs: backend > app > lib > url validation
+# Purpose: Provide the url validation shared module used across the application.
+# Public contract: Exports the module surface used by adjacent features and callers.
 from __future__ import annotations
 
 from typing import Any

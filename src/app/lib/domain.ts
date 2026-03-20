@@ -1,3 +1,8 @@
+/**
+ * Breadcrumbs: src > app > lib > domain
+ * Purpose: Provide the domain shared module used across the application.
+ * Public contract: Exports the module surface used by adjacent features and callers.
+ */
 export const ROLE_OPTIONS = [
   "REQUESTER",
   "ANALYST",
@@ -13,6 +18,8 @@ export const NOTIFICATION_TRIGGERS = [
   "APPROVAL_OVERDUE",
   "APPROVAL_NEEDED",
   "APPROVAL_RECORDED",
+  "APPROVAL_REMINDER",
+  "APPROVAL_ESCALATED",
   "SUBMISSION_CREATED",
   "EXPORT_READY",
 ] as const;
@@ -39,4 +46,10 @@ export const REPORT_FREQUENCIES = [
   "Quarterly",
   "Annually",
   "Ad-Hoc",
+] as const;
+
+export const APPROVAL_MODES = ["SEQUENTIAL", "ALL", "ANY"] as const;
+export const ANY_ACTIVATION_STRATEGIES = [
+  "ALL_AT_ONCE",
+  "PRIMARY_SUBSET_FIRST",
 ] as const;

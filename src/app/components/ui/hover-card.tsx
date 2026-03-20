@@ -1,3 +1,8 @@
+/**
+ * Breadcrumbs: src > app > components > ui > hover card
+ * Purpose: Render the hover card UI module for its feature area.
+ * Public contract: Exports the module surface used by adjacent features and callers.
+ */
 "use client";
 
 import * as React from "react";

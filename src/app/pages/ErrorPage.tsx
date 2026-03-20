@@ -1,3 +1,8 @@
+/**
+ * Breadcrumbs: src > app > pages > ErrorPage
+ * Purpose: Orchestrate the ErrorPage page without burying domain logic in JSX.
+ * Public contract: Exports the route-level page component for this feature.
+ */
 import { useRouteError, isRouteErrorResponse, useNavigate } from 'react-router';
 import { AlertTriangle, Home, RefreshCw, ArrowLeft } from 'lucide-react';
 

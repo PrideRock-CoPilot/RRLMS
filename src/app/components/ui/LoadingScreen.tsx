@@ -1,3 +1,8 @@
+/**
+ * Breadcrumbs: src > app > components > ui > LoadingScreen
+ * Purpose: Render the LoadingScreen UI module for its feature area.
+ * Public contract: Exports the module surface used by adjacent features and callers.
+ */
 import { LoadingSpinner } from './LoadingSpinner';
 
 interface LoadingScreenProps {

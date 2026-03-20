@@ -1,3 +1,8 @@
+/**
+ * Breadcrumbs: src > app > components > figma > ImageWithFallback
+ * Purpose: Render the ImageWithFallback UI module for its feature area.
+ * Public contract: Exports the module surface used by adjacent features and callers.
+ */
 import React, { useState } from 'react'
 
 const ERROR_IMG_SRC =

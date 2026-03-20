@@ -1,39 +1,31 @@
+# Breadcrumbs: backend > app > services > admin service
+# Purpose: Implement the admin service service behavior for the backend domain layer.
+# Public contract: Exports the module surface used by adjacent features and callers.
 from __future__ import annotations
 
 from typing import Any
 
 from ..lib.auth import ActorContext
-from ..lib.identity_directory import IdentityDirectory
 from ..lib.tabular_exports import ExportFile, build_tabular_export
 from ..lib.url_validation import validate_email_template_payload
 from ..repositories.rrlms_repository import RrlmsRepository
 
 
+
+# Section: module implementation
+
 class AdminService:
-    def __init__(self, repository: RrlmsRepository, identity_directory: IdentityDirectory):
+    def __init__(self, repository: RrlmsRepository):
         self.repository = repository
-        self.identity_directory = identity_directory
 
     def get_dashboard(self, actor: ActorContext) -> dict[str, Any]:
         return self.repository.get_dashboard(actor)
 
     def get_admin_config(self, actor: ActorContext) -> dict[str, Any]:
-        config = self.repository.get_admin_config(user_token=actor.user_token)
-        config["directoryUsers"] = [
-            {
-                "id": user.id,
-                "displayName": user.display_name,
-                "email": user.email,
-                "userName": user.user_name,
-                "groups": list(user.groups),
-            }
-            for user in self.identity_directory.list_users(limit=100)
-        ]
-        config["directoryGroups"] = [
-            {"id": group.id, "displayName": group.display_name}
-            for group in self.identity_directory.list_groups(limit=100)
-        ]
-        return config
+        return self.repository.get_admin_config(user_token=actor.user_token)
+
+    def get_report_form_config(self, actor: ActorContext) -> dict[str, Any]:
+        return self.repository.get_report_form_config(user_token=actor.user_token)
 
     def create_config_value(self, payload: dict[str, Any], actor: ActorContext) -> dict[str, Any]:
         return self.repository.create_config_value(payload, actor)

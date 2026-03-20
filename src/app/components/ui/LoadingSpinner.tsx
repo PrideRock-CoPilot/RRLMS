@@ -1,3 +1,8 @@
+/**
+ * Breadcrumbs: src > app > components > ui > LoadingSpinner
+ * Purpose: Render the LoadingSpinner UI module for its feature area.
+ * Public contract: Exports the module surface used by adjacent features and callers.
+ */
 interface LoadingSpinnerProps {
   /**
    * Size of the spinner
