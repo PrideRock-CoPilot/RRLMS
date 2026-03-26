@@ -29,6 +29,10 @@ export function AdminConfigDropdownsTab({
   onSelectedDropdownChange,
   selectedDropdown,
 }: AdminConfigDropdownsTabProps) {
+  const selectedOption =
+    DROPDOWN_OPTIONS.find((option) => option.key === selectedDropdown) ?? null;
+  const hasConfiguredValues = dropdownKeys.includes(selectedDropdown);
+
   return (
     <div>
       <div className="mb-6">
@@ -49,17 +53,24 @@ export function AdminConfigDropdownsTab({
             id="admin-dropdown-selector"
             value={selectedDropdown}
             onChange={(event) => onSelectedDropdownChange(event.target.value)}
-            className="w-full rounded border border-gray-300 bg-white px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+            className="w-full rounded border border-gray-300 bg-white px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
             title="Select dropdown type"
+            aria-label="Select dropdown type"
           >
-            {DROPDOWN_OPTIONS.filter((option) =>
-              dropdownKeys.includes(option.key),
-            ).map((option) => (
+            {DROPDOWN_OPTIONS.map((option) => (
               <option key={option.key} value={option.key}>
                 {option.label}
               </option>
             ))}
           </select>
+          {selectedOption?.description ? (
+            <p className="mt-2 text-sm text-gray-600">{selectedOption.description}</p>
+          ) : null}
+          {!hasConfiguredValues ? (
+            <p className="mt-2 text-sm text-sky-700">
+              No values have been configured for this dropdown yet. Add the first value below to make it active.
+            </p>
+          ) : null}
         </div>
 
         <div className="mb-6 rounded-lg border border-gray-200 bg-white p-6">
@@ -77,7 +88,7 @@ export function AdminConfigDropdownsTab({
                   })
                 }
                 placeholder="Enter value..."
-                className="w-full rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+                className="w-full rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
               />
             </div>
             <div>
@@ -94,7 +105,8 @@ export function AdminConfigDropdownsTab({
                   })
                 }
                 title="Dropdown start date"
-                className="w-full rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+                 aria-label="Dropdown start date"
+                className="w-full rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
               />
             </div>
             <div>
@@ -111,13 +123,14 @@ export function AdminConfigDropdownsTab({
                   })
                 }
                 title="Dropdown end date"
-                className="w-full rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+                 aria-label="Dropdown end date"
+                className="w-full rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
               />
             </div>
           </div>
           <button
             onClick={() => void onCreate()}
-            className="flex items-center gap-2 rounded bg-[#2d8b5f] px-4 py-2 text-white hover:bg-[#3d9b6f]"
+            className="flex items-center gap-2 rounded bg-[var(--primary)] px-4 py-2 text-white hover:bg-[color:var(--brand-header-start)]"
           >
             <Plus className="h-4 w-4" />
             Add Value
@@ -129,8 +142,7 @@ export function AdminConfigDropdownsTab({
         <div className="border-b border-gray-200 bg-gray-50 px-6 py-4">
           <h3 className="font-semibold text-gray-800">
             Current Values -{" "}
-            {DROPDOWN_OPTIONS.find((option) => option.key === selectedDropdown)
-              ?.label ?? selectedDropdown}
+            {selectedOption?.label ?? selectedDropdown}
           </h3>
         </div>
         <div className="overflow-x-auto">
@@ -195,6 +207,7 @@ export function AdminConfigDropdownsTab({
                         onClick={() => void onDeactivate(item.id)}
                         className="flex items-center gap-1 text-red-600 hover:text-red-800"
                         title="Deactivate value"
+                        aria-label="Deactivate value"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>

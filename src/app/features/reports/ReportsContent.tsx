@@ -5,7 +5,10 @@
  */
 import { Download } from "lucide-react";
 
-import { LoadingScreen } from "../../components/ui/LoadingScreen";
+import {
+  MetricCardGridSkeleton,
+  PagePanelSkeleton,
+} from "../../components/ui/skeleton";
 import type { ReportsAnalyticsData } from "../../lib/analyticsModels";
 import {
   CompliancePerformancePanel,
@@ -33,12 +36,21 @@ export function ReportsContent({
   onExport,
 }: ReportsContentProps) {
   if (isLoading) {
-    return <LoadingScreen message="Loading report data..." minHeight="400px" />;
+    return (
+      <div className="space-y-6">
+        <MetricCardGridSkeleton cards={4} className="mb-0" />
+        <div className="grid gap-6 xl:grid-cols-2">
+          <PagePanelSkeleton lines={6} />
+          <PagePanelSkeleton lines={6} />
+        </div>
+        <PagePanelSkeleton lines={8} />
+      </div>
+    );
   }
 
   if (errorMessage) {
     return (
-      <div className="rounded-lg border border-red-200 bg-red-50 p-6 text-red-700 shadow">
+      <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-6 text-red-700 shadow">
         {errorMessage}
       </div>
     );
@@ -51,7 +63,7 @@ export function ReportsContent({
           key={format}
           onClick={() => void onExport(format)}
           disabled={isExporting}
-          className="flex items-center gap-2 rounded bg-[#2d8b5f] px-3 py-2 text-sm text-white hover:bg-[#3d9b6f] disabled:cursor-not-allowed disabled:opacity-60"
+          className="flex items-center gap-2 rounded bg-[var(--primary)] px-3 py-2 text-sm text-white hover:bg-[color:var(--brand-header-start)] disabled:cursor-not-allowed disabled:opacity-60"
         >
           <Download className="h-4 w-4" />
           {format.toUpperCase()}

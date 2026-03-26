@@ -6,14 +6,14 @@
 
 import { apiRequest } from "../api";
 import {
-  mapPendingApprovalItem,
   mapSubmissionDetailData,
   mapSubmissionListItem,
-  type PendingApprovalItem,
   type SubmissionDetailData,
   type SubmissionListItem,
 } from "../rrlmsModels";
 import { buildQuerySuffix, type JsonRecord } from "./shared";
+
+// Section: submission list and work item requests
 
 export function fetchSubmissions(query?: URLSearchParams): Promise<SubmissionListItem[]> {
   return apiRequest<JsonRecord[]>(`/api/submissions${buildQuerySuffix(query)}`).then(
@@ -49,6 +49,14 @@ export function updateSubmissionTask(
   return apiRequest<JsonRecord>(`/api/submissions/${submissionId}/tasks/${taskId}`, {
     method: "PUT",
     body: JSON.stringify(payload),
+  }, {
+    tracking: {
+      scenario: "submission",
+      label:
+        payload.status === "COMPLETED"
+          ? "Recording task completion..."
+          : "Saving task update...",
+    },
   }).then(mapSubmissionDetailData);
 }
 
@@ -72,12 +80,6 @@ export function archiveSubmissionArtifact(
   ).then(mapSubmissionDetailData);
 }
 
-export function fetchPendingApprovals(): Promise<PendingApprovalItem[]> {
-  return apiRequest<JsonRecord[]>("/api/approvals/pending").then((payload) =>
-    payload.map(mapPendingApprovalItem),
-  );
-}
-
 export function addSubmissionComment(
   submissionId: string,
   payload: JsonRecord,
@@ -88,61 +90,5 @@ export function addSubmissionComment(
   }).then(mapSubmissionDetailData);
 }
 
-export function applySubmissionApprovalAction(
-  submissionId: string,
-  assignmentId: string,
-  payload: JsonRecord,
-): Promise<SubmissionDetailData> {
-  return apiRequest<JsonRecord>(
-    `/api/submissions/${submissionId}/approvals/${assignmentId}/actions`,
-    { method: "POST", body: JSON.stringify(payload) },
-  ).then(mapSubmissionDetailData);
-}
-
-export function fetchSubmissionApprovalHistory(submissionId: string, assignmentId: string) {
-  return apiRequest<JsonRecord[]>(
-    `/api/submissions/${submissionId}/approvals/${assignmentId}/history`,
-  );
-}
-
-export function remindSubmissionApproval(
-  submissionId: string,
-  assignmentId: string,
-): Promise<SubmissionDetailData> {
-  return apiRequest<JsonRecord>(
-    `/api/submissions/${submissionId}/approvals/${assignmentId}/remind`,
-    { method: "POST" },
-  ).then(mapSubmissionDetailData);
-}
-
-export function escalateSubmissionApproval(
-  submissionId: string,
-  assignmentId: string,
-  payload: JsonRecord,
-): Promise<SubmissionDetailData> {
-  return apiRequest<JsonRecord>(
-    `/api/submissions/${submissionId}/approvals/${assignmentId}/escalate`,
-    { method: "POST", body: JSON.stringify(payload) },
-  ).then(mapSubmissionDetailData);
-}
-
-export function delegateSubmissionApproval(
-  submissionId: string,
-  assignmentId: string,
-  payload: JsonRecord,
-): Promise<SubmissionDetailData> {
-  return apiRequest<JsonRecord>(
-    `/api/submissions/${submissionId}/approvals/${assignmentId}/delegate`,
-    { method: "POST", body: JSON.stringify(payload) },
-  ).then(mapSubmissionDetailData);
-}
-
-export function applySubmissionAction(
-  submissionId: string,
-  payload: JsonRecord,
-): Promise<SubmissionDetailData> {
-  return apiRequest<JsonRecord>(`/api/submissions/${submissionId}/actions`, {
-    method: "POST",
-    body: JSON.stringify(payload),
-  }).then(mapSubmissionDetailData);
-}
+export * from "./submissionApprovalApi";
+export * from "./submissionGovernanceApi";

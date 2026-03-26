@@ -67,30 +67,37 @@ export function SubmissionStatusPanel({
   actions,
   data,
 }: SubmissionStatusPanelProps) {
+  const screenReaderSummary = data.length === 0
+    ? "No submission status data is currently available."
+    : `Submission statuses: ${data.map((item) => `${item.name} ${item.value}`).join(", ")}.`;
+
   return (
     <ReportPanelShell
       title="Submission Status Overview"
       description="Current status distribution of all regulatory submissions"
       actions={actions}
     >
-      <ResponsiveContainer width="100%" height={400}>
-        <PieChart>
-          <Pie
-            data={data}
-            cx="50%"
-            cy="50%"
-            labelLine={false}
-            label={({ name, value }) => `${name}: ${value}`}
-            outerRadius={120}
-            dataKey="value"
-          >
-            {data.map((entry) => (
-              <Cell key={entry.id} fill={entry.color} />
-            ))}
-          </Pie>
-          <Tooltip />
-        </PieChart>
-      </ResponsiveContainer>
+      <p className="sr-only">{screenReaderSummary}</p>
+      <div aria-hidden="true">
+        <ResponsiveContainer width="100%" height={400}>
+          <PieChart>
+            <Pie
+              data={data}
+              cx="50%"
+              cy="50%"
+              labelLine={false}
+              label={({ name, value }) => `${name}: ${value}`}
+              outerRadius={120}
+              dataKey="value"
+            >
+              {data.map((entry) => (
+                <Cell key={entry.id} fill={entry.color} />
+              ))}
+            </Pie>
+            <Tooltip />
+          </PieChart>
+        </ResponsiveContainer>
+      </div>
       <div className="mt-6 grid grid-cols-4 gap-4">
         {data.map((item) => (
           <MetricSummaryCard
@@ -109,26 +116,33 @@ export function CompliancePerformancePanel({
   actions,
   data,
 }: CompliancePerformancePanelProps) {
+  const screenReaderSummary = data.length === 0
+    ? "No compliance performance metrics are currently available."
+    : `Compliance performance metrics: ${data.map((item) => `${item.name} ${item.value}`).join(", ")}.`;
+
   return (
     <ReportPanelShell
       title="Compliance Performance"
       description="Performance metrics for regulatory compliance"
       actions={actions}
     >
-      <ResponsiveContainer width="100%" height={400}>
-        <BarChart data={data}>
-          <CartesianGrid strokeDasharray="3 3" />
-          <XAxis dataKey="name" />
-          <YAxis />
-          <Tooltip />
-          <Bar dataKey="value" fill="#2d8b5f" />
-        </BarChart>
-      </ResponsiveContainer>
+      <p className="sr-only">{screenReaderSummary}</p>
+      <div aria-hidden="true">
+        <ResponsiveContainer width="100%" height={400}>
+          <BarChart data={data}>
+            <CartesianGrid strokeDasharray="3 3" />
+            <XAxis dataKey="name" />
+            <YAxis />
+            <Tooltip />
+            <Bar dataKey="value" fill="var(--primary)" />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
       <div className="mt-6 grid grid-cols-4 gap-4">
         {data.map((item) => (
           <MetricSummaryCard
             key={item.id}
-            accentClass="text-[#2d8b5f]"
+            accentClass="text-[var(--primary)]"
             label={item.name}
             value={item.value}
           />
@@ -144,6 +158,10 @@ export function MonthlyTrendPanel({ actions, data }: MonthlyTrendPanelProps) {
     monthlyTotals.submitted === 0
       ? 0
       : Math.round((monthlyTotals.onTime / monthlyTotals.submitted) * 100);
+  const latestMonth = data[data.length - 1] ?? null;
+  const screenReaderSummary = latestMonth
+    ? `Six month submission trend. Total submitted ${monthlyTotals.submitted}, on-time rate ${onTimeRate} percent, late submissions ${monthlyTotals.late}. Latest month ${latestMonth.month}: ${latestMonth.submitted} submitted, ${latestMonth.onTime} on time, ${latestMonth.late} late.`
+    : "No monthly trend data is currently available.";
 
   return (
     <ReportPanelShell
@@ -151,42 +169,45 @@ export function MonthlyTrendPanel({ actions, data }: MonthlyTrendPanelProps) {
       description="Historical submission trends over the past 6 months"
       actions={actions}
     >
-      <ResponsiveContainer width="100%" height={400}>
-        <LineChart data={data}>
-          <CartesianGrid strokeDasharray="3 3" />
-          <XAxis dataKey="month" />
-          <YAxis />
-          <Tooltip />
-          <Legend />
-          <Line
-            type="monotone"
-            dataKey="submitted"
-            stroke="#2d8b5f"
-            strokeWidth={2}
-            name="Total Submitted"
-          />
-          <Line
-            type="monotone"
-            dataKey="onTime"
-            stroke="#10b981"
-            strokeWidth={2}
-            name="On-Time"
-          />
-          <Line
-            type="monotone"
-            dataKey="late"
-            stroke="#ef4444"
-            strokeWidth={2}
-            name="Late"
-          />
-        </LineChart>
-      </ResponsiveContainer>
+      <p className="sr-only">{screenReaderSummary}</p>
+      <div aria-hidden="true">
+        <ResponsiveContainer width="100%" height={400}>
+          <LineChart data={data}>
+            <CartesianGrid strokeDasharray="3 3" />
+            <XAxis dataKey="month" />
+            <YAxis />
+            <Tooltip />
+            <Legend />
+            <Line
+              type="monotone"
+              dataKey="submitted"
+              stroke="var(--primary)"
+              strokeWidth={2}
+              name="Total Submitted"
+            />
+            <Line
+              type="monotone"
+              dataKey="onTime"
+              stroke="#10b981"
+              strokeWidth={2}
+              name="On-Time"
+            />
+            <Line
+              type="monotone"
+              dataKey="late"
+              stroke="#ef4444"
+              strokeWidth={2}
+              name="Late"
+            />
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
       <div className="mt-6 rounded bg-gray-50 p-4">
         <h4 className="mb-3 font-semibold text-gray-800">Summary Statistics</h4>
         <div className="grid grid-cols-3 gap-4">
           <div>
             <div className="text-sm text-gray-600">Total Submitted</div>
-            <div className="text-xl font-bold text-[#2d8b5f]">
+            <div className="text-xl font-bold text-[var(--primary)]">
               {monthlyTotals.submitted}
             </div>
           </div>

@@ -1,3 +1,7 @@
+-- Breadcrumbs: backend > app > sql > queries > approval runtime > select review link by id
+-- Purpose: Load a review-link token row by its primary identifier.
+-- Public contract: Returns the review-link record identified by the bound link id.
+
 SELECT
     id,
     approval_assignment_id,

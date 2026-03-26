@@ -19,7 +19,7 @@ export function EmailTemplateBlockToolbar({
     <div className="rounded-lg bg-white p-3 shadow-sm">
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex items-center gap-2 text-sm font-medium text-gray-700">
-          <Plus className="h-4 w-4 text-[#2d8b5f]" />
+          <Plus className="h-4 w-4 text-[var(--primary)]" />
           Add Block:
         </div>
         {BLOCK_TYPES.map(({ type, icon: Icon, label, color }) => (

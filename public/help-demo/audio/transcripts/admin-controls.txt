@@ -1,0 +1,1 @@
+Administrative controls manage access, policies, and operational settings without changing application code. That keeps governance close to the work while preserving clear ownership and review paths. And because this showcase uses deterministic dummy data, the same story can be reused safely across onboarding, training, and executive presentation.

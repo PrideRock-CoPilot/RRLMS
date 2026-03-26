@@ -54,9 +54,10 @@ export function SubmissionWorkflowTab({
 }: SubmissionWorkflowTabProps) {
   return (
     <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(24rem,1fr)]">
+      {/* Section: approval runtime groups */}
       <SectionPanel
         title="Approval Runtime"
-        icon={<GitBranch className="h-5 w-5 text-[#2d8b5f]" />}
+        icon={<GitBranch className="h-5 w-5 text-[var(--primary)]" />}
         description="Track approval groups, actionable assignments, reminder state, and immutable review actions."
       >
         {approvalGroups.length === 0 ? (
@@ -78,10 +79,11 @@ export function SubmissionWorkflowTab({
         )}
       </SectionPanel>
 
+      {/* Section: runtime summary panels */}
       <div className="space-y-6">
         <SectionPanel
           title="Runtime Snapshot"
-          icon={<GitBranch className="h-5 w-5 text-[#2d8b5f]" />}
+          icon={<GitBranch className="h-5 w-5 text-[var(--primary)]" />}
           description="Review the active approval owner, due dates, and operational load next to the runtime state."
         >
           <div className="space-y-4 text-sm text-gray-700">
@@ -109,28 +111,34 @@ export function SubmissionWorkflowTab({
             </div>
 
             {currentApprovalAssignment ? (
-              <div className="rounded-lg border border-[#b6dcc9] bg-[#f5fbf7] p-4">
+              <div className="rounded-lg border border-[var(--brand-border)] bg-[color:var(--brand-surface)] p-4">
                 <div className="flex flex-col gap-3">
                   <div>
-                    <div className="text-xs font-semibold uppercase tracking-wide text-[#2d8b5f]">Current Approval Assignment</div>
+                    <div className="text-xs font-semibold uppercase tracking-wide text-[var(--primary)]">Current Approval Assignment</div>
                     <div className="mt-1 font-semibold text-gray-900">{currentApprovalAssignment.workflow_step_name}</div>
                     <div className="mt-1 text-sm text-gray-600">{currentApprovalAssignment.assignee_name} / {currentApprovalAssignment.assignee_role}</div>
                     <div className="mt-1 text-sm text-gray-600">Due: {currentApprovalAssignment.due_at ?? "-"}</div>
                   </div>
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      onClick={() => onReviewApproval(currentApprovalAssignment)}
-                      className="w-fit rounded-md bg-[#2d8b5f] px-4 py-2 text-sm font-medium text-white hover:bg-[#3d9b6f]"
-                    >
-                      Review Current Assignment
-                    </button>
-                    <button
-                      onClick={() => onRemindApproval(currentApprovalAssignment.id)}
-                      className="w-fit rounded-md border border-[#2d8b5f] px-4 py-2 text-sm font-medium text-[#2d8b5f] hover:bg-[#f5fbf7]"
-                    >
-                      Send Reminder
-                    </button>
-                  </div>
+                  {currentApprovalAssignment.can_take_action || currentApprovalAssignment.can_send_reminder ? (
+                    <div className="flex flex-wrap gap-2">
+                      {currentApprovalAssignment.can_take_action ? (
+                        <button
+                          onClick={() => onReviewApproval(currentApprovalAssignment)}
+                          className="w-fit rounded-md bg-[var(--primary)] px-4 py-2 text-sm font-medium text-white hover:bg-[color:var(--brand-header-start)]"
+                        >
+                          {approvalActionButtonLabel(currentApprovalAssignment)} Current Assignment
+                        </button>
+                      ) : null}
+                      {currentApprovalAssignment.can_send_reminder ? (
+                        <button
+                          onClick={() => onRemindApproval(currentApprovalAssignment.id)}
+                          className="w-fit rounded-md border border-[var(--ring)] px-4 py-2 text-sm font-medium text-[var(--primary)] hover:bg-[color:var(--brand-page-alt)]"
+                        >
+                          Send Reminder
+                        </button>
+                      ) : null}
+                    </div>
+                  ) : null}
                 </div>
               </div>
             ) : (
@@ -141,7 +149,7 @@ export function SubmissionWorkflowTab({
 
         <SectionPanel
           title="Action Timeline"
-          icon={<History className="h-5 w-5 text-[#2d8b5f]" />}
+          icon={<History className="h-5 w-5 text-[var(--primary)]" />}
           description="Review the immutable assignment action history recorded by the runtime."
         >
           {approvalActions.length === 0 ? (
@@ -151,8 +159,15 @@ export function SubmissionWorkflowTab({
               {approvalActions.map((action) => (
                 <div key={action.id} className="rounded-lg border border-gray-200 px-4 py-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="font-medium text-gray-900">
-                      {formatApprovalRuntimeValue(action.action_type)}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="font-medium text-gray-900">
+                        {formatApprovalRuntimeValue(action.action_type)}
+                      </div>
+                      {action.metadata_json.override_mode ? (
+                        <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-900">
+                          Override
+                        </span>
+                      ) : null}
                     </div>
                     <div className="text-xs text-gray-500">{action.created_at}</div>
                   </div>
@@ -162,6 +177,12 @@ export function SubmissionWorkflowTab({
                   {action.comments ? (
                     <div className="mt-2 rounded bg-gray-50 px-3 py-2 text-sm text-gray-700">
                       {action.comments}
+                    </div>
+                  ) : null}
+                  {typeof action.metadata_json.override_reason === "string" &&
+                  action.metadata_json.override_reason.trim() !== "" ? (
+                    <div className="mt-2 rounded bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                      Override reason: {action.metadata_json.override_reason}
                     </div>
                   ) : null}
                 </div>
@@ -175,6 +196,8 @@ export function SubmissionWorkflowTab({
     </div>
   );
 }
+
+// Section: approval runtime cards
 
 function ApprovalGroupCard({
   group,
@@ -235,6 +258,8 @@ function ApprovalGroupCard({
   );
 }
 
+// Section: assignment cards
+
 function ApprovalAssignmentCard({
   assignment,
   onReviewApproval,
@@ -252,7 +277,7 @@ function ApprovalAssignmentCard({
       data-testid={`submission-approval-${assignment.id}`}
       className={`rounded-lg border p-4 ${
         isApprovalAssignmentActionable(assignment.status)
-          ? "border-[#b6dcc9] bg-[#f5fbf7]"
+          ? "border-[var(--brand-border)] bg-[color:var(--brand-surface)]"
           : "border-gray-200 bg-gray-50"
       }`}
     >
@@ -297,26 +322,34 @@ function ApprovalAssignmentCard({
           ) : null}
         </div>
 
-        {isApprovalAssignmentActionable(assignment.status) ? (
+        {assignment.can_take_action || assignment.can_send_reminder ? (
           <div className="flex flex-wrap gap-2">
-            <button
-              onClick={() => onReviewApproval(assignment)}
-              className="rounded-md bg-[#2d8b5f] px-4 py-2 text-sm font-medium text-white hover:bg-[#3d9b6f]"
-            >
-              Review
-            </button>
-            <button
-              onClick={() => onRemindApproval(assignment.id)}
-              className="inline-flex items-center gap-1 rounded-md border border-[#2d8b5f] px-4 py-2 text-sm font-medium text-[#2d8b5f] hover:bg-[#f5fbf7]"
-            >
-              <BellRing className="h-4 w-4" />
-              Remind
-            </button>
+            {assignment.can_take_action ? (
+              <button
+                onClick={() => onReviewApproval(assignment)}
+                className="rounded-md bg-[var(--primary)] px-4 py-2 text-sm font-medium text-white hover:bg-[color:var(--brand-header-start)]"
+              >
+                {approvalActionButtonLabel(assignment)}
+              </button>
+            ) : null}
+            {assignment.can_send_reminder ? (
+              <button
+                onClick={() => onRemindApproval(assignment.id)}
+                className="inline-flex items-center gap-1 rounded-md border border-[var(--ring)] px-4 py-2 text-sm font-medium text-[var(--primary)] hover:bg-[color:var(--brand-page-alt)]"
+              >
+                <BellRing className="h-4 w-4" />
+                Remind
+              </button>
+            ) : null}
           </div>
         ) : null}
       </div>
     </div>
   );
+}
+
+function approvalActionButtonLabel(assignment: SubmissionApprovalAssignment) {
+  return assignment.action_mode === "OVERRIDE" ? "Override" : "Review";
 }
 
 function SnapshotCard({ label, value }: { label: string; value: string }) {

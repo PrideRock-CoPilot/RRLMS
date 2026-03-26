@@ -4,6 +4,13 @@
  * Public contract: Exports the approval-policies tab used by the AdminConfig page.
  */
 import type { ApprovalPolicyRecord } from "../../lib/rrlmsModels";
+import {
+  APPROVAL_MODES,
+  APPROVAL_MODE_LABELS,
+  APPROVAL_TIMING_UNITS,
+  ANY_ACTIVATION_STRATEGIES,
+  ANY_ACTIVATION_STRATEGY_LABELS,
+} from "../../lib/domain";
 import type { ApprovalPolicyFormState } from "./adminConfigModels";
 
 type AdminConfigApprovalPoliciesTabProps = {
@@ -19,6 +26,8 @@ export function AdminConfigApprovalPoliciesTab({
   onApprovalPolicyFormChange,
   onCreate,
 }: AdminConfigApprovalPoliciesTabProps) {
+  // Section: approval policy tab content
+
   return (
     <div className="space-y-6">
       <div className="rounded-lg border border-gray-200 bg-white p-6">
@@ -62,9 +71,9 @@ export function AdminConfigApprovalPoliciesTab({
             }
             className="rounded border border-gray-300 bg-gray-50 px-3 py-2"
           >
-            <option value="SEQUENTIAL">SEQUENTIAL</option>
-            <option value="ALL">ALL</option>
-            <option value="ANY">ANY</option>
+            {APPROVAL_MODES.map((m) => (
+              <option key={m} value={m}>{APPROVAL_MODE_LABELS[m] ?? m}</option>
+            ))}
           </select>
           <select
             value={approvalPolicyForm.any_activation_strategy}
@@ -76,8 +85,9 @@ export function AdminConfigApprovalPoliciesTab({
             }
             className="rounded border border-gray-300 bg-gray-50 px-3 py-2"
           >
-            <option value="ALL_AT_ONCE">ALL_AT_ONCE</option>
-            <option value="PRIMARY_SUBSET_FIRST">PRIMARY_SUBSET_FIRST</option>
+            {ANY_ACTIVATION_STRATEGIES.map((s) => (
+              <option key={s} value={s}>{ANY_ACTIVATION_STRATEGY_LABELS[s] ?? s}</option>
+            ))}
           </select>
           <input
             type="number"
@@ -92,45 +102,99 @@ export function AdminConfigApprovalPoliciesTab({
             }
             className="rounded border border-gray-300 bg-gray-50 px-3 py-2"
           />
-          <input
-            type="number"
-            min="0"
-            placeholder="Reminder Delay Days"
-            value={approvalPolicyForm.reminder_delay_days}
-            onChange={(event) =>
-              onApprovalPolicyFormChange({
-                ...approvalPolicyForm,
-                reminder_delay_days: event.target.value,
-              })
-            }
-            className="rounded border border-gray-300 bg-gray-50 px-3 py-2"
-          />
-          <input
-            type="number"
-            min="0"
-            placeholder="Reminder Interval Days"
-            value={approvalPolicyForm.reminder_interval_days}
-            onChange={(event) =>
-              onApprovalPolicyFormChange({
-                ...approvalPolicyForm,
-                reminder_interval_days: event.target.value,
-              })
-            }
-            className="rounded border border-gray-300 bg-gray-50 px-3 py-2"
-          />
-          <input
-            type="number"
-            min="0"
-            placeholder="Escalation Delay Days"
-            value={approvalPolicyForm.escalation_delay_days}
-            onChange={(event) =>
-              onApprovalPolicyFormChange({
-                ...approvalPolicyForm,
-                escalation_delay_days: event.target.value,
-              })
-            }
-            className="rounded border border-gray-300 bg-gray-50 px-3 py-2"
-          />
+          <div className="grid grid-cols-[minmax(0,1fr)_12rem] gap-2">
+            <input
+              type="number"
+              min="0"
+              placeholder="Reminder Delay"
+              value={approvalPolicyForm.reminder_delay_days}
+              onChange={(event) =>
+                onApprovalPolicyFormChange({
+                  ...approvalPolicyForm,
+                  reminder_delay_days: event.target.value,
+                })
+              }
+              className="rounded border border-gray-300 bg-gray-50 px-3 py-2"
+            />
+            <select
+              value={approvalPolicyForm.reminder_delay_unit}
+              onChange={(event) =>
+                onApprovalPolicyFormChange({
+                  ...approvalPolicyForm,
+                  reminder_delay_unit: event.target.value,
+                })
+              }
+              className="rounded border border-gray-300 bg-gray-50 px-3 py-2"
+            >
+              {APPROVAL_TIMING_UNITS.map((unit) => (
+                <option key={unit} value={unit}>
+                  {unit}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="grid grid-cols-[minmax(0,1fr)_12rem] gap-2">
+            <input
+              type="number"
+              min="0"
+              placeholder="Reminder Interval"
+              value={approvalPolicyForm.reminder_interval_days}
+              onChange={(event) =>
+                onApprovalPolicyFormChange({
+                  ...approvalPolicyForm,
+                  reminder_interval_days: event.target.value,
+                })
+              }
+              className="rounded border border-gray-300 bg-gray-50 px-3 py-2"
+            />
+            <select
+              value={approvalPolicyForm.reminder_interval_unit}
+              onChange={(event) =>
+                onApprovalPolicyFormChange({
+                  ...approvalPolicyForm,
+                  reminder_interval_unit: event.target.value,
+                })
+              }
+              className="rounded border border-gray-300 bg-gray-50 px-3 py-2"
+            >
+              {APPROVAL_TIMING_UNITS.map((unit) => (
+                <option key={unit} value={unit}>
+                  {unit}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="grid grid-cols-[minmax(0,1fr)_12rem] gap-2">
+            <input
+              type="number"
+              min="0"
+              placeholder="Escalation Delay"
+              value={approvalPolicyForm.escalation_delay_days}
+              onChange={(event) =>
+                onApprovalPolicyFormChange({
+                  ...approvalPolicyForm,
+                  escalation_delay_days: event.target.value,
+                })
+              }
+              className="rounded border border-gray-300 bg-gray-50 px-3 py-2"
+            />
+            <select
+              value={approvalPolicyForm.escalation_delay_unit}
+              onChange={(event) =>
+                onApprovalPolicyFormChange({
+                  ...approvalPolicyForm,
+                  escalation_delay_unit: event.target.value,
+                })
+              }
+              className="rounded border border-gray-300 bg-gray-50 px-3 py-2"
+            >
+              {APPROVAL_TIMING_UNITS.map((unit) => (
+                <option key={unit} value={unit}>
+                  {unit}
+                </option>
+              ))}
+            </select>
+          </div>
           <textarea
             value={approvalPolicyForm.description}
             onChange={(event) =>
@@ -170,7 +234,7 @@ export function AdminConfigApprovalPoliciesTab({
         </div>
         <button
           onClick={() => void onCreate()}
-          className="mt-4 rounded bg-[#2d8b5f] px-4 py-2 text-white hover:bg-[#3d9b6f]"
+          className="mt-4 rounded bg-[var(--primary)] px-4 py-2 text-white hover:bg-[color:var(--brand-header-start)]"
         >
           Save Approval Policy
         </button>
@@ -214,10 +278,13 @@ export function AdminConfigApprovalPoliciesTab({
                   {policy.minimumApprovals}
                 </td>
                 <td className="px-4 py-3 text-sm text-gray-700">
-                  {policy.reminderDelayDays} / {policy.reminderIntervalDays}
+                  {policy.reminderDelayDays} {policy.reminderDelayUnit}
+                  <div className="text-xs text-gray-500">
+                    every {policy.reminderIntervalDays} {policy.reminderIntervalUnit}
+                  </div>
                 </td>
                 <td className="px-4 py-3 text-sm text-gray-700">
-                  {policy.escalationDelayDays} day(s)
+                  {policy.escalationDelayDays} {policy.escalationDelayUnit}
                 </td>
               </tr>
             ))}

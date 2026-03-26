@@ -5,7 +5,17 @@
  */
 
 import { apiRequest } from "../api";
-import { mapAdminConfigData, type AdminConfigData } from "../rrlmsModels";
+import {
+  mapAdminConfigData,
+  mapApprovalHistoryData,
+  mapAuditLogData,
+  type AdminConfigData,
+  type ApprovalHistoryRecord,
+  type AuditEventRecord,
+} from "../rrlmsModels";
+import { mapAccessRequestRecord } from "../rrlms-models/accessMappers";
+import { mapRoleAssignmentRecord } from "../rrlms-models/adminRecordMappers";
+import type { AccessRequestRecord, RoleAssignmentRecord } from "../rrlmsModels";
 import { buildExportPath, buildQuerySuffix, type JsonRecord } from "./shared";
 
 export function fetchAdminConfig(): Promise<AdminConfigData> {
@@ -57,7 +67,7 @@ export function reviewAccessRequest(requestId: string, payload: JsonRecord) {
   return apiRequest<JsonRecord>(`/api/config/access-requests/${requestId}/review`, {
     method: "POST",
     body: JSON.stringify(payload),
-  });
+  }).then(mapAccessRequestReviewResult);
 }
 
 export function createUserAgreement(payload: JsonRecord) {
@@ -121,8 +131,14 @@ export function runApprovalAutomation() {
   });
 }
 
-export function fetchAuditLog(query?: URLSearchParams) {
-  return apiRequest<JsonRecord>(`/api/audit${buildQuerySuffix(query)}`);
+export function runBackgroundAutomation() {
+  return apiRequest<JsonRecord>("/api/ops/background-automation-run", {
+    method: "POST",
+  });
+}
+
+export function fetchAuditLog(query?: URLSearchParams): Promise<AuditEventRecord[]> {
+  return apiRequest<JsonRecord>(`/api/audit${buildQuerySuffix(query)}`).then(mapAuditLogData);
 }
 
 export function fetchAuditStats() {
@@ -133,10 +149,23 @@ export function buildAuditExportPath(format: "csv" | "xlsx" | "pdf", query?: URL
   return buildExportPath("/api/audit/export", query, format);
 }
 
-export function fetchApprovalHistory() {
-  return apiRequest<JsonRecord[]>("/api/approval-history");
+export function fetchApprovalHistory(): Promise<ApprovalHistoryRecord[]> {
+  return apiRequest<JsonRecord[]>("/api/approval-history").then(mapApprovalHistoryData);
 }
 
 export function buildApprovalHistoryExportPath(query?: URLSearchParams) {
   return buildExportPath("/api/approval-history/export", query);
+}
+
+export type AccessRequestReviewResult = {
+  accessRequest: AccessRequestRecord;
+  roleAssignment: RoleAssignmentRecord | null;
+};
+
+function mapAccessRequestReviewResult(value: unknown): AccessRequestReviewResult {
+  const record = (value ?? {}) as JsonRecord;
+  return {
+    accessRequest: mapAccessRequestRecord(record.accessRequest),
+    roleAssignment: record.roleAssignment ? mapRoleAssignmentRecord(record.roleAssignment) : null,
+  };
 }

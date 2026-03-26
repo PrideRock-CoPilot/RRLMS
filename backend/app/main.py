@@ -13,12 +13,15 @@ from fastapi.staticfiles import StaticFiles
 
 from .api.router import create_api_router
 from .config import Settings, get_settings
+from .lib.databricks_sql_gateway import DatabricksSqlGatewaySaturationError
+from .lib.runtime_metrics import RuntimeMetricsRegistry
 from .repositories.rrlms_repository import RrlmsRepository
 from .services.rrlms_service import RrlmsService
 
 
 @asynccontextmanager
 async def _application_lifespan(service: RrlmsService):
+    service.refresh_runtime_readiness()
     try:
         yield
     finally:
@@ -28,7 +31,8 @@ async def _application_lifespan(service: RrlmsService):
 def create_application(settings_override: Settings | None = None) -> FastAPI:
     resolved_settings = settings_override or get_settings()
     repository = RrlmsRepository(resolved_settings)
-    service = RrlmsService(repository, resolved_settings)
+    runtime_metrics = RuntimeMetricsRegistry()
+    service = RrlmsService(repository, resolved_settings, runtime_metrics=runtime_metrics)
 
     fastapi_app = FastAPI(
         title=resolved_settings.app_name,
@@ -36,6 +40,7 @@ def create_application(settings_override: Settings | None = None) -> FastAPI:
     )
     fastapi_app.state.settings = resolved_settings
     fastapi_app.state.service = service
+    fastapi_app.state.runtime_metrics = runtime_metrics
 
     fastapi_app.add_middleware(
         CORSMiddleware,
@@ -46,8 +51,31 @@ def create_application(settings_override: Settings | None = None) -> FastAPI:
     )
     fastapi_app.include_router(create_api_router(service))
 
+    @fastapi_app.exception_handler(DatabricksSqlGatewaySaturationError)
+    async def databricks_sql_gateway_saturation_handler(request, exc: DatabricksSqlGatewaySaturationError):
+        return JSONResponse(
+            status_code=503,
+            headers={"Retry-After": "1"},
+            content={
+                "detail": "Databricks SQL capacity is temporarily saturated. Please retry shortly.",
+            },
+        )
+
     def _frontend_index() -> Path:
         return resolved_settings.frontend_dist_dir / "index.html"
+
+    def _frontend_static_file(full_path: str) -> Path | None:
+        if not full_path or full_path.endswith("/"):
+            return None
+        candidate = (resolved_settings.frontend_dist_dir / full_path).resolve()
+        dist_root = resolved_settings.frontend_dist_dir.resolve()
+        try:
+            candidate.relative_to(dist_root)
+        except ValueError:
+            return None
+        if candidate.is_file():
+            return candidate
+        return None
 
     if resolved_settings.serve_frontend and (resolved_settings.frontend_dist_dir / "assets").exists():
         fastapi_app.mount(
@@ -67,6 +95,9 @@ def create_application(settings_override: Settings | None = None) -> FastAPI:
     def spa_fallback(full_path: str):
         if full_path.startswith("api/"):
             raise HTTPException(status_code=404, detail="Not found")
+        static_file = _frontend_static_file(full_path)
+        if static_file is not None:
+            return FileResponse(static_file)
         index_file = _frontend_index()
         if index_file.exists():
             return FileResponse(index_file)

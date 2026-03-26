@@ -9,8 +9,13 @@
     @apply border-border outline-ring/50;
   }
 
+  html {
+    font-size: var(--font-size);
+  }
+
   body {
     @apply bg-background text-foreground;
+    font-family: var(--font-family-brand-body);
   }
 
   /**
@@ -18,34 +23,35 @@
   * These are in @layer base, so Tailwind utility classes (like text-sm, text-lg) automatically override them.
   */
 
-  html {
-    font-size: var(--font-size);
-  }
-
   h1 {
+    font-family: var(--font-family-brand-heading);
     font-size: var(--text-2xl);
     font-weight: var(--font-weight-medium);
     line-height: 1.5;
   }
 
   h2 {
+    font-family: var(--font-family-brand-heading);
     font-size: var(--text-xl);
     font-weight: var(--font-weight-medium);
     line-height: 1.5;
   }
 
   h3 {
+    font-family: var(--font-family-brand-heading);
     font-size: var(--text-lg);
     font-weight: var(--font-weight-medium);
     line-height: 1.5;
   }
 
   h4 {
+    font-family: var(--font-family-brand-heading);
     font-size: var(--text-base);
     font-weight: var(--font-weight-medium);
     line-height: 1.5;
   }
 
+  p,
   label {
     font-size: var(--text-base);
     font-weight: var(--font-weight-medium);
@@ -53,9 +59,16 @@
   }
 
   button {
+    font-family: inherit;
     font-size: var(--text-base);
     font-weight: var(--font-weight-medium);
     line-height: 1.5;
+  }
+
+  input,
+  select,
+  textarea {
+    font-family: inherit;
   }
 
   input {

@@ -3,3 +3,8 @@
  * Purpose: Implement the fonts module for this repository area.
  * Public contract: Exports the module surface used by adjacent features and callers.
  */
+
+:root {
+	--font-family-brand-body: "Aptos", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+	--font-family-brand-heading: "Aptos Display", "Aptos", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}

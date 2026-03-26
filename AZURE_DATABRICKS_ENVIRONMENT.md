@@ -21,6 +21,9 @@ If local development behavior conflicts with Azure Databricks runtime behavior, 
 - Keep production state in governed Databricks resources, not in process memory, local files, or SQLite.
 - Do not rely on the running app to create schemas, create tables, alter tables, or drop data in Databricks.
 - Provision Unity Catalog schemas and `RRLMS_` tables before app startup. The production app process must stay read-only at startup and must not bootstrap schema, seed data, or backfills implicitly.
+- Any seed or backfill flow for Databricks must stay explicit and operator-invoked. RRLMS now has separate schema bootstrap, standard dummy seed, access-review demo seed, and UI-volume seed commands; none of them may run automatically at app startup.
+- For large list-density or detail-density test data, prefer the repo-owned Databricks notebook under `databricks/notebooks/ui_volume_seed.ipynb` so operators can run one table cell at a time inside Databricks instead of relying only on long-running external CLI jobs.
+- RRLMS startup now runs a read-only readiness check against the configured database and required `RRLMS_` tables. When that check fails, `/api/health` must return `503` and the frontend must stay on a dedicated startup error page instead of attempting normal access resolution.
 - Production Databricks runtime permissions should be limited to the minimum needed for reads plus application inserts and updates.
 
 ## Identity And Access
@@ -69,12 +72,13 @@ If local development behavior conflicts with Azure Databricks runtime behavior, 
 ### RRLMS request identity states
 
 - RRLMS uses three request identity states:
-  - `user`: the request includes a valid forwarded Databricks user token and identity headers
+  - `user`: the request includes trusted forwarded Databricks user identity headers; when `RRLMS_SQL_AUTH_MODE=user`, a forwarded Databricks user token is also required for user-delegated SQL
   - `anonymous`: the HTTP request is missing a usable forwarded Databricks user identity
   - `app`: the backend created an explicit internal system actor for background work
 - Only `user` requests may access protected user-facing routes.
 - `anonymous` is deny-by-default for protected HTTP routes and for protected frontend shell rendering.
 - `app` must never be inferred from a missing forwarded user token. It is reserved for internal code paths such as notification dispatch.
+- In the current RRLMS deployment, HTTP request authentication and SQL authentication are intentionally separate. With `RRLMS_SQL_AUTH_MODE=app`, the app may authenticate a Databricks user from forwarded identity headers even if `x-forwarded-access-token` is absent, because SQL still runs through the app identity.
 
 ### Closed-by-default login policy
 
@@ -82,6 +86,7 @@ If local development behavior conflicts with Azure Databricks runtime behavior, 
 - Protected pages and protected API routes stay unavailable until `/api/me/access` resolves an authenticated Databricks user and `access_granted=true`.
 - Missing or unusable forwarded identity must return a deny response for protected routes instead of falling back to app or admin behavior.
 - The only intentionally public routes should remain small and explicit. In the current implementation those are `/api/health` and `/api/me/access`.
+- `/api/health` is the shell's startup gate. It should expose readiness details for operators and must remain safe to call even when the rest of the API is failing closed because the database is unavailable or the schema is incomplete.
 - Access-request submission and agreement acceptance still require an authenticated Databricks user context even when the caller does not yet have an approved RRLMS role.
 
 ### OAuth and scopes
@@ -341,6 +346,8 @@ If the `RRLMS_USERS` table exists, use it only for RRLMS-specific state, not as 
 ### app.yaml and resource-backed environment variables
 
 - `app.yaml` defines how the app runs and which extra environment variables are passed to it.
+- RRLMS should keep `app.yaml` limited to runtime `command` and `env` settings.
+- Databricks app resource lifecycle and bundle-managed app metadata belong in `resources/rrlms.app.yml`, not in `app.yaml`.
 - In `app.yaml`, each environment variable should use either `value` or `valueFrom`.
 - Use `valueFrom` for Databricks-managed resources such as SQL warehouses, secrets, tables, and other supported app resources.
 - Keep environment-specific resource IDs out of application code whenever Azure Databricks can inject them through resources.
@@ -361,14 +368,34 @@ If the `RRLMS_USERS` table exists, use it only for RRLMS-specific state, not as 
   - if token auth is preferred, provide `RRLMS_DATABRICKS_TOKEN` instead of OAuth client credentials
 - For SQL warehouse access, RRLMS derives the Databricks SQL connector HTTP path from `RRLMS_SQL_WAREHOUSE_ID` as `/sql/1.0/warehouses/<warehouse-id>`.
 - `RRLMS_DATABRICKS_HTTP_PATH` remains available only as an explicit advanced override.
-- RRLMS now routes Databricks SQL traffic through a single in-process SQL gateway with bounded idle reuse:
+- Request identity and SQL identity are now separate controls:
+  - `RRLMS_USE_DATABRICKS_USER_AUTH` still controls whether HTTP request identity is resolved from Databricks forwarded user headers
+  - `RRLMS_SQL_AUTH_MODE` controls the SQL connector identity independently
+  - `RRLMS_SQL_AUTH_MODE=user` passes the forwarded Databricks access token to SQL
+  - `RRLMS_SQL_AUTH_MODE=app` ignores the forwarded user token for SQL and uses the Databricks app identity instead
+  - this split keeps API authorization user-aware while allowing a bounded shared SQL connection budget for capacity testing and app-identity production operation
+- RRLMS now routes Databricks SQL traffic through a single in-process SQL gateway with bounded idle reuse and a hard active-lease cap:
   - `RRLMS_SQL_GATEWAY_IDLE_TTL_SECONDS` controls how long an authenticated SQL connection may stay open in the idle cache
   - `RRLMS_SQL_GATEWAY_MAX_IDLE_PER_KEY` controls how many idle connections may be retained per auth identity
+  - `RRLMS_SQL_GATEWAY_MAX_ACTIVE` caps total active SQL leases per app instance
+  - `RRLMS_SQL_GATEWAY_ACQUIRE_TIMEOUT_SECONDS` controls how long a request may wait for a SQL lease before the backend returns retryable `503`
 - SQL connections are cached separately per auth key. User-authorized requests must not share a live SQL connection with a different user token.
+- When `RRLMS_SQL_AUTH_MODE=app`, the recommended Databricks app defaults are:
+  - `RRLMS_SQL_GATEWAY_MAX_IDLE_PER_KEY=8`
+  - `RRLMS_SQL_GATEWAY_MAX_ACTIVE=32`
+  - `RRLMS_SQL_GATEWAY_ACQUIRE_TIMEOUT_SECONDS=2`
+- RRLMS now reuses one SQL lease across nested repository calls inside a single HTTP request. This is important because submission detail, dashboard, analytics, and approval flows each make multiple repository reads.
 - RRLMS also uses short-lived auth metadata caches to reduce repeated Databricks and metadata round trips while staying fail-closed:
   - `RRLMS_AUTHORIZATION_CACHE_TTL_SECONDS` controls how long role scopes and role assignments may stay cached in memory
   - `RRLMS_IDENTITY_CACHE_TTL_SECONDS` controls how long Databricks directory user and group lookups may stay cached in memory
 - Actor resolution should happen once per request and then be reused from request state rather than re-running directory and role resolution inside the same request path.
+- For diagnostics and perf certification, RRLMS exposes an admin-only internal endpoint at `GET /api/config/runtime-metrics` with request counters, latency buckets, DB-borrow counts, and SQL gateway lease metrics.
+- RRLMS now supports low-overhead threshold-based performance logging for Databricks diagnostics:
+  - `RRLMS_SLOW_REQUEST_THRESHOLD_MS` logs only API requests that cross the configured latency threshold
+  - `RRLMS_SLOW_SQL_THRESHOLD_MS` logs only SQL operations that cross the configured latency threshold
+  - `RRLMS_SLOW_SQL_GATEWAY_WAIT_THRESHOLD_MS` logs only SQL gateway lease waits that cross the configured latency threshold
+- These logs are intended to stay enabled in shared environments because they emit only threshold crossings, not every request or every query.
+- The admin review flow should prefer local state updates over full `/api/config` reloads after approve and deny actions so Databricks latency does not blank the entire admin page between clicks.
 
 ### RRLMS system actor configuration
 
@@ -397,14 +424,19 @@ If the `RRLMS_USERS` table exists, use it only for RRLMS-specific state, not as 
   - review links resolve into `/submission/:id?tab=workflow&assignmentId=...`
   - the caller must still arrive as an authenticated Databricks user before the app should expose submission content
 - Approval automation and notification dispatch use the explicit system actor and must keep operating safely when no forwarded user token is present.
+- RRLMS background workflow automation is now packaged in `scripts/run_background_automation.py`.
+- Production reminder emails, request due-date scans, attestation and corrective-action scans, approval escalations, and queued delivery must be driven by a scheduled Databricks Job that runs this script on a fixed cadence.
+- Do not rely on interactive browser traffic or one-off FastAPI background tasks as the only mechanism for unattended follow-up work.
 
 ### Manual schema provisioning
 
 - If you need to create the current RRLMS table set outside application startup, use the generated DDL at `backend/app/sql/ddl/create_all_tables.sql`.
 - That file is generated from `backend/app/sql/bootstrap.py`; do not hand-edit the SQL file and the bootstrap module separately.
 - Refresh the checked-in script with `python scripts/generate_schema_sql.py --catalog <catalog> --schema <schema>` when the schema changes.
-- The checked-in script defaults to `main.rrlms`, which matches the backend's default Databricks catalog and schema configuration.
+- The checked-in script defaults to `main.rrlms`, but operational bootstrap commands must prefer the deployed app's `RRLMS_CATALOG` and `RRLMS_SCHEMA` settings from `app.yaml` so schema provisioning matches the runtime validation target.
+- When typed external filing events are introduced after legacy submission actions already exist, use the explicit one-time backfill command `python scripts/backfill_submission_external_events.py [--apply]` rather than relying on startup or request-time mutation.
 - For local development and E2E only, run `python scripts/bootstrap_runtime.py` before starting the backend when you need schema setup plus optional dev seed data.
+- For Databricks perf environments only, run `python scripts/bootstrap_perf_runtime.py` after schema provisioning when you need a high-scale dataset for `k6` capacity tests. This perf bootstrap must run with `RRLMS_NOTIFICATION_SINK=disabled`.
 
 ## Databricks App Resources
 
@@ -484,6 +516,23 @@ If the `RRLMS_USERS` table exists, use it only for RRLMS-specific state, not as 
 - Protected routes should continue requiring explicit backend authentication, `access_granted`, and minimum-role checks even when the frontend hides the entry points.
 - Production persistence should target Databricks resources, not the prototype SQLite path.
 - New deployment assumptions belong in this file with a verification date and official source links.
+
+## Local Push And Test Workflow
+
+- The current repo bundle targets are wired to `https://dbc-e26a2f07-7a87.cloud.databricks.com`.
+- Keep the synced workspace source folder under `/Workspace/Users/<user-email>/regreport` so `databricks sync` and `databricks apps deploy` operate on a stable, human-readable path.
+- Use repo-owned helper wrappers instead of ad hoc command variants when possible:
+  - `scripts/databricks_bundle_deploy.ps1`
+  - `scripts/databricks_bundle_validate.ps1`
+  - `scripts/databricks_sync.ps1`
+  - `scripts/databricks_deploy_app.ps1`
+  - `scripts/databricks_run_local.ps1`
+  - `scripts/test_databricks_connection.py`
+- `databricks apps run-local` is the preferred local test path when you need Databricks-style request headers and app wiring without deploying every small change.
+- The connection check script should stay read-only:
+  - workspace check verifies unified authentication against the configured host
+  - SQL check runs only when `RRLMS_SQL_WAREHOUSE_ID` or `RRLMS_DATABRICKS_HTTP_PATH` plus Databricks app credentials are available
+  - do not turn the smoke check into a bootstrap or data mutation script
 
 ## Official Sources
 

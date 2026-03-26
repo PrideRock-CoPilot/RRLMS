@@ -1,3 +1,8 @@
+"""
+Breadcrumbs: backend > app > lib > databricks runtime
+Purpose: Resolve Databricks app credentials into SDK-ready auth objects for backend integrations.
+Public contract: Exports DatabricksAppCredentials and resolve_app_databricks_credentials for workspace and SQL access setup.
+"""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -14,6 +19,8 @@ class DatabricksAppCredentials:
     token: str | None = None
     client_id: str | None = None
     client_secret: str | None = None
+
+    # Section: Databricks SDK builders
 
     def build_workspace_client(self) -> WorkspaceClient:
         if self.token:
@@ -33,6 +40,8 @@ class DatabricksAppCredentials:
             client_secret=self.client_secret,
         )
 
+
+# Section: app credential resolution
 
 def resolve_app_databricks_credentials(settings: Settings) -> DatabricksAppCredentials:
     if not settings.databricks_host:

@@ -4,29 +4,26 @@
  * Public contract: Exports tab-state builder helpers used by the AdminConfig route hook.
  */
 import {
-  archiveAdminExportJob,
-  createApprovalPolicy,
   createAdminDropdownValue,
   createHolidayCalendarEntry,
   createNotificationRule,
   createRoleScope,
   createSlaProfile,
   deactivateAdminDropdownValue,
-  runApprovalAutomation,
 } from "../../lib/rrlmsApi";
-import { parseApprovalTargetsText } from "../../lib/approvalTargets";
 import type {
-  ApprovalPolicyRecord,
   AdminDropdownValue,
-  AdminExportJobRecord,
   HolidayCalendarRecord,
   NotificationEventRecord,
   NotificationRuleRecord,
   RoleScopeRecord,
   SlaProfileRecord,
 } from "../../lib/rrlmsModels";
+export {
+  buildApprovalPoliciesTabState,
+  buildOperationsTabState,
+} from "./adminConfigPolicyOperationsState";
 import {
-  createApprovalPolicyFormState,
   createDropdownFormState,
   createHolidayFormState,
   createNotificationFormState,
@@ -36,19 +33,17 @@ import {
   type DropdownFormState,
   type HolidayFormState,
   type NotificationFormState,
-  type ApprovalPolicyFormState,
   type RoleScopeFormState,
   type SlaFormState,
 } from "./adminConfigModels";
 
 type MutationRunner = (
-  action: () => Promise<void>,
+  action: () => Promise<unknown>,
   successMessage: string,
   failureMessage: string,
-  onSuccess?: () => void,
-) => Promise<void>;
-
-type ScanRunner = () => Promise<void>;
+  onSuccess?: (result: unknown) => void,
+  options?: { reloadAfterSuccess?: boolean; preserveContent?: boolean },
+) => Promise<unknown>;
 
 // Section: tab-state builders
 
@@ -178,50 +173,6 @@ export function buildNotificationsTabState(args: {
   };
 }
 
-export function buildApprovalPoliciesTabState(args: {
-  approvalPolicies: ApprovalPolicyRecord[];
-  approvalPolicyForm: ApprovalPolicyFormState;
-  setApprovalPolicyForm: (form: ApprovalPolicyFormState) => void;
-  runMutation: MutationRunner;
-}) {
-  return {
-    approvalPolicies: args.approvalPolicies,
-    approvalPolicyForm: args.approvalPolicyForm,
-    setApprovalPolicyForm: args.setApprovalPolicyForm,
-    onCreate: () =>
-      args.runMutation(
-        () =>
-          createApprovalPolicy({
-            code: args.approvalPolicyForm.code,
-            name: args.approvalPolicyForm.name,
-            description: args.approvalPolicyForm.description,
-            approval_mode: args.approvalPolicyForm.approval_mode,
-            any_activation_strategy:
-              args.approvalPolicyForm.any_activation_strategy,
-            minimum_approvals: Number(args.approvalPolicyForm.minimum_approvals),
-            reminder_delay_days: Number(
-              args.approvalPolicyForm.reminder_delay_days,
-            ),
-            reminder_interval_days: Number(
-              args.approvalPolicyForm.reminder_interval_days,
-            ),
-            escalation_delay_days: Number(
-              args.approvalPolicyForm.escalation_delay_days,
-            ),
-            escalation_targets_json: parseTargetRows(
-              args.approvalPolicyForm.escalation_targets_text,
-            ),
-            default_delegate_targets_json: parseTargetRows(
-              args.approvalPolicyForm.default_delegate_targets_text,
-            ),
-          }),
-        "Approval policy saved successfully.",
-        "Unable to save approval policy.",
-        () => args.setApprovalPolicyForm(createApprovalPolicyFormState()),
-      ),
-  };
-}
-
 export function buildSlaTabState(args: {
   slaForm: SlaFormState;
   slaProfiles: SlaProfileRecord[];
@@ -248,35 +199,4 @@ export function buildSlaTabState(args: {
         () => args.setSlaForm(createSlaFormState()),
       ),
   };
-}
-
-export function buildOperationsTabState(args: {
-  exportJobs: AdminExportJobRecord[];
-  onRunSlaScan: ScanRunner;
-  runMutation: MutationRunner;
-}) {
-  return {
-    exportJobs: args.exportJobs,
-    onArchiveExportJob: (exportJobId: string) =>
-      args.runMutation(
-        () => archiveAdminExportJob(exportJobId),
-        "Export job archived successfully.",
-        "Unable to archive export job.",
-      ),
-    onRunSlaScan: args.onRunSlaScan,
-    onRunApprovalAutomation: () =>
-      args.runMutation(
-        () => runApprovalAutomation().then(() => undefined),
-        "Approval automation completed successfully.",
-        "Unable to run approval automation.",
-      ),
-  };
-}
-
-function parseTargetRows(value: string): Array<Record<string, string>> {
-  return parseApprovalTargetsText(value).map((target) => ({
-    name: String(target.name ?? ""),
-    email: String(target.email ?? ""),
-    role: String(target.role ?? ""),
-  }));
 }

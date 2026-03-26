@@ -1,3 +1,8 @@
+/**
+ * Breadcrumbs: src > app > features > report-catalog > report catalog date picker
+ * Purpose: Render a reusable calendar-backed date input for report catalog editors.
+ * Public contract: Exports the date-picker field used by layout and schedule forms.
+ */
 import { useEffect, useRef, useState } from 'react';
 import { format } from 'date-fns';
 import { Calendar as CalendarIcon } from 'lucide-react';
@@ -69,6 +74,7 @@ export function ReportCatalogDatePicker({
 
   return (
     <div className="relative" ref={wrapperRef}>
+      {/* Section: input field */}
       <label className="mb-2 block text-sm font-medium text-gray-700">
         {label}
       </label>
@@ -79,7 +85,7 @@ export function ReportCatalogDatePicker({
           onChange={handleInputChange}
           onFocus={() => setIsOpen(true)}
           placeholder="mm/dd/yyyy"
-          className="w-full rounded-md border border-gray-300 px-4 py-2.5 pr-10 focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+          className="w-full rounded-md border border-gray-300 px-4 py-2.5 pr-10 focus:border-[var(--ring)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
         />
         <button
           type="button"
@@ -91,6 +97,7 @@ export function ReportCatalogDatePicker({
           <CalendarIcon className="h-5 w-5" />
         </button>
       </div>
+      {/* Section: calendar popover */}
       {isOpen && (
         <div className="absolute z-50 mt-2 rounded-lg border-2 border-gray-300 bg-white p-4 shadow-xl">
           <DayPicker

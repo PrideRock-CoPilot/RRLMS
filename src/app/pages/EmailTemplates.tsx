@@ -3,7 +3,7 @@
  * Purpose: Orchestrate the EmailTemplates page without burying domain logic in JSX.
  * Public contract: Exports the route-level page component for this feature.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Copy, Edit, Mail, Plus, Search, Star, Trash2 } from "lucide-react";
 
 import {
@@ -14,7 +14,9 @@ import {
   type EmailBlock,
   type EmailTemplate,
 } from "../components/EmailTemplateDesigner";
-import { LoadingScreen } from "../components/ui/LoadingScreen";
+import {
+  CardSkeleton,
+} from "../components/ui/skeleton";
 import {
   createEmailTemplate,
   deleteEmailTemplate,
@@ -24,6 +26,7 @@ import {
   type JsonRecord,
 } from "../lib/rrlmsApi";
 import type { EmailTemplateSummary } from "../lib/rrlmsModels";
+import { useTrackedCachedResource } from "../lib/useTrackedCachedResource";
 
 function isJsonRecord(value: unknown): value is JsonRecord {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -100,30 +103,20 @@ function toPayload(template: EmailTemplate) {
 }
 
 export function EmailTemplates() {
-  const [templates, setTemplates] = useState<EmailTemplateSummary[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [isCreating, setIsCreating] = useState(false);
   const [editingTemplate, setEditingTemplate] = useState<EmailTemplateSummary | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [errorMessage, setErrorMessage] = useState("");
   const [notice, setNotice] = useState("");
-
-  async function loadTemplates() {
-    setIsLoading(true);
-    try {
-      const data = await fetchEmailTemplates();
-      setTemplates(data);
-      setErrorMessage("");
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "Unable to load email templates.");
-    } finally {
-      setIsLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    void loadTemplates();
-  }, []);
+  const loadTemplates = useCallback(() => fetchEmailTemplates(), []);
+  const resource = useTrackedCachedResource<EmailTemplateSummary[]>({
+    cacheKey: "admin:email-templates",
+    scenario: "admin",
+    label: "Loading email templates...",
+    load: loadTemplates,
+  });
+  const templates = resource.data ?? [];
+  const errorMessage = resource.errorMessage;
+  const isLoading = resource.isLoading;
 
   const filteredTemplates = useMemo(
     () =>
@@ -146,9 +139,9 @@ export function EmailTemplates() {
         setNotice("Email template created successfully.");
         setIsCreating(false);
       }
-      await loadTemplates();
+      await resource.refresh({ preserveData: true });
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "Unable to save email template.");
+      resource.setErrorMessage(error instanceof Error ? error.message : "Unable to save email template.");
     }
   }
 
@@ -162,15 +155,15 @@ export function EmailTemplates() {
         blocks: template.blocks,
       });
       setNotice("Email template duplicated successfully.");
-      await loadTemplates();
+      await resource.refresh({ preserveData: true });
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "Unable to duplicate email template.");
+      resource.setErrorMessage(error instanceof Error ? error.message : "Unable to duplicate email template.");
     }
   }
 
   async function handleDelete(template: EmailTemplateSummary) {
     if (template.isDefault) {
-      setErrorMessage("Cannot delete the default template.");
+      resource.setErrorMessage("Cannot delete the default template.");
       return;
     }
 
@@ -181,9 +174,9 @@ export function EmailTemplates() {
     try {
       await deleteEmailTemplate(template.id);
       setNotice("Email template deleted successfully.");
-      await loadTemplates();
+      await resource.refresh({ preserveData: true });
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "Unable to delete email template.");
+      resource.setErrorMessage(error instanceof Error ? error.message : "Unable to delete email template.");
     }
   }
 
@@ -191,16 +184,16 @@ export function EmailTemplates() {
     try {
       await setDefaultEmailTemplate(template.id);
       setNotice(`"${template.name}" is now the default email template.`);
-      await loadTemplates();
+      await resource.refresh({ preserveData: true });
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "Unable to update the default email template.");
+      resource.setErrorMessage(error instanceof Error ? error.message : "Unable to update the default email template.");
     }
   }
 
   function resetDesignerState() {
     setIsCreating(false);
     setEditingTemplate(null);
-    setErrorMessage("");
+    resource.setErrorMessage("");
   }
 
   if (isCreating || editingTemplate) {
@@ -225,7 +218,7 @@ export function EmailTemplates() {
         </div>
 
         {errorMessage && (
-          <div className="mb-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          <div role="alert" className="mb-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
             {errorMessage}
           </div>
         )}
@@ -253,7 +246,7 @@ export function EmailTemplates() {
             setNotice("");
             setIsCreating(true);
           }}
-          className="flex items-center gap-2 rounded-md bg-[#2d8b5f] px-4 py-2 text-white hover:bg-[#3d9b6f]"
+          className="flex items-center gap-2 rounded-md bg-[var(--primary)] px-4 py-2 text-white hover:bg-[color:var(--brand-header-start)]"
         >
           <Plus className="h-4 w-4" />
           Create Template
@@ -267,7 +260,7 @@ export function EmailTemplates() {
       )}
 
       {errorMessage && (
-        <div className="mb-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div role="alert" className="mb-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           {errorMessage}
         </div>
       )}
@@ -280,13 +273,17 @@ export function EmailTemplates() {
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
             placeholder="Search templates by name or subject..."
-            className="w-full rounded-lg border border-gray-300 py-3 pl-10 pr-4 focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+            className="w-full rounded-lg border border-gray-300 py-3 pl-10 pr-4 focus:border-[var(--ring)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
           />
         </div>
       </div>
 
       {isLoading ? (
-        <LoadingScreen message="Loading email templates..." minHeight="400px" />
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+          {Array.from({ length: 6 }).map((_, index) => (
+            <CardSkeleton key={index} />
+          ))}
+        </div>
       ) : (
         <>
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
@@ -296,7 +293,7 @@ export function EmailTemplates() {
                 data-testid={`email-template-card-${template.id}`}
                 className="overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm transition-shadow hover:shadow-md"
               >
-                <div className="flex h-32 items-center justify-center bg-linear-to-br from-[#2d8b5f] via-[#3d9b6f] to-[#5dbb8f] p-4">
+                <div className="flex h-32 items-center justify-center bg-linear-to-br from-[color:var(--brand-primary)] via-[color:var(--brand-header-start)] to-[color:var(--brand-header-end)] p-4">
                   <Mail className="h-12 w-12 text-white opacity-80" />
                 </div>
 
@@ -328,7 +325,7 @@ export function EmailTemplates() {
                         setEditingTemplate(template);
                       }}
                       data-testid={`email-template-edit-${template.id}`}
-                      className="flex flex-1 items-center justify-center gap-1 rounded bg-blue-600 px-3 py-2 text-sm text-white hover:bg-blue-700"
+                      className="flex flex-1 items-center justify-center gap-1 rounded bg-[var(--primary)] px-3 py-2 text-sm text-white hover:bg-[color:var(--brand-header-start)]"
                     >
                       <Edit className="h-3 w-3" />
                       Edit
@@ -339,6 +336,7 @@ export function EmailTemplates() {
                       data-testid={`email-template-duplicate-${template.id}`}
                       className="rounded bg-gray-600 px-3 py-2 text-sm text-white hover:bg-gray-700"
                       title="Duplicate template"
+                      aria-label="Duplicate template"
                     >
                       <Copy className="h-3 w-3" />
                     </button>
@@ -350,6 +348,7 @@ export function EmailTemplates() {
                           data-testid={`email-template-set-default-${template.id}`}
                           className="rounded bg-yellow-600 px-3 py-2 text-sm text-white hover:bg-yellow-700"
                           title="Set as default"
+                          aria-label="Set as default"
                         >
                           <Star className="h-3 w-3" />
                         </button>
@@ -359,6 +358,7 @@ export function EmailTemplates() {
                           data-testid={`email-template-delete-${template.id}`}
                           className="rounded bg-red-600 px-3 py-2 text-sm text-white hover:bg-red-700"
                           title="Delete template"
+                          aria-label="Delete template"
                         >
                           <Trash2 className="h-3 w-3" />
                         </button>

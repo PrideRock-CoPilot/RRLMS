@@ -6,11 +6,7 @@
 import type { ReactNode } from "react";
 import { CheckCircle, Clock, XCircle } from "lucide-react";
 
-import type {
-  SlaStatus,
-  SubmissionApprovalStep,
-  SubmissionTask,
-} from "../../lib/rrlmsModels";
+import type { SlaStatus, SubmissionTask } from "../../lib/rrlmsModels";
 
 export type SlaBadge = {
   className: string;
@@ -156,17 +152,6 @@ export function getSlaBadge(status: SlaStatus, daysUntilDue?: number): SlaBadge 
   }
 }
 
-export function getApprovalStatusColor(status: SubmissionApprovalStep["status"]) {
-  switch (status) {
-    case "Approved":
-      return "bg-green-100 text-green-800";
-    case "Rejected":
-      return "bg-red-100 text-red-800";
-    default:
-      return "bg-gray-100 text-gray-700";
-  }
-}
-
 // Section: shared panel primitives
 
 export function MetricCard({
@@ -216,10 +201,4 @@ export function SectionPanel({
   );
 }
 
-export function EmptyPanelState({ message }: { message: string }) {
-  return (
-    <div className="rounded-lg border border-dashed border-gray-300 bg-gray-50 px-4 py-8 text-center text-sm text-gray-500">
-      {message}
-    </div>
-  );
-}
+export { EmptyPanelState } from "../../components/ui/empty-panel-state";

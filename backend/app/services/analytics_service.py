@@ -141,10 +141,16 @@ class AnalyticsService:
         ]
 
     def _rejected_approval_count(self, actor: ActorContext) -> int:
-        approvals = self.repository.list_active_submission_approvals(
+        assignments = self.repository.list_active_submission_approval_assignments(
             user_token=actor.user_token,
         )
-        return len([row for row in approvals if row["status"] == "Rejected"])
+        return len(
+            [
+                row
+                for row in assignments
+                if str(row.get("status") or "").strip().upper() == "DENIED"
+            ]
+        )
 
     def _build_export_file(
         self,

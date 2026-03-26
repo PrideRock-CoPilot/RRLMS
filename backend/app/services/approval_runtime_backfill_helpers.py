@@ -64,8 +64,11 @@ def workflow_steps_from_approval_path(
                 ],
                 "delegate_targets_json": [],
                 "reminder_delay_days": 0,
+                "reminder_delay_unit": "BUSINESS_DAYS",
                 "reminder_interval_days": 0,
+                "reminder_interval_unit": "BUSINESS_DAYS",
                 "escalation_delay_days": 0,
+                "escalation_delay_unit": "BUSINESS_DAYS",
                 "escalation_targets_json": [],
             }
         )

@@ -6,6 +6,7 @@
 import type { FormEvent } from "react";
 import { XCircle } from "lucide-react";
 
+import { ARTIFACT_TYPES } from "../../lib/domain";
 import type { ArtifactFormData, ArtifactType } from "./submissionDetailModels";
 
 type SubmissionArtifactModalProps = {
@@ -47,7 +48,7 @@ export function SubmissionArtifactModal({
                 required
                 title="Artifact name"
                 placeholder="Monthly_Enrollment_Report_Feb2026.xlsx"
-                className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+                className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 focus:border-[var(--ring)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
               />
             </label>
             <label className="block text-sm font-medium text-gray-700">
@@ -59,7 +60,7 @@ export function SubmissionArtifactModal({
                 required
                 title="Artifact URL"
                 placeholder="https://storage.example.com/report-package.xlsx"
-                className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+                className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 focus:border-[var(--ring)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
               />
             </label>
             <div className="grid grid-cols-2 gap-4">
@@ -68,13 +69,14 @@ export function SubmissionArtifactModal({
                 <select
                   value={artifactFormData.artifact_type}
                   onChange={(event) => onArtifactFormChange({ artifact_type: event.target.value as ArtifactType })}
-                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 focus:border-[var(--ring)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
                   title="Select artifact type"
                 >
-                  <option value="REPORT_PACKAGE">Report Package</option>
-                  <option value="SUPPORTING_DOC">Supporting Document</option>
-                  <option value="APPROVAL_EVIDENCE">Approval Evidence</option>
-                  <option value="CORRESPONDENCE">Correspondence</option>
+                  {ARTIFACT_TYPES.map((t) => (
+                    <option key={t} value={t}>
+                      {t.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())}
+                    </option>
+                  ))}
                 </select>
               </label>
               <label className="block text-sm font-medium text-gray-700">
@@ -85,7 +87,7 @@ export function SubmissionArtifactModal({
                   onChange={(event) => onArtifactFormChange({ version: event.target.value })}
                   title="Artifact version"
                   placeholder="v1.0"
-                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 focus:border-[var(--ring)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
                 />
               </label>
             </div>
@@ -94,7 +96,7 @@ export function SubmissionArtifactModal({
             <button type="button" onClick={onClose} className="rounded-md border border-gray-300 px-4 py-2 text-gray-700 hover:bg-gray-50">
               Cancel
             </button>
-            <button type="submit" className="rounded-md bg-[#2d8b5f] px-4 py-2 text-white hover:bg-[#3d9b6f]">
+            <button type="submit" className="rounded-md bg-[var(--primary)] px-4 py-2 text-white hover:bg-[color:var(--brand-header-start)]">
               Upload Artifact
             </button>
           </div>

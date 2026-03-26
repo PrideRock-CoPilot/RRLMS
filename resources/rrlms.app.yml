@@ -1,8 +1,9 @@
 resources:
   apps:
     rrlms_app:
-      name: rrlms
+      name: regreport
       description: Regulatory Reporting Lifecycle Management System
       source_code_path: ..
-      user_api_scopes:
-        - sql
+      # Keep user API scopes unset in this workspace. Databricks SQL runs in app-auth mode
+      # through RRLMS_SQL_AUTH_MODE=app, and this organization does not have Databricks Apps
+      # user token passthrough enabled for the SQL scope.

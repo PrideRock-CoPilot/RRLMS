@@ -1,3 +1,7 @@
+-- Breadcrumbs: backend > app > sql > queries > approval runtime > select approval policy by id
+-- Purpose: Fetch one approval policy row for runtime group creation and review flows.
+-- Public contract: Returns the approval policy identified by the bound policy id.
+
 SELECT
     id,
     code,

@@ -1,3 +1,7 @@
+-- Breadcrumbs: backend > app > sql > queries > approval runtime > select approval assignment by id
+-- Purpose: Fetch one approval assignment row for runtime actions and access checks.
+-- Public contract: Returns the approval assignment identified by the bound assignment id.
+
 SELECT
     id,
     group_id,

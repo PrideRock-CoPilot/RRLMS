@@ -3,6 +3,8 @@
  * Purpose: Define the local report-catalog editor state shapes used across feature hooks and tabs.
  * Public contract: Exports report-catalog form types shared by the page hook, loader, and tab components.
  */
+import type { Frequency } from '../../lib/rrlms-models/sharedTypes';
+
 export type WorkflowStep = {
   step_order: number;
   step_type: 'APPROVAL' | 'TASK' | 'AUTO_ACTION';
@@ -130,7 +132,7 @@ export type FormData = {
   state: string;
   lob: string;
   regulatory_body: string;
-  frequency: 'Monthly' | 'Quarterly' | 'Annually' | 'Ad-Hoc';
+  frequency: Frequency;
   due_day: string;
   sla_profile_id: string;
   description: string;

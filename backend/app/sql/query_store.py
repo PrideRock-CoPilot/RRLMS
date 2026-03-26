@@ -19,4 +19,12 @@ def load_query(query_name: str) -> str:
 
 
 def render_query(query_name: str, **format_values: str) -> str:
+    """Render a query template by substituting format placeholders.
+
+    Only operates on files under the ``queries/`` folder (loaded by
+    ``load_query``).  The *format_values* must be system-controlled
+    identifiers (table names, column lists, placeholder strings) —
+    never user-supplied input.  Runtime parameter binding uses ``?``
+    markers handled by the database connector.
+    """
     return load_query(query_name).format(**format_values)

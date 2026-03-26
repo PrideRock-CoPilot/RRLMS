@@ -3,6 +3,7 @@
  * Purpose: Centralize small state helpers shared by the email template designer hook.
  * Public contract: Exports default-template, block-creation, and block-order helpers for the designer state hook.
  */
+import { DEFAULT_EMAIL_BRAND_COLOR } from "../../lib/brand";
 import type {
   EmailBlock,
   EmailTemplate,
@@ -14,7 +15,7 @@ export function createDefaultEmailTemplate(): EmailTemplate {
     name: "Approval Request Email",
     subject: "Approval Required: {{REPORT_NAME}} - {{PERIOD}}",
     logoUrl: "",
-    brandColor: "#2d8b5f",
+    brandColor: DEFAULT_EMAIL_BRAND_COLOR,
     blocks: [],
   };
 }

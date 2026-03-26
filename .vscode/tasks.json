@@ -36,6 +36,64 @@
       "problemMatcher": []
     },
     {
+      "label": "Databricks Bundle Validate",
+      "type": "shell",
+      "command": "powershell",
+      "args": [
+        "-NoLogo",
+        "-NoProfile",
+        "-File",
+        "${workspaceFolder}/scripts/databricks_bundle_validate.ps1"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Databricks Bundle Deploy",
+      "type": "shell",
+      "command": "powershell",
+      "args": [
+        "-NoLogo",
+        "-NoProfile",
+        "-File",
+        "${workspaceFolder}/scripts/databricks_bundle_deploy.ps1"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Databricks Sync Watch",
+      "type": "shell",
+      "command": "powershell",
+      "args": [
+        "-NoLogo",
+        "-NoProfile",
+        "-File",
+        "${workspaceFolder}/scripts/databricks_sync.ps1",
+        "-Watch"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Databricks App Run Local",
+      "type": "shell",
+      "command": "powershell",
+      "args": [
+        "-NoLogo",
+        "-NoProfile",
+        "-File",
+        "${workspaceFolder}/scripts/databricks_run_local.ps1"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Databricks Connection Check",
+      "type": "shell",
+      "command": "python",
+      "args": [
+        "${workspaceFolder}/scripts/test_databricks_connection.py"
+      ],
+      "problemMatcher": []
+    },
+    {
       "label": "Run Backend Tests",
       "type": "shell",
       "command": "python",

@@ -1,0 +1,1 @@
+Submission Detail is the operating record for one reporting cycle. Teams manage tasks, artifacts, comments, approvals, and filing decisions here instead of spreading that work across separate tools. The summary tells everyone what stage the submission is in, who owns the next action, and when the next deadline starts to matter.

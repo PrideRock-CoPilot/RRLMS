@@ -44,7 +44,7 @@ export function EmailTemplateBlockSettings({
     <div className="w-80 rounded-lg bg-white p-4 shadow-sm">
       <div className="mb-4 flex items-center justify-between border-b pb-3">
         <h3 className="flex items-center gap-2 font-bold text-gray-800">
-          <Settings className="h-5 w-5 text-[#2d8b5f]" />
+          <Settings className="h-5 w-5 text-[var(--primary)]" />
           <span className="capitalize">{editingBlock.type}</span>
         </h3>
         <button

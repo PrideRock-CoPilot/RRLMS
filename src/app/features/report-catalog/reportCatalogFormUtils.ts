@@ -1,3 +1,8 @@
+/**
+ * Breadcrumbs: src > app > features > report-catalog > report catalog form utils
+ * Purpose: Provide shared value normalization and payload builders for report catalog editing flows.
+ * Public contract: Exports pure helpers used by report catalog form state, loaders, and save handlers.
+ */
 import { format } from 'date-fns';
 
 import type { JsonRecord } from '../../lib/rrlmsApi';
@@ -18,6 +23,9 @@ import type {
   WorkflowStep,
   WorkflowTimeline,
 } from './reportCatalogFormModels';
+import { buildLayoutId } from './reportCatalogFormLayoutActions';
+
+// Section: email and user defaults
 
 
 export const DEFAULT_EMAIL_BODY = `Hello {{APPROVER_NAME}},
@@ -44,6 +52,8 @@ const DEFAULT_CURRENT_USER = {
   email: 'app@rrlms.local',
   role: DEFAULT_ROLE_OPTIONS[DEFAULT_ROLE_OPTIONS.length - 1],
 };
+
+// Section: shared formatting and normalization
 
 
 export function formatRoleLabel(value: string) {
@@ -112,7 +122,7 @@ export function getPreferredCurrentUser(configData: AdminConfigData | null) {
 
 export function buildDefaultLayoutTemplate(author: string): LayoutTemplate {
   return {
-    id: 'TMPL-DEFAULT',
+    id: buildLayoutId('TMPL'),
     template_name: 'Default Layout',
     version: 'v1.0.0',
     delimiter: ',',
@@ -142,6 +152,8 @@ export function getEmailBody(template: CatalogEditorData['email_template']) {
 
   return content || DEFAULT_EMAIL_BODY;
 }
+
+// Section: payload builders
 
 function buildEmailTemplatePayload(template: EmailTemplate, reportName: string) {
   return {
@@ -227,6 +239,8 @@ export function buildCatalogEntryPayload({
     email_template: buildEmailTemplatePayload(emailTemplate, formData.report_name),
   };
 }
+
+// Section: schedule options
 
 export function getDueDayOptions(frequency: FormData['frequency']) {
   switch (frequency) {

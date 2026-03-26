@@ -22,18 +22,18 @@ export function GenieDrawerHeader({
   onStartFreshConversation,
 }: GenieDrawerHeaderProps) {
   return (
-    <div className="border-b border-[#dceee5] bg-white px-5 py-4 dark:border-[#244035] dark:bg-[#13201b]">
+    <div className="border-b border-[color:var(--brand-border)] bg-white px-5 py-4 dark:border-[color:var(--dark-border)] dark:bg-[color:var(--dark-bg)]">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <div className="flex items-center gap-2 text-[#1a4d3a]">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-[#1a4d3a] to-[#2d6b4f] text-white shadow-sm dark:from-[#23503e] dark:to-[#356851]">
+          <div className="flex items-center gap-2 text-[color:var(--brand-primary-dark)]">
+            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-[color:var(--brand-primary-dark)] to-[color:var(--brand-primary)] text-white shadow-sm dark:from-[color:var(--dark-bg)] dark:to-[#003DA5]">
               <Sparkles className="h-5 w-5" />
             </div>
             <div className="min-w-0">
-              <div className="truncate text-base font-semibold text-gray-900 dark:text-[#f4faf7]">
+              <div className="truncate text-base font-semibold text-gray-900 dark:text-[color:var(--dark-text)]">
                 {shellState?.spaceTitle || "Genie"}
               </div>
-              <div className="truncate text-xs text-gray-500 dark:text-[#9ab8ab]">
+              <div className="truncate text-xs text-gray-500 dark:text-[color:var(--dark-text-muted)]">
                 {shellState?.enabled
                   ? shellState.spaceDescription || "Natural language analytics for RRLMS"
                   : "Databricks Genie assistant"}
@@ -46,7 +46,7 @@ export function GenieDrawerHeader({
           <button
             type="button"
             onClick={onStartFreshConversation}
-            className="inline-flex items-center gap-2 rounded-xl border border-[#d5e8dd] bg-[#f7fbf9] px-3 py-2 text-sm font-medium text-[#1a4d3a] transition-colors hover:bg-[#edf7f2] dark:border-[#274338] dark:bg-[#16231e] dark:text-[#e5f2ec] dark:hover:bg-[#1c2d26]"
+            className="inline-flex items-center gap-2 rounded-xl border border-[color:var(--brand-border)] bg-[color:var(--brand-page-alt)] px-3 py-2 text-sm font-medium text-[color:var(--brand-primary-dark)] transition-colors hover:bg-[color:var(--brand-surface)] dark:border-[color:var(--dark-border)] dark:bg-[color:var(--dark-bg)] dark:text-[color:var(--dark-text)] dark:hover:bg-[color:var(--dark-hover)]"
           >
             <Plus className="h-4 w-4" />
             New chat
@@ -54,7 +54,7 @@ export function GenieDrawerHeader({
           <button
             type="button"
             onClick={onRefresh}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#d5e8dd] bg-[#f7fbf9] text-[#1a4d3a] transition-colors hover:bg-[#edf7f2] dark:border-[#274338] dark:bg-[#16231e] dark:text-[#e5f2ec] dark:hover:bg-[#1c2d26]"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[color:var(--brand-border)] bg-[color:var(--brand-page-alt)] text-[color:var(--brand-primary-dark)] transition-colors hover:bg-[color:var(--brand-surface)] dark:border-[color:var(--dark-border)] dark:bg-[color:var(--dark-bg)] dark:text-[color:var(--dark-text)] dark:hover:bg-[color:var(--dark-hover)]"
             title="Refresh Genie"
             aria-label="Refresh Genie"
           >
@@ -63,7 +63,7 @@ export function GenieDrawerHeader({
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#d5e8dd] bg-[#f7fbf9] text-[#1a4d3a] transition-colors hover:bg-[#edf7f2] dark:border-[#274338] dark:bg-[#16231e] dark:text-[#e5f2ec] dark:hover:bg-[#1c2d26]"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[color:var(--brand-border)] bg-[color:var(--brand-page-alt)] text-[color:var(--brand-primary-dark)] transition-colors hover:bg-[color:var(--brand-surface)] dark:border-[color:var(--dark-border)] dark:bg-[color:var(--dark-bg)] dark:text-[color:var(--dark-text)] dark:hover:bg-[color:var(--dark-hover)]"
             title="Close Genie"
             aria-label="Close Genie"
           >

@@ -1,0 +1,56 @@
+<svg width="1440" height="900" viewBox="0 0 1440 900" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="1440" height="900" fill="url(#bg)"/>
+  <rect width="1440" height="900" fill="url(#glow)" fill-opacity="0.65"/>
+  <g opacity="0.26">
+    <path d="M0 162H1440" stroke="#9FB9D8" stroke-width="1"/>
+    <path d="M0 270H1440" stroke="#9FB9D8" stroke-width="1"/>
+    <path d="M0 378H1440" stroke="#9FB9D8" stroke-width="1"/>
+    <path d="M0 486H1440" stroke="#9FB9D8" stroke-width="1"/>
+    <path d="M0 594H1440" stroke="#9FB9D8" stroke-width="1"/>
+    <path d="M0 702H1440" stroke="#9FB9D8" stroke-width="1"/>
+    <path d="M180 0V900" stroke="#9FB9D8" stroke-width="1"/>
+    <path d="M360 0V900" stroke="#9FB9D8" stroke-width="1"/>
+    <path d="M540 0V900" stroke="#9FB9D8" stroke-width="1"/>
+    <path d="M720 0V900" stroke="#9FB9D8" stroke-width="1"/>
+    <path d="M900 0V900" stroke="#9FB9D8" stroke-width="1"/>
+    <path d="M1080 0V900" stroke="#9FB9D8" stroke-width="1"/>
+    <path d="M1260 0V900" stroke="#9FB9D8" stroke-width="1"/>
+  </g>
+  <circle cx="270" cy="186" r="240" fill="#0EA5E9" fill-opacity="0.12"/>
+  <circle cx="1180" cy="770" r="310" fill="#14B8A6" fill-opacity="0.08"/>
+  <rect x="182" y="154" width="1076" height="592" rx="36" fill="white" fill-opacity="0.9"/>
+  <rect x="182.75" y="154.75" width="1074.5" height="590.5" rx="35.25" stroke="#C7D6E6" stroke-width="1.5"/>
+  <rect x="244" y="217" width="128" height="128" rx="34" fill="url(#logoPanel)"/>
+  <path d="M277 282C277 259.909 294.909 242 317 242H328C350.091 242 368 259.909 368 282V290C368 312.091 350.091 330 328 330H317C294.909 330 277 312.091 277 290V282Z" fill="#0F4C81" fill-opacity="0.18"/>
+  <path d="M293 260H324C338.359 260 350 271.641 350 286C350 300.359 338.359 312 324 312H293V260Z" fill="#164E63"/>
+  <path d="M318 260H333C344.598 260 354 269.402 354 281C354 292.598 344.598 302 333 302H318V260Z" fill="#0E7490"/>
+  <path d="M297 272H333" stroke="#E0F2FE" stroke-width="6" stroke-linecap="round"/>
+  <path d="M297 289H327" stroke="#E0F2FE" stroke-width="6" stroke-linecap="round"/>
+  <path d="M297 306H317" stroke="#E0F2FE" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="352" cy="235" r="13" fill="#14B8A6"/>
+  <path d="M352 228V242" stroke="white" stroke-width="3" stroke-linecap="round"/>
+  <path d="M345 235H359" stroke="white" stroke-width="3" stroke-linecap="round"/>
+  <text x="416" y="259" fill="#0F172A" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" letter-spacing="5.4">RRLMS</text>
+  <text x="416" y="316" fill="#0F172A" font-family="Segoe UI, Arial, sans-serif" font-size="56" font-weight="700">Master Product Presentation</text>
+  <text x="416" y="362" fill="#475569" font-family="Segoe UI, Arial, sans-serif" font-size="28" font-weight="500">Regulatory Reporting Lifecycle Management System</text>
+  <text x="244" y="454" fill="#0F4C81" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" letter-spacing="4">GUIDED PRODUCT WALKTHROUGH</text>
+  <text x="244" y="522" fill="#0F172A" font-family="Segoe UI, Arial, sans-serif" font-size="34" font-weight="700">Intake to governance in one deterministic reporting story</text>
+  <text x="244" y="580" fill="#475569" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="500">Real routes. Stable showcase records. Narrated cross-role workflow review.</text>
+  <text x="244" y="669" fill="#64748B" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="500">This presentation uses training-safe dummy data for reusable onboarding, review, and executive demonstration.</text>
+  <text x="244" y="718" fill="#64748B" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="500">No live filing actions or production records are shown in this recording.</text>
+  <defs>
+    <linearGradient id="bg" x1="130" y1="52" x2="1298" y2="848" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0F172A"/>
+      <stop offset="0.54" stop-color="#112847"/>
+      <stop offset="1" stop-color="#0B2530"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(720 420) rotate(90) scale(460 820)">
+      <stop stop-color="#E0F2FE" stop-opacity="0.2"/>
+      <stop offset="1" stop-color="#E0F2FE" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="logoPanel" x1="244" y1="217" x2="372" y2="345" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#ECFEFF"/>
+      <stop offset="1" stop-color="#DBEAFE"/>
+    </linearGradient>
+  </defs>
+</svg>

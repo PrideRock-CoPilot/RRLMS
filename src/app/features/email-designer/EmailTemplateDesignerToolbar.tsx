@@ -44,7 +44,7 @@ export function EmailTemplateDesignerToolbar({
             type="text"
             value={templateName}
             onChange={(event) => onTemplateNameChange(event.target.value)}
-            className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm font-medium focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+            className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm font-medium focus:border-[var(--ring)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
             placeholder="Template Name"
           />
         </div>
@@ -83,7 +83,7 @@ export function EmailTemplateDesignerToolbar({
         <button
           type="button"
           onClick={onTogglePreview}
-          className="flex items-center gap-2 rounded-md bg-blue-600 px-3 py-2 text-sm text-white hover:bg-blue-700"
+          className="flex items-center gap-2 rounded-md bg-[var(--primary)] px-3 py-2 text-sm text-white hover:bg-[color:var(--brand-header-start)]"
         >
           <Eye className="h-4 w-4" />
           Preview
@@ -99,7 +99,7 @@ export function EmailTemplateDesignerToolbar({
         <button
           type="button"
           onClick={onSaveTemplate}
-          className="flex items-center gap-2 rounded-md bg-[#2d8b5f] px-4 py-2 text-sm font-medium text-white hover:bg-[#3d9b6f]"
+          className="flex items-center gap-2 rounded-md bg-[var(--primary)] px-4 py-2 text-sm font-medium text-white hover:bg-[color:var(--brand-header-start)]"
         >
           <Save className="h-4 w-4" />
           Save Template

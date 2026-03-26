@@ -27,9 +27,15 @@ export function AdminConfigRolesTab({
     <div>
       <div className="mb-6">
         <p className="mb-4 text-sm text-gray-600">
-          Define role-based access control by assigning principals to roles with
-          optional LOB, state, and submission-state scoping.
+          Use Databricks or Microsoft Entra groups here as the primary production
+          access model. Each scope grants one of the standard roles with optional
+          LOB, state, and submission-state restrictions.
         </p>
+        <div className="mb-4 rounded-lg border border-[color:var(--brand-border)] bg-[color:var(--brand-surface)] p-4 text-sm text-gray-700">
+          Recommended pattern: assign groups to scoped roles here for enterprise,
+          line-of-business, market, or workflow coverage. Reserve direct user
+          assignments for exceptions.
+        </div>
         <div className="mb-2 grid grid-cols-2 gap-4">
           <div>
             <input
@@ -43,7 +49,7 @@ export function AdminConfigRolesTab({
                   principal: event.target.value,
                 })
               }
-              className="w-full rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+              className="w-full rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
             />
             <datalist id="admin-principal-suggestions">
               {principalSuggestions.map((suggestion) => (
@@ -59,8 +65,9 @@ export function AdminConfigRolesTab({
                 role: event.target.value,
               })
             }
-            className="rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+            className="rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
             title="Select role"
+            aria-label="Select role"
           >
             {roleOptions.map((role) => (
               <option key={role} value={role}>
@@ -78,7 +85,7 @@ export function AdminConfigRolesTab({
                 lob: event.target.value,
               })
             }
-            className="rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+            className="rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
           />
           <input
             type="text"
@@ -90,7 +97,7 @@ export function AdminConfigRolesTab({
                 state: event.target.value,
               })
             }
-            className="rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+            className="rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
           />
         </div>
         <input
@@ -103,11 +110,11 @@ export function AdminConfigRolesTab({
               submission_state: event.target.value,
             })
           }
-          className="mb-4 w-full rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+          className="mb-4 w-full rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
         />
         <button
           onClick={() => void onCreate()}
-          className="rounded bg-[#2d8b5f] px-4 py-2 text-white hover:bg-[#3d9b6f]"
+          className="rounded bg-[var(--primary)] px-4 py-2 text-white hover:bg-[color:var(--brand-header-start)]"
         >
           Create Scope
         </button>

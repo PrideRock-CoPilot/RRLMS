@@ -40,7 +40,7 @@ export function ReportCatalogBasicInfoTab({
             onChange={onInputChange}
             required
             placeholder="e.g., Monthly Enrollment Report"
-            className="w-full rounded-md border border-gray-300 px-4 py-2.5 focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+            className="w-full rounded-md border border-gray-300 px-4 py-2.5 focus:border-[var(--ring)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
           />
         </div>
 
@@ -54,7 +54,7 @@ export function ReportCatalogBasicInfoTab({
             onChange={onInputChange}
             required
             title="Select payor"
-            className="w-full rounded-md border border-gray-300 px-4 py-2.5 focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+            className="w-full rounded-md border border-gray-300 px-4 py-2.5 focus:border-[var(--ring)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
           >
             {payorOptions.map((option) => (
               <option key={option} value={option}>
@@ -74,7 +74,7 @@ export function ReportCatalogBasicInfoTab({
             onChange={onInputChange}
             required
             title="Select state"
-            className="w-full rounded-md border border-gray-300 px-4 py-2.5 focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+            className="w-full rounded-md border border-gray-300 px-4 py-2.5 focus:border-[var(--ring)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
           >
             {stateOptions.map((option) => (
               <option key={option} value={option}>
@@ -94,7 +94,7 @@ export function ReportCatalogBasicInfoTab({
             onChange={onInputChange}
             required
             title="Select line of business"
-            className="w-full rounded-md border border-gray-300 px-4 py-2.5 focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+            className="w-full rounded-md border border-gray-300 px-4 py-2.5 focus:border-[var(--ring)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
           >
             {lobOptions.map((option) => (
               <option key={option} value={option}>
@@ -114,7 +114,7 @@ export function ReportCatalogBasicInfoTab({
             onChange={onInputChange}
             required
             title="Select regulatory body"
-            className="w-full rounded-md border border-gray-300 px-4 py-2.5 focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+            className="w-full rounded-md border border-gray-300 px-4 py-2.5 focus:border-[var(--ring)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
           >
             {regulatoryBodyOptions.map((option) => (
               <option key={option} value={option}>
@@ -134,7 +134,7 @@ export function ReportCatalogBasicInfoTab({
             onChange={onInputChange}
             rows={3}
             placeholder="Brief description of the report purpose and contents..."
-            className="w-full rounded-md border border-gray-300 px-4 py-2.5 focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+            className="w-full rounded-md border border-gray-300 px-4 py-2.5 focus:border-[var(--ring)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
           />
         </div>
       </div>

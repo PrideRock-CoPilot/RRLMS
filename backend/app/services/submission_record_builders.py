@@ -1,7 +1,7 @@
 """
 Breadcrumbs: backend > app > services > submission record builders
 Purpose: Build submission-time records from report definitions without mixing record assembly into service facades.
-Public contract: Exports pure-ish helpers for assigned analyst, initial tasks, legacy approval fallbacks, artifacts, and comments.
+Public contract: Exports pure-ish helpers for assigned analyst, initial tasks, artifacts, and comments.
 """
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from datetime import date, timedelta
 from typing import Any
 from uuid import uuid4
 
-from ..domain.constants import APPROVAL_PENDING, TASK_STATUS_COMPLETED, TASK_STATUS_TODO
+from ..domain.constants import TASK_STATUS_COMPLETED, TASK_STATUS_TODO
 from ..lib.url_validation import validate_artifact_url
 from ..repositories.base import utc_now_iso
 from .submission_timeline import SubmissionSchedule
@@ -17,6 +17,8 @@ from .submission_timeline import SubmissionSchedule
 
 WORKFLOW_TASK_TYPES = {"TASK", "AUTO_ACTION"}
 
+
+# Section: assignment and task builders
 
 def assigned_analyst(report_definition: dict[str, Any], actor_name: str) -> str:
     workflow_steps = report_definition.get("workflow_steps") or []
@@ -61,30 +63,6 @@ def build_workflow_task_record(
         "is_active": 1,
         "step_order": step.get("step_order", 0),
         "step_type": step.get("step_type"),
-    }
-
-
-def build_workflow_approval_record(
-    *,
-    submission_id: str,
-    step: dict[str, Any],
-    default_approver_name: str,
-    default_approver_role: str,
-    default_step_order: int | None = None,
-) -> dict[str, Any]:
-    return {
-        "id": f"APR-{uuid4().hex[:8].upper()}",
-        "submission_id": submission_id,
-        "step_order": step.get("step_order", default_step_order),
-        "step_name": step.get("step_name", "Approval"),
-        "approver_name": step.get("assignee_name", default_approver_name),
-        "approver_role": step.get("assignee_role", default_approver_role),
-        "status": APPROVAL_PENDING,
-        "approved_at": None,
-        "comments": "",
-        "is_active": 1,
-        "sla_days": step.get("sla_days", 3),
-        "is_required": step.get("is_required", True),
     }
 
 
@@ -151,49 +129,7 @@ def build_initial_task_records(
     ]
 
 
-def build_initial_approval_records(
-    *,
-    submission_id: str,
-    approval_path: list[dict[str, Any]],
-    workflow_steps: list[dict[str, Any]],
-    actor_name: str,
-    actor_role: str,
-) -> list[dict[str, Any]]:
-    records: list[dict[str, Any]] = []
-    for step in workflow_steps:
-        if step.get("step_type") != "APPROVAL" or step.get("depends_on_step"):
-            continue
-        records.append(
-            build_workflow_approval_record(
-                submission_id=submission_id,
-                step=step,
-                default_approver_name=actor_name,
-                default_approver_role=actor_role,
-                default_step_order=len(records) + 1,
-            )
-        )
-
-    if records:
-        return records
-
-    fallback_records: list[dict[str, Any]] = []
-    for step in approval_path:
-        fallback_records.append(
-            {
-                "id": f"APR-{uuid4().hex[:8].upper()}",
-                "submission_id": submission_id,
-                "step_order": step.get("step_order", len(fallback_records) + 1),
-                "step_name": step.get("step_name", "Approval"),
-                "approver_name": step.get("approver_name", actor_name),
-                "approver_role": step.get("approver_role", actor_role),
-                "status": APPROVAL_PENDING,
-                "approved_at": None,
-                "comments": "",
-                "is_active": 1,
-            }
-        )
-    return fallback_records
-
+# Section: artifact and comment builders
 
 def build_artifact_records(
     *,

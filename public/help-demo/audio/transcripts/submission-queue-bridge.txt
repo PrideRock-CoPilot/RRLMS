@@ -1,0 +1,1 @@
+Submission Queue is where teams track active reporting work. It narrows the working set to what is live right now, who owns the next step, and where timing risk is building. From here, the team drills into the operating record.

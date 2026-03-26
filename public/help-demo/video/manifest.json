@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "generatedAt": "2026-03-24T14:11:02.179Z",
+  "warnings": [],
+  "presentation": {
+    "presentationId": "master-product-presentation",
+    "title": "Master product presentation",
+    "summary": "Recorded end-to-end walkthrough with synchronized voiceover, closed captions, and transcript access.",
+    "durationSeconds": 200.723,
+    "videoUrl": "/help-demo/video/master-product-presentation.mp4",
+    "transcriptPath": "docs/help/demo/master-demo-script.md",
+    "transcriptUrl": "/help-demo/video/master-product-presentation-transcript.txt",
+    "sourceDocumentPath": "docs/help/demo/master-demo-script.md",
+    "sourceAnchor": "scene-workspace-orientation",
+    "captions": [
+      {
+        "kind": "captions",
+        "label": "English",
+        "srclang": "en",
+        "src": "/help-demo/video/master-product-presentation.vtt",
+        "default": true
+      }
+    ],
+    "status": "ready",
+    "statusReason": "Recorded presentation asset is ready for runtime playback.",
+    "warnings": []
+  }
+}

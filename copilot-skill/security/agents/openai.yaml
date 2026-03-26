@@ -1,0 +1,4 @@
+interface:
+  display_name: "Security"
+  short_description: "RRLMS security hardening reviews"
+  default_prompt: "Use $security to review an RRLMS security issue, trust boundary, or release risk."

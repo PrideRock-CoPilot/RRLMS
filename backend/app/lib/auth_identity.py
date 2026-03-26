@@ -3,7 +3,10 @@
 # Public contract: Exports request identity extraction helpers for the authorization layer.
 from __future__ import annotations
 
-from fastapi import Request
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from fastapi import Request
 
 from ..config import Settings
 from .auth_models import RequestIdentity
@@ -57,7 +60,11 @@ def extract_request_identity(request: Request, settings: Settings) -> RequestIde
     if not actor_name:
         actor_name = _fallback_actor_name(actor_email)
 
-    if not (user_token and actor_email):
+    if not _is_authenticated_user_identity(
+        actor_email=actor_email,
+        user_token=user_token,
+        settings=settings,
+    ):
         return RequestIdentity(
             actor_id="",
             actor_name=actor_name,
@@ -73,6 +80,19 @@ def extract_request_identity(request: Request, settings: Settings) -> RequestIde
         user_token=user_token,
         auth_mode=AUTH_MODE_USER,
     )
+
+
+def _is_authenticated_user_identity(
+    *,
+    actor_email: str | None,
+    user_token: str | None,
+    settings: Settings,
+) -> bool:
+    if not actor_email:
+        return False
+    if user_token:
+        return True
+    return settings.data_backend == "databricks" and settings.sql_auth_mode == "app"
 
 
 def _resolve_user_token(

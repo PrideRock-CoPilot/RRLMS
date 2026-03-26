@@ -9,6 +9,12 @@ import {
   formatApprovalTargetsText,
   parseApprovalTargetsText,
 } from "../../lib/approvalTargets";
+import {
+  APPROVAL_MODES,
+  APPROVAL_MODE_LABELS,
+  ANY_ACTIVATION_STRATEGIES,
+  ANY_ACTIVATION_STRATEGY_LABELS,
+} from "../../lib/domain";
 import type { WorkflowStep } from "./reportCatalogFormModels";
 type ReportCatalogWorkflowApprovalFieldsProps = {
   index: number;
@@ -55,7 +61,7 @@ export function ReportCatalogWorkflowApprovalFields({
               onChange={(event) =>
                 onApplyWorkflowApprovalPolicy(index, event.target.value)
               }
-              className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+              className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
             >
               <option value="">Use Default Runtime Policy</option>
               {approvalPolicyChoices.map((policy) => (
@@ -78,7 +84,7 @@ export function ReportCatalogWorkflowApprovalFields({
                 onUpdateWorkflowStep(index, "group_label", event.target.value)
               }
               placeholder="Display label for this approval group"
-              className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+              className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
             />
           </div>
 
@@ -94,7 +100,7 @@ export function ReportCatalogWorkflowApprovalFields({
                 onUpdateWorkflowStep(index, "group_key", event.target.value)
               }
               placeholder="step-approval-manager"
-              className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+              className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
             />
           </div>
 
@@ -108,11 +114,11 @@ export function ReportCatalogWorkflowApprovalFields({
               onChange={(event) =>
                 onUpdateWorkflowStep(index, "approval_mode", event.target.value)
               }
-              className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+              className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
             >
-              <option value="SEQUENTIAL">Sequential</option>
-              <option value="ALL">All Must Approve</option>
-              <option value="ANY">Any Qualified Assignee</option>
+              {APPROVAL_MODES.map((m) => (
+                <option key={m} value={m}>{APPROVAL_MODE_LABELS[m] ?? m}</option>
+              ))}
             </select>
           </div>
 
@@ -132,12 +138,11 @@ export function ReportCatalogWorkflowApprovalFields({
                       event.target.value,
                     )
                   }
-                  className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+                  className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
                 >
-                  <option value="ALL_AT_ONCE">Activate All At Once</option>
-                  <option value="PRIMARY_SUBSET_FIRST">
-                    Activate Primary Subset First
-                  </option>
+                  {ANY_ACTIVATION_STRATEGIES.map((s) => (
+                    <option key={s} value={s}>{ANY_ACTIVATION_STRATEGY_LABELS[s] ?? s}</option>
+                  ))}
                 </select>
               </div>
 
@@ -157,7 +162,7 @@ export function ReportCatalogWorkflowApprovalFields({
                       Number.parseInt(event.target.value, 10) || 1,
                     )
                   }
-                  className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+                  className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
                 />
               </div>
             </>
@@ -184,7 +189,7 @@ export function ReportCatalogWorkflowApprovalFields({
               }
               rows={4}
               placeholder="One assignee per line: name|email|role"
-              className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+              className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
             />
             <p className="mt-1 text-xs text-gray-500">
               Use the first line as the primary reviewer when the policy uses
@@ -208,7 +213,7 @@ export function ReportCatalogWorkflowApprovalFields({
               }
               rows={3}
               placeholder="Optional delegates, one per line: name|email|role"
-              className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+              className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
             />
           </div>
 
@@ -228,7 +233,7 @@ export function ReportCatalogWorkflowApprovalFields({
                   Number.parseInt(event.target.value, 10) || 0,
                 )
               }
-              className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+              className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
             />
           </div>
 
@@ -248,7 +253,7 @@ export function ReportCatalogWorkflowApprovalFields({
                   Number.parseInt(event.target.value, 10) || 0,
                 )
               }
-              className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+              className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
             />
           </div>
 
@@ -268,7 +273,7 @@ export function ReportCatalogWorkflowApprovalFields({
                   Number.parseInt(event.target.value, 10) || 0,
                 )
               }
-              className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+              className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
             />
           </div>
 
@@ -288,7 +293,7 @@ export function ReportCatalogWorkflowApprovalFields({
               }
               rows={3}
               placeholder="Optional escalation targets, one per line: name|email|role"
-              className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+              className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
             />
           </div>
         </div>

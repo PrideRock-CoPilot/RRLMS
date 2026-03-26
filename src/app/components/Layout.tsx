@@ -4,116 +4,64 @@
  * Public contract: Exports the module surface used by adjacent features and callers.
  */
 import { useEffect, useState } from "react";
-import type { LucideIcon } from "lucide-react";
-import {
-
-// Section: module implementation
-
-  BarChart3,
-  ClipboardList,
-  FileText,
-  FolderOpen,
-  History,
-  Inbox,
-  LayoutDashboard,
-  Mail,
-  ScrollText,
-  Settings,
-  Sparkles,
-} from "lucide-react";
+import { Sparkles } from "lucide-react";
 import { Outlet, useLocation } from "react-router";
-import { AccessDenied } from "./AccessDenied";
+import { AppShellHeader } from "./AppShellHeader";
 import { Footer } from "./Footer";
 import { GenieDrawer } from "./genie/GenieDrawer";
+import {
+  LayoutAccessDenied,
+  LayoutAccessRestricted,
+  LayoutAccessUnavailable,
+} from "./layout/LayoutAccessState";
+import {
+  ADMIN_NAV_ITEMS,
+  MAIN_CONTENT_ID,
+  PRIMARY_NAV_ITEMS,
+  readStoredSidebarCollapsed,
+  SIDEBAR_COLLAPSED_STORAGE_KEY,
+} from "./layout/layoutNavigation";
 import { WorkspaceSidebar } from "./layout/WorkspaceSidebar";
+import { Toaster } from "./ui/sonner";
 import { UserAgreementModal } from "./UserAgreementModal";
-import { ApiRequestError } from "../lib/api";
-import { fetchCurrentAccess, submitAccessRequest, acceptUserAgreement } from "../lib/rrlmsApi";
+import { GlobalActivityIndicator } from "./ui/GlobalActivityIndicator";
+import { PageWalkthroughLauncher } from "../features/help-guide/PageWalkthroughLauncher";
+import { TrainingModeOverlay } from "../features/help-guide/training/TrainingModeOverlay";
+import { createFallbackAccessSnapshot, fetchCurrentAccessSnapshot } from "../lib/accessBootstrap";
+import { submitAccessRequest, acceptUserAgreement } from "../lib/rrlmsApi";
 import type { CurrentAccessData } from "../lib/rrlmsModels";
 import {
   CurrentAccessProvider,
   getPathAccessDecision,
-  roleLabel,
 } from "../lib/accessPolicy";
+import { setCurrentActorScope } from "../lib/activitySession";
+import { BRAND_CSS_VARS } from "../lib/brand";
+import { useStartupData } from "../lib/startupData";
+import { useTrackedCachedResource } from "../lib/useTrackedCachedResource";
 import { LoadingScreen } from "./ui/LoadingScreen";
 import { cn } from "./ui/utils";
 
-const SIDEBAR_COLLAPSED_STORAGE_KEY = "rrlms.sidebar-collapsed";
-
-type NavigationItem = {
-  label: string;
-  to: string;
-  icon: LucideIcon;
-  end?: boolean;
-};
-
-const PRIMARY_NAV_ITEMS: NavigationItem[] = [
-  { label: "Dashboard", to: "/", icon: LayoutDashboard, end: true },
-  { label: "Report Catalog", to: "/report-catalog", icon: FolderOpen },
-  { label: "Submission Queue", to: "/submission-queue", icon: ClipboardList },
-  { label: "Approval Inbox", to: "/approval-inbox", icon: Inbox },
-  { label: "Reports", to: "/reports", icon: FileText },
-  { label: "Analytics", to: "/analytics", icon: BarChart3 },
-  { label: "Approval History", to: "/approval-history", icon: History },
-  { label: "Audit Log", to: "/audit-log", icon: ScrollText },
-];
-
-const ADMIN_NAV_ITEMS: NavigationItem[] = [
-  { label: "Email Templates", to: "/admin/email-templates", icon: Mail },
-  { label: "System Configuration", to: "/admin-config", icon: Settings },
-];
-
-function readStoredSidebarCollapsed() {
-  if (typeof window === "undefined") {
-    return false;
-  }
-
-  try {
-    return window.localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY) === "true";
-  } catch {
-    return false;
-  }
-}
-
-const FALLBACK_ACCESS_SNAPSHOT: CurrentAccessData = {
-  actor: {
-    actorName: "Databricks User",
-    actorEmail: "identity unavailable",
-    actorRole: "REQUESTER",
-    authMode: "anonymous",
-    hasAccess: false,
-    directoryGroups: [],
-  },
-  pendingAgreements: [],
-  accessRequests: [],
-};
+// Section: module implementation
 
 export function Layout() {
   const location = useLocation();
+  const isImmersiveHelpDemoRoute = location.pathname === "/help/demo/fullscreen";
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(readStoredSidebarCollapsed);
   const [isGenieOpen, setIsGenieOpen] = useState(false);
-  const [currentAccess, setCurrentAccess] = useState<CurrentAccessData | null>(null);
-  const [isAccessLoading, setIsAccessLoading] = useState(true);
-  const [accessError, setAccessError] = useState("");
   const [isAgreementSubmitting, setIsAgreementSubmitting] = useState(false);
-
-  async function loadAccess() {
-    setIsAccessLoading(true);
-    try {
-      const snapshot = await fetchCurrentAccess();
-      setCurrentAccess(snapshot);
-      setAccessError("");
-    } catch (error) {
-      if (error instanceof ApiRequestError && error.status === 404) {
-        setCurrentAccess(FALLBACK_ACCESS_SNAPSHOT);
-        setAccessError("");
-        return;
-      }
-      setAccessError(error instanceof Error ? error.message : "Unable to load access information.");
-    } finally {
-      setIsAccessLoading(false);
-    }
-  }
+  const { access: startupAccess } = useStartupData();
+  const accessResource = useTrackedCachedResource<CurrentAccessData>({
+    cacheKey: "access:current",
+    scenario: "access",
+    label: "Loading access policy...",
+    load: async () => fetchCurrentAccessSnapshot(),
+    resolveActorScope: (snapshot) => snapshot.actor.actorEmail,
+    initialData: startupAccess ?? undefined,
+  });
+  const currentAccess = accessResource.data ?? null;
+  const isAccessLoading = accessResource.isLoading;
+  const accessError = accessResource.errorMessage;
+  const fallbackAccess = createFallbackAccessSnapshot();
 
   useEffect(() => {
     try {
@@ -127,8 +75,36 @@ export function Layout() {
   }, [isSidebarCollapsed]);
 
   useEffect(() => {
-    void loadAccess();
-  }, []);
+    if (!currentAccess) {
+      return;
+    }
+    setCurrentActorScope(currentAccess.actor.actorEmail);
+  }, [currentAccess]);
+
+  useEffect(() => {
+    if (isImmersiveHelpDemoRoute || typeof document === "undefined") {
+      return;
+    }
+
+    const activeElement = document.activeElement as HTMLElement | null;
+    const shouldMoveFocus =
+      !activeElement
+      || activeElement === document.body
+      || activeElement.closest("header, nav, aside") !== null;
+
+    if (!shouldMoveFocus) {
+      return;
+    }
+
+    const frameId = window.requestAnimationFrame(() => {
+      const mainContent = document.getElementById(MAIN_CONTENT_ID);
+      mainContent?.focus({ preventScroll: true });
+    });
+
+    return () => {
+      window.cancelAnimationFrame(frameId);
+    };
+  }, [isImmersiveHelpDemoRoute, location.pathname]);
 
   async function handleSubmitAccessRequest(payload: {
     business_justification: string;
@@ -136,7 +112,7 @@ export function Layout() {
     manager_email: string | null;
   }) {
     await submitAccessRequest(payload);
-    await loadAccess();
+    await accessResource.refresh({ preserveData: true });
   }
 
   async function handleAcceptAgreement() {
@@ -148,7 +124,7 @@ export function Layout() {
     setIsAgreementSubmitting(true);
     try {
       await acceptUserAgreement(agreement.id);
-      await loadAccess();
+      await accessResource.refresh({ preserveData: true });
     } finally {
       setIsAgreementSubmitting(false);
     }
@@ -166,133 +142,124 @@ export function Layout() {
     .filter((section) => section.items.length > 0);
 
   if (isAccessLoading) {
-    return <LoadingScreen message="Loading access policy..." minHeight="100vh" />;
+    return (
+      <LoadingScreen
+        message="Loading access policy..."
+        minHeight="100vh"
+        scenario="access"
+        quoteSeed="access:current"
+      />
+    );
   }
 
-  if (accessError) {
+  if (accessError && !currentAccess) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#e8f3ee] p-6 dark:bg-[#0e1714]">
-        <AccessDenied
-          actorName={currentAccess?.actor.actorName ?? "Databricks User"}
-          actorEmail={currentAccess?.actor.actorEmail ?? "identity unavailable"}
-          accessRequests={currentAccess?.accessRequests ?? []}
-          title="Access Review Unavailable"
-          description="RRLMS could not load your access policy right now. The request workflow is shown below so users still see the correct path for getting access."
-          supportMessage={accessError}
-          disableRequestForm
-          onSubmit={handleSubmitAccessRequest}
-        />
-      </div>
+      <LayoutAccessUnavailable
+        fallbackAccess={fallbackAccess}
+        accessError={accessError}
+        onSubmitAccessRequest={handleSubmitAccessRequest}
+      />
     );
   }
 
   if (currentAccess && (currentAccess.actor.authMode === "anonymous" || !currentAccess.actor.hasAccess)) {
-    const isAnonymous = currentAccess.actor.authMode === "anonymous";
     return (
-      <div className="flex min-h-screen flex-col bg-[#e8f3ee] dark:bg-[#0e1714]">
-        <header className="flex items-center justify-between bg-gradient-to-r from-[#1a4d3a] to-[#2d6b4f] px-6 py-3 text-white dark:from-[#123528] dark:to-[#1f4d3b]">
-          <div>
-            <h1 className="text-xl font-semibold">RRLMS</h1>
-            <p className="text-xs opacity-90">Regulatory Reporting Lifecycle Management System</p>
-          </div>
-          <div className="text-right text-sm">
-            <div>{currentAccess.actor.actorName}</div>
-            <div className="text-xs opacity-80">{currentAccess.actor.actorEmail}</div>
-          </div>
-        </header>
-
-        <main className="flex-1 px-6 py-10">
-          <AccessDenied
-            actorName={currentAccess.actor.actorName}
-            actorEmail={currentAccess.actor.actorEmail}
-            accessRequests={currentAccess.accessRequests}
-            title={isAnonymous ? "Databricks Login Required" : "Access Denied"}
-            description={
-              isAnonymous
-                ? "RRLMS is closed by default when login is required. Sign in with your Databricks-managed identity first, then request access if you still do not have an active role assignment."
-                : "Your Databricks identity is authenticated, but no active RRLMS role assignment was found for you or your groups. Submit a request below and an administrator can review it."
-            }
-            supportMessage={
-              isAnonymous
-                ? "Access request submission is disabled until a valid Databricks user context is present."
-                : undefined
-            }
-            disableRequestForm={isAnonymous}
-            onSubmit={handleSubmitAccessRequest}
-          />
-        </main>
-      </div>
+      <LayoutAccessDenied
+        currentAccess={currentAccess}
+        accessError={accessError}
+        isAnonymous={currentAccess.actor.authMode === "anonymous"}
+        onSubmitAccessRequest={handleSubmitAccessRequest}
+      />
     );
   }
 
   if (currentAccess && !pathAccess.allowed) {
     return (
-      <div className="flex min-h-screen flex-col bg-[#e8f3ee] dark:bg-[#0e1714]">
-        <header className="flex items-center justify-between bg-gradient-to-r from-[#1a4d3a] to-[#2d6b4f] px-6 py-3 text-white dark:from-[#123528] dark:to-[#1f4d3b]">
-          <div>
-            <h1 className="text-xl font-semibold">RRLMS</h1>
-            <p className="text-xs opacity-90">Regulatory Reporting Lifecycle Management System</p>
-          </div>
-          <div className="text-right text-sm">
-            <div>{currentAccess.actor.actorName}</div>
-            <div className="text-xs opacity-80">
-              {currentAccess.actor.actorRole} / {currentAccess.actor.actorEmail}
-            </div>
-          </div>
-        </header>
-
-        <main className="flex-1 px-6 py-10">
-          <AccessDenied
-            actorName={currentAccess.actor.actorName}
-            actorEmail={currentAccess.actor.actorEmail}
-            accessRequests={currentAccess.accessRequests}
-            title="Restricted Area"
-            description={`This route stays closed by default. ${roleLabel(pathAccess.minimumRole)} or higher is required for ${location.pathname}.`}
-            supportMessage={`Current role: ${currentAccess.actor.actorRole}`}
-            disableRequestForm
-            onSubmit={handleSubmitAccessRequest}
-          />
-        </main>
-      </div>
+      <LayoutAccessRestricted
+        currentAccess={currentAccess}
+        accessError={accessError}
+        pathname={location.pathname}
+        minimumRole={pathAccess.minimumRole}
+        onSubmitAccessRequest={handleSubmitAccessRequest}
+      />
     );
   }
 
   if (!currentAccess) {
-    return <LoadingScreen message="Loading access policy..." minHeight="100vh" />;
+    return (
+      <LoadingScreen
+        message="Loading access policy..."
+        minHeight="100vh"
+        scenario="access"
+        quoteSeed="access:current"
+      />
+    );
+  }
+
+  if (isImmersiveHelpDemoRoute) {
+    return (
+      <CurrentAccessProvider value={currentAccess}>
+        <div
+          style={BRAND_CSS_VARS}
+          className="min-h-screen bg-[color:var(--brand-page)] dark:bg-[color:var(--dark-bg)]"
+        >
+          <Outlet />
+
+          {currentAccess.pendingAgreements.length > 0 ? (
+            <UserAgreementModal
+              agreement={currentAccess.pendingAgreements[0]}
+              onAccept={handleAcceptAgreement}
+              isSubmitting={isAgreementSubmitting}
+            />
+          ) : null}
+        </div>
+      </CurrentAccessProvider>
+    );
   }
 
   return (
     <CurrentAccessProvider value={currentAccess}>
-      <div className="flex min-h-screen flex-col bg-[#e8f3ee] dark:bg-[#0e1714]">
-        <header className="flex items-center justify-between bg-gradient-to-r from-[#1a4d3a] to-[#2d6b4f] px-6 py-3 text-white dark:from-[#123528] dark:to-[#1f4d3b]">
-          <div>
-            <h1 className="text-xl font-semibold">RRLMS</h1>
-            <p className="text-xs opacity-90">Regulatory Reporting Lifecycle Management System</p>
-          </div>
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setIsGenieOpen((currentValue) => !currentValue)}
-              data-testid="genie-toggle"
-              className={cn(
-                "inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/20 text-white transition-colors",
-                isGenieOpen ? "bg-white/20" : "bg-white/10 hover:bg-white/15",
-              )}
-              title={isGenieOpen ? "Close Genie panel" : "Open Genie panel"}
-              aria-label={isGenieOpen ? "Close Genie panel" : "Open Genie panel"}
-              aria-expanded={isGenieOpen}
-            >
-              <Sparkles className="h-4 w-4" />
-            </button>
-          </div>
-        </header>
+      <div
+        style={BRAND_CSS_VARS}
+        className="flex min-h-screen flex-col bg-[color:var(--brand-page)] dark:bg-[color:var(--dark-bg)]"
+      >
+        <a
+          href={`#${MAIN_CONTENT_ID}`}
+          className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[90] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-[color:var(--brand-ink)]"
+        >
+          Skip to main content
+        </a>
+        <AppShellHeader
+          rightContent={
+            <>
+              <GlobalActivityIndicator />
+              <button
+                type="button"
+                onClick={() => setIsGenieOpen((currentValue) => !currentValue)}
+                data-testid="genie-toggle"
+                className={cn(
+                  "inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/20 text-white transition-colors",
+                  isGenieOpen ? "bg-white/20" : "bg-white/10 hover:bg-white/15",
+                )}
+                title={isGenieOpen ? "Close Genie panel" : "Open Genie panel"}
+                aria-label={isGenieOpen ? "Close Genie panel" : "Open Genie panel"}
+                aria-controls="genie-panel"
+                aria-expanded={isGenieOpen}
+              >
+                <Sparkles className="h-4 w-4" />
+              </button>
+            </>
+          }
+        />
 
         <div className="flex min-h-0 flex-1">
           <WorkspaceSidebar
             currentAccess={currentAccess}
             isSidebarCollapsed={isSidebarCollapsed}
             navSections={navSections}
-            onRefreshAccess={loadAccess}
+            onRefreshAccess={() => {
+              void accessResource.refresh({ preserveData: true });
+            }}
             onToggleCollapse={() => setIsSidebarCollapsed((currentValue) => !currentValue)}
             onExpand={() => setIsSidebarCollapsed(false)}
           />
@@ -303,12 +270,21 @@ export function Layout() {
               isGenieOpen && "xl:pr-[34rem]",
             )}
           >
-            <main className="min-h-0 flex-1 overflow-auto">
-              <Outlet />
-            </main>
+            <div className="relative min-h-0 flex-1">
+              <PageWalkthroughLauncher isShiftedForGenie={isGenieOpen} />
+              <main
+                id={MAIN_CONTENT_ID}
+                tabIndex={-1}
+                className="h-full min-h-0 overflow-auto outline-none"
+              >
+                <Outlet />
+              </main>
+            </div>
             <Footer />
           </div>
         </div>
+
+        <TrainingModeOverlay isShiftedForGenie={isGenieOpen} />
 
         {currentAccess && currentAccess.pendingAgreements.length > 0 ? (
           <UserAgreementModal
@@ -319,6 +295,7 @@ export function Layout() {
         ) : null}
 
         <GenieDrawer isOpen={isGenieOpen} onClose={() => setIsGenieOpen(false)} />
+        <Toaster />
       </div>
     </CurrentAccessProvider>
   );

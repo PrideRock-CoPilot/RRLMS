@@ -1,0 +1,1 @@
+Requests is the intake workspace. This is where ad hoc asks, report changes, and regulator correspondence are captured before downstream work begins. That keeps context traceable and prevents important decisions from disappearing into email or chat.

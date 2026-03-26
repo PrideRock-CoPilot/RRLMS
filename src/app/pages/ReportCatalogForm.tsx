@@ -3,7 +3,12 @@
  * Purpose: Orchestrate the report catalog editor route without burying state and handlers in the page file.
  * Public contract: Exports the route-level report catalog form page component.
  */
-import { LoadingScreen } from "../components/ui/LoadingScreen";
+import {
+  FormSkeleton,
+  PagePanelSkeleton,
+  PageTabBarSkeleton,
+  Skeleton,
+} from "../components/ui/skeleton";
 import { ReportCatalogBasicInfoTab } from "../features/report-catalog/ReportCatalogBasicInfoTab";
 import { ReportCatalogDiscussionPanel } from "../features/report-catalog/ReportCatalogDiscussionPanel";
 import { ReportCatalogFormHeader } from "../features/report-catalog/ReportCatalogFormHeader";
@@ -22,19 +27,34 @@ export function ReportCatalogForm() {
 
   if (page.isLoading) {
     return (
-      <div className="bg-[#e8f5f0] p-6">
-        <div className="mx-auto max-w-7xl">
-          <LoadingScreen
-            message="Loading report configuration..."
-            minHeight="360px"
-          />
+      <div className="bg-[color:var(--brand-surface)] pb-64">
+        <div className="border-b border-gray-200 bg-white/95 shadow-sm">
+          <div className="mx-auto max-w-7xl px-6 py-5">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
+              <div className="space-y-3">
+                <Skeleton className="h-8 w-64" />
+                <Skeleton className="h-4 w-96 max-w-full" />
+              </div>
+              <div className="flex gap-3">
+                <Skeleton className="h-10 w-24" />
+                <Skeleton className="h-10 w-32" />
+              </div>
+            </div>
+            <PageTabBarSkeleton tabs={6} />
+          </div>
+        </div>
+        <div className="mx-auto max-w-7xl space-y-6 px-6 py-8">
+          <div className="rounded-2xl bg-white p-6 shadow-sm">
+            <FormSkeleton fields={6} />
+          </div>
+          <PagePanelSkeleton lines={6} />
         </div>
       </div>
     );
   }
 
   return (
-    <div className="bg-[#e8f5f0] pb-64">
+    <div className="bg-[color:var(--brand-surface)] pb-64">
       <ReportCatalogFormHeader
         activeTab={page.activeTab}
         comments={page.comments}
@@ -48,7 +68,7 @@ export function ReportCatalogForm() {
 
       <div className="mx-auto max-w-7xl px-6 py-8">
         {page.errorMessage ? (
-          <div className="mb-6 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          <div role="alert" className="mb-6 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
             {page.errorMessage}
           </div>
         ) : null}

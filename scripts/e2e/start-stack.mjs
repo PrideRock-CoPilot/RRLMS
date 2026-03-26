@@ -10,15 +10,19 @@ import { dirname, join, resolve } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 
+// Section: runtime bootstrap
+
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(scriptDir, "..", "..");
 const frontendDistDir = join(repoRoot, "dist");
+const extraPythonPath = process.env.RRLMS_E2E_EXTRA_PYTHONPATH ?? null;
 const tempDir = mkdtempSync(join(tmpdir(), "rrlms-e2e-"));
 const sqlitePath = join(tempDir, "rrlms-e2e.sqlite3");
 const serverBaseUrl = process.env.RRLMS_E2E_BASE_URL ?? "http://127.0.0.1:3101";
 const serverUrl = new URL(serverBaseUrl);
 const serverPort = serverUrl.port || (serverUrl.protocol === "https:" ? "443" : "80");
-const pythonCommand = resolvePythonCommand();
+let cleanedUp = false;
+const pythonLaunch = resolvePythonLaunch();
 
 const roleScopes = [
   createRoleScope("admin-1@rrlms.local", "ADMIN"),
@@ -30,6 +34,7 @@ const roleScopes = [
 
 const runtimeEnv = {
   ...process.env,
+  PYTHONPATH: extendPythonPath(process.env.PYTHONPATH, extraPythonPath),
   RRLMS_API_PORT: serverPort,
   RRLMS_APP_BASE_URL: serverBaseUrl,
   RRLMS_CORS_ORIGIN: serverBaseUrl,
@@ -47,7 +52,7 @@ const runtimeEnv = {
   RRLMS_USE_DATABRICKS_USER_AUTH: "true",
 };
 
-const bootstrap = spawnSync(pythonCommand, ["scripts/bootstrap_runtime.py"], {
+const bootstrap = spawnSync(pythonLaunch.command, [...pythonLaunch.args, "scripts/bootstrap_runtime.py"], {
   cwd: repoRoot,
   env: runtimeEnv,
   stdio: "inherit",
@@ -58,13 +63,11 @@ if (bootstrap.status !== 0) {
   process.exit(bootstrap.status ?? 1);
 }
 
-const child = spawn(pythonCommand, ["-m", "backend.app.main"], {
+const child = spawn(pythonLaunch.command, [...pythonLaunch.args, "-m", "backend.app.main"], {
   cwd: repoRoot,
   env: runtimeEnv,
   stdio: "inherit",
 });
-
-let cleanedUp = false;
 
 child.on("error", (error) => {
   console.error("Unable to start the RRLMS E2E backend.", error);
@@ -84,6 +87,8 @@ child.on("exit", (code, signal) => {
 process.on("SIGINT", () => shutdown("SIGINT"));
 process.on("SIGTERM", () => shutdown("SIGTERM"));
 
+// Section: support helpers
+
 function createRoleScope(principal, role) {
   return {
     principal,
@@ -94,19 +99,99 @@ function createRoleScope(principal, role) {
   };
 }
 
-function resolvePythonCommand() {
+function resolvePythonLaunch() {
   const localCandidates = [
     join(repoRoot, ".venv", "Scripts", "python.exe"),
     join(repoRoot, ".venv", "bin", "python"),
   ];
 
   for (const candidate of localCandidates) {
-    if (existsSync(candidate)) {
-      return candidate;
+    if (existsSync(candidate) && isUsablePythonLaunch({ command: candidate, args: [] })) {
+      return { command: candidate, args: [] };
     }
   }
 
-  return process.platform === "win32" ? "python" : "python3";
+  if (process.platform === "win32") {
+    const launcherResult = spawnSync(
+      "py",
+      ["-3", "-c", "import sys; print(sys.executable)"],
+      {
+        cwd: repoRoot,
+        env: process.env,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+      },
+    );
+    const launcherPath = String(launcherResult.stdout ?? "")
+      .split(/\r?\n/)
+      .map((value) => value.trim())
+      .find(Boolean);
+    if (
+      launcherResult.status === 0
+      && launcherPath
+      && existsSync(launcherPath)
+      && isUsablePythonLaunch({ command: launcherPath, args: [] })
+    ) {
+      return { command: launcherPath, args: [] };
+    }
+
+    const whereResult = spawnSync("where.exe", ["python"], {
+      cwd: repoRoot,
+      env: process.env,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+    if (whereResult.status === 0) {
+      const whereCandidates = String(whereResult.stdout ?? "")
+        .split(/\r?\n/)
+        .map((value) => value.trim())
+        .filter((value) => value && existsSync(value));
+      if (whereCandidates.length > 0) {
+        const resolvedCandidate = whereCandidates.find((candidate) =>
+          isUsablePythonLaunch({ command: candidate, args: [] }),
+        );
+        if (resolvedCandidate) {
+          return { command: resolvedCandidate, args: [] };
+        }
+      }
+    }
+
+    return { command: "python", args: [] };
+  }
+
+  return { command: "python3", args: [] };
+}
+
+function isUsablePythonLaunch(launch) {
+  const result = spawnSync(
+    launch.command,
+    [
+      ...launch.args,
+      "-c",
+      "import databricks.sdk, fastapi, uvicorn; print('ok')",
+    ],
+    {
+      cwd: repoRoot,
+      env: process.env,
+      stdio: "ignore",
+    },
+  );
+  return result.status === 0;
+}
+
+function extendPythonPath(existingPythonPath, extraPath) {
+  if (!extraPath) {
+    return existingPythonPath;
+  }
+  const delimiter = process.platform === "win32" ? ";" : ":";
+  const currentParts = String(existingPythonPath ?? "")
+    .split(delimiter)
+    .map((value) => value.trim())
+    .filter(Boolean);
+  if (currentParts.includes(extraPath)) {
+    return currentParts.join(delimiter);
+  }
+  return [extraPath, ...currentParts].join(delimiter);
 }
 
 function shutdown(signal) {

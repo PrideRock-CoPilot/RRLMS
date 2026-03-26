@@ -34,20 +34,20 @@ export function UserAgreementDocument({
   return (
     <div
       className={cn(
-        "overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-[#284339] dark:bg-[#13201b]",
+        "overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-[color:var(--dark-border)] dark:bg-[color:var(--dark-bg)]",
         className,
       )}
     >
-      <div className="border-b border-gray-200 px-6 py-4 dark:border-[#284339]">
+      <div className="border-b border-gray-200 px-6 py-4 dark:border-[color:var(--dark-border)]">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
-            <div className="text-xs font-semibold uppercase tracking-[0.18em] text-[#2d8b5f]">
+            <div className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--primary)]">
               User Agreement
             </div>
-            <h2 className="mt-1 text-xl font-semibold text-gray-900 dark:text-[#f4faf7]">
+            <h2 className="mt-1 text-xl font-semibold text-gray-900 dark:text-[color:var(--dark-text)]">
               {agreement.title}
             </h2>
-            <p className="mt-1 text-sm text-gray-600 dark:text-[#b3c9bd]">
+            <p className="mt-1 text-sm text-gray-600 dark:text-[color:var(--brand-muted)]">
               {buildAgreementMetadata(agreement)}
             </p>
           </div>
@@ -57,13 +57,13 @@ export function UserAgreementDocument({
       </div>
 
       <div className="max-h-[68vh] overflow-y-auto px-6 py-5">
-        <div className="whitespace-pre-wrap text-sm leading-6 text-gray-700 dark:text-[#d4e7de]">
+        <div className="whitespace-pre-wrap text-sm leading-6 text-gray-700 dark:text-[color:var(--dark-text-secondary)]">
           {agreement.content}
         </div>
       </div>
 
       {footer ? (
-        <div className="border-t border-gray-200 bg-gray-50 px-6 py-4 dark:border-[#284339] dark:bg-[#101916]">
+        <div className="border-t border-gray-200 bg-gray-50 px-6 py-4 dark:border-[color:var(--dark-border)] dark:bg-[color:var(--dark-bg)]">
           {footer}
         </div>
       ) : null}

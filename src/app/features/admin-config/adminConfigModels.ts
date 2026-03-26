@@ -72,6 +72,9 @@ export type ApprovalPolicyFormState = {
   reminder_delay_days: string;
   reminder_interval_days: string;
   escalation_delay_days: string;
+  reminder_delay_unit: string;
+  reminder_interval_unit: string;
+  escalation_delay_unit: string;
   escalation_targets_text: string;
   default_delegate_targets_text: string;
 };
@@ -104,13 +107,23 @@ export const ADMIN_CONFIG_TABS: Array<{ id: TabType; label: string }> = [
 ];
 
 export const DROPDOWN_OPTIONS = [
-  { key: "payor", label: "Payor" },
-  { key: "state", label: "State" },
-  { key: "lob", label: "Line of Business" },
-  { key: "frequency", label: "Frequency" },
-  { key: "filingBasis", label: "Filing Basis" },
-  { key: "submissionChannel", label: "Submission Channel" },
-  { key: "regulatoryBody", label: "Regulatory Body" },
+  { key: "payor", label: "Payor", description: "Manage payor values used across reporting definitions and filtering." },
+  { key: "state", label: "State", description: "Manage state values used across reporting definitions and filtering." },
+  { key: "lob", label: "Line of Business", description: "Manage line-of-business values used across reporting definitions and filtering." },
+  { key: "frequency", label: "Frequency", description: "Manage report frequency values used across report setup." },
+  { key: "filingBasis", label: "Filing Basis", description: "Manage filing basis values used across report setup." },
+  { key: "submissionChannel", label: "Submission Channel", description: "Manage submission channel values used across report setup." },
+  { key: "regulatoryBody", label: "Regulatory Body", description: "Manage regulatory body values used across report setup." },
+  { key: "requestSource", label: "Request Source", description: "Manage business request sources used across ad hoc and report change intake." },
+  { key: "requestOriginChannel", label: "Request Origin Channel", description: "Manage intake channels used when business requests arrive by email, meeting, ticket, or other source." },
+  { key: "attestationType", label: "Attestation Types", description: "Manage named attestation types used on submission governance records." },
+  { key: "evidenceType", label: "Evidence Types", description: "Manage proof, acknowledgment, and supporting evidence types used on submission governance records." },
+  { key: "evidenceStorageProvider", label: "Evidence Storage Providers", description: "Manage approved external storage providers used for linked submission evidence." },
+  {
+    key: "approvalOverrideRole",
+    label: "Approval Override Roles",
+    description: "Roles listed here can override any approval assignment. Override reason entry remains required for every override.",
+  },
 ] as const;
 
 export function todayIso() {
@@ -188,6 +201,9 @@ export function createApprovalPolicyFormState(): ApprovalPolicyFormState {
     reminder_delay_days: "0",
     reminder_interval_days: "0",
     escalation_delay_days: "0",
+    reminder_delay_unit: "BUSINESS_DAYS",
+    reminder_interval_unit: "BUSINESS_DAYS",
+    escalation_delay_unit: "BUSINESS_DAYS",
     escalation_targets_text: "",
     default_delegate_targets_text: "",
   };

@@ -54,3 +54,10 @@ class Settings:
     notification_sender_email: str | None
     notification_sender_name: str
     notification_smtp_use_tls: bool
+    sql_auth_mode: str = "user"
+    databricks_sql_gateway_max_active: int = 32
+    databricks_sql_gateway_acquire_timeout_seconds: int = 2
+    config_cache_ttl_seconds: int = 120
+    slow_request_threshold_ms: int = 1000
+    slow_sql_threshold_ms: int = 250
+    slow_sql_gateway_wait_threshold_ms: int = 250

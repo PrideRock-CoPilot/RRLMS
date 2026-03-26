@@ -3,9 +3,10 @@
  * Purpose: Manage AdminConfig route state, reloads, and shared mutation handling outside the route component.
  * Public contract: Exports the AdminConfig page hook used by the route-level AdminConfig page.
  */
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router";
 
-import { fetchAdminConfig, runSlaScan } from "../../lib/rrlmsApi";
+import { fetchAdminConfig, type AccessRequestReviewResult } from "../../lib/rrlmsApi";
 import {
   NOTIFICATION_CHANNELS as DEFAULT_NOTIFICATION_CHANNELS,
   NOTIFICATION_TRIGGERS as DEFAULT_NOTIFICATION_TRIGGERS,
@@ -17,31 +18,40 @@ import {
   buildDropdownTabState,
   buildHolidaysTabState,
   buildNotificationsTabState,
-  buildApprovalPoliciesTabState,
-  buildOperationsTabState,
   buildRolesTabState,
   buildSlaTabState,
 } from "./adminConfigTabState";
+import { buildApprovalPoliciesTabState, buildOperationsTabState } from "./adminConfigPolicyOperationsState";
 import {
   createApprovalPolicyFormState,
   createAgreementFormState,
   createDropdownFormState,
   createHolidayFormState,
   createNotificationFormState,
+  DROPDOWN_OPTIONS,
   createRoleAssignmentFormState,
   createRoleScopeFormState,
   createSlaFormState,
   type AccessReviewDraft,
   type TabType,
 } from "./adminConfigModels";
+import { useTrackedCachedResource } from "../../lib/useTrackedCachedResource";
+import {
+  buildAdminConfigPageDerivedState,
+  mergeReviewedAccessRequest,
+  resolveRequestedAdminConfigTab,
+} from "./adminConfigPageDerived";
+import {
+  createAdminConfigMutationRunner,
+  runAdminConfigSlaScan,
+} from "./adminConfigPageActions";
 
 // Section: admin-config route state and actions
 
 export function useAdminConfigPage() {
-  const [activeTab, setActiveTab] = useState<TabType>("dropdowns");
-  const [configData, setConfigData] = useState<AdminConfigData | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [errorMessage, setErrorMessage] = useState("");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTab = searchParams.get("tab");
+  const [activeTab, setActiveTabState] = useState<TabType>("dropdowns");
   const [notice, setNotice] = useState("");
   const [selectedDropdown, setSelectedDropdown] = useState("payor");
   const [dropdownForm, setDropdownForm] = useState(createDropdownFormState);
@@ -64,107 +74,85 @@ export function useAdminConfigPage() {
     createApprovalPolicyFormState,
   );
   const [slaForm, setSlaForm] = useState(createSlaFormState);
-
-  useEffect(() => {
-    void loadConfig();
-  }, []);
-
-  const dropdownKeys = Object.keys(configData?.dropdowns ?? {});
-  const currentDropdownValues = configData?.dropdowns[selectedDropdown] ?? [];
-  const roleOptions = configData?.availableRoles.length
-    ? configData.availableRoles
-    : DEFAULT_ROLE_OPTIONS;
-  const notificationTriggers = configData?.availableNotificationTriggers.length
-    ? configData.availableNotificationTriggers
-    : DEFAULT_NOTIFICATION_TRIGGERS;
-  const notificationChannels = configData?.availableNotificationChannels.length
-    ? configData.availableNotificationChannels
-    : DEFAULT_NOTIFICATION_CHANNELS;
-  const principalSuggestions = [
-    ...(configData?.directoryUsers ?? []).map(
-      (user) => `${user.email} • ${user.displayName}`,
-    ),
-    ...(configData?.directoryGroups ?? []).map(
-      (group) => `${group.displayName} • Group`,
-    ),
-  ];
-  const assignmentPrincipalSuggestions =
-    roleAssignmentForm.assignment_type === "GROUP"
-      ? (configData?.directoryGroups ?? []).map(
-          (group) => `${group.displayName} - Group`,
-        )
-      : (configData?.directoryUsers ?? []).map(
-          (user) => `${user.email} - ${user.displayName}`,
-        );
-  const pendingAccessRequests = (configData?.accessRequests ?? []).filter(
-    (request) => request.requestStatus === "PENDING",
-  );
-  const reviewedAccessRequests = (configData?.accessRequests ?? []).filter(
-    (request) => request.requestStatus !== "PENDING",
-  );
-
-  async function loadConfig() {
-    setIsLoading(true);
-    try {
-      const data = await fetchAdminConfig();
-      setConfigData(data);
-      setErrorMessage("");
+  const loadConfigRequest = useCallback(() => fetchAdminConfig(), []);
+  const resource = useTrackedCachedResource<AdminConfigData>({
+    cacheKey: "admin:config",
+    scenario: "admin",
+    label: "Loading admin configuration...",
+    load: loadConfigRequest,
+    onLoaded: (data) => {
       const availableKeys = Object.keys(data.dropdowns);
+      const supportedKeys = DROPDOWN_OPTIONS.map((option) => option.key);
       if (
         availableKeys.length > 0 &&
-        !availableKeys.includes(selectedDropdown)
+        !availableKeys.includes(selectedDropdown) &&
+        !supportedKeys.includes(selectedDropdown)
       ) {
         setSelectedDropdown(availableKeys[0]);
       }
-    } catch (error) {
-      setErrorMessage(
-        formatError(error, "Unable to load admin configuration."),
-      );
-    } finally {
-      setIsLoading(false);
+    },
+  });
+  const configData = resource.data ?? null;
+  const isLoading = resource.isLoading;
+  const isRefreshing = resource.isRefreshing;
+  const errorMessage = resource.errorMessage;
+  const runMutation = createAdminConfigMutationRunner({
+    loadConfig,
+    setNotice,
+    setErrorMessage: resource.setErrorMessage,
+  });
+  const derived = buildAdminConfigPageDerivedState({
+    configData,
+    selectedDropdown,
+    assignmentType: roleAssignmentForm.assignment_type,
+    defaultRoleOptions: DEFAULT_ROLE_OPTIONS,
+    defaultNotificationTriggers: DEFAULT_NOTIFICATION_TRIGGERS,
+    defaultNotificationChannels: DEFAULT_NOTIFICATION_CHANNELS,
+  });
+
+  useEffect(() => {
+    const resolvedRequestedTab = resolveRequestedAdminConfigTab(requestedTab);
+    if (resolvedRequestedTab) {
+      setActiveTabState(resolvedRequestedTab);
     }
+  }, [requestedTab]);
+
+  function setActiveTab(nextTab: TabType) {
+    setActiveTabState(nextTab);
+    const nextSearchParams = new URLSearchParams(searchParams);
+    nextSearchParams.set("tab", nextTab);
+    setSearchParams(nextSearchParams, { replace: true });
   }
 
-  async function runMutation(
-    action: () => Promise<void>,
-    successMessage: string,
-    failureMessage: string,
-    onSuccess?: () => void,
-  ) {
-    try {
-      await action();
-      setNotice(successMessage);
-      setErrorMessage("");
-      onSuccess?.();
-      await loadConfig();
-    } catch (error) {
-      setErrorMessage(formatError(error, failureMessage));
-    }
+  async function loadConfig(options?: { preserveContent?: boolean }) {
+    await resource.refresh({ preserveData: options?.preserveContent !== false });
   }
 
   async function handleRunSlaScan() {
-    try {
-      const result = await runSlaScan();
-      setNotice(
-        `SLA scan completed. ${result.overdue_submissions} overdue submissions, ${result.overdue_approvals} overdue approvals, ${result.overdue_tasks} overdue tasks, ${result.queued_events} notification events queued.`,
-      );
-      setErrorMessage("");
-      await loadConfig();
-    } catch (error) {
-      setErrorMessage(formatError(error, "Unable to run SLA scan."));
-    }
+    await runAdminConfigSlaScan({
+      loadConfig,
+      setNotice,
+      setErrorMessage: resource.setErrorMessage,
+    });
+  }
+
+  function applyReviewedAccessRequest(
+    reviewResult: AccessRequestReviewResult,
+  ) {
+    resource.setData((current) => mergeReviewedAccessRequest(current, reviewResult));
   }
 
   return {
     activeTab,
     setActiveTab,
     isLoading,
+    isRefreshing,
     errorMessage,
     notice,
     dropdownTab: buildDropdownTabState({
-      currentDropdownValues,
+      currentDropdownValues: derived.currentDropdownValues,
       dropdownForm,
-      dropdownKeys,
+      dropdownKeys: derived.dropdownKeys,
       selectedDropdown,
       setDropdownForm,
       setSelectedDropdown,
@@ -177,8 +165,8 @@ export function useAdminConfigPage() {
       runMutation,
     }),
     rolesTab: buildRolesTabState({
-      principalSuggestions,
-      roleOptions,
+      principalSuggestions: derived.principalSuggestions,
+      roleOptions: derived.roleOptions,
       roleScopeForm,
       roleScopes: configData?.roleScopes ?? [],
       setRoleScopeForm,
@@ -188,23 +176,24 @@ export function useAdminConfigPage() {
       accessReviewDrafts,
       activeAgreementCount: configData?.userAgreements.length ?? 0,
       agreementForm,
-      assignmentPrincipalSuggestions,
-      pendingAccessRequests,
-      reviewedAccessRequestCount: reviewedAccessRequests.length,
+      assignmentPrincipalSuggestions: derived.assignmentPrincipalSuggestions,
+      pendingAccessRequests: derived.pendingAccessRequests,
+      reviewedAccessRequestCount: derived.reviewedAccessRequests.length,
       roleAssignmentForm,
       roleAssignments: configData?.roleAssignments ?? [],
-      roleOptions,
+      roleOptions: derived.roleOptions,
+      onAccessRequestReviewed: applyReviewedAccessRequest,
       setAccessReviewDrafts,
       setAgreementForm,
       setRoleAssignmentForm,
       runMutation,
     }),
     notificationsTab: buildNotificationsTabState({
-      notificationChannels,
+      notificationChannels: derived.notificationChannels,
       notificationEvents: configData?.notificationEvents ?? [],
       notificationForm,
       notificationRules: configData?.notificationRules ?? [],
-      notificationTriggers,
+      notificationTriggers: derived.notificationTriggers,
       setNotificationForm,
       defaultTrigger: DEFAULT_NOTIFICATION_TRIGGERS[0],
       defaultChannel: DEFAULT_NOTIFICATION_CHANNELS[0],
@@ -228,8 +217,4 @@ export function useAdminConfigPage() {
       runMutation,
     }),
   };
-}
-
-function formatError(error: unknown, fallback: string) {
-  return error instanceof Error ? error.message : fallback;
 }

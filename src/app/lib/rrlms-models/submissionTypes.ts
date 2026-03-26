@@ -5,6 +5,32 @@
  */
 
 import type { SlaStatus } from './sharedTypes';
+import type {
+  SubmissionApprovalAction,
+  SubmissionApprovalAssignment,
+  SubmissionApprovalGroup,
+} from './submissionApprovalTypes';
+import type {
+  SubmissionActionRecord,
+  SubmissionAttestationRecord,
+  SubmissionCorrectiveActionRecord,
+  SubmissionEvidenceRecord,
+  SubmissionExternalEventRecord,
+} from './submissionGovernanceTypes';
+export type {
+  SubmissionApprovalAction,
+  SubmissionApprovalAssignment,
+  SubmissionApprovalGroup,
+} from './submissionApprovalTypes';
+export type {
+  SubmissionActionRecord,
+  SubmissionAttestationRecord,
+  SubmissionCorrectiveActionRecord,
+  SubmissionEvidenceRecord,
+  SubmissionExternalEventRecord,
+} from './submissionGovernanceTypes';
+
+// Section: submission queue and work item types
 
 export type SubmissionListItem = {
   id: string;
@@ -74,86 +100,6 @@ export type SubmissionArtifact = {
   status: string;
 };
 
-export type SubmissionApprovalStep = {
-  id: string;
-  submission_id: string;
-  step_order: number;
-  step_name: string;
-  approver_name: string;
-  approver_role: string;
-  status: 'Pending' | 'Approved' | 'Rejected';
-  approved_at: string | null;
-  comments: string;
-  due_date: string | null;
-  sla_status: SlaStatus;
-  is_current_step: boolean;
-};
-
-export type SubmissionApprovalGroup = {
-  id: string;
-  submission_id: string;
-  workflow_step_order: number;
-  workflow_step_name: string;
-  group_key: string;
-  group_label: string;
-  approval_policy_id: string;
-  approval_mode: string;
-  any_activation_strategy: string;
-  minimum_approvals: number;
-  status: string;
-  due_at: string | null;
-  activated_at: string | null;
-  resolved_at: string | null;
-  resolved_action: string | null;
-  escalation_targets_json: Array<Record<string, unknown>>;
-  metadata_json: Record<string, unknown>;
-};
-
-export type SubmissionApprovalAssignment = {
-  id: string;
-  group_id: string;
-  submission_id: string;
-  workflow_step_order: number;
-  workflow_step_name: string;
-  assignment_order: number;
-  assignee_name: string;
-  assignee_email: string | null;
-  assignee_role: string;
-  assignee_type: string;
-  assignment_target_json: Record<string, unknown>;
-  is_primary: boolean;
-  status: string;
-  due_at: string | null;
-  activated_at: string | null;
-  resolved_at: string | null;
-  resolved_action: string | null;
-  resolved_comments: string;
-  reminder_count: number;
-  last_reminded_at: string | null;
-  escalated_at: string | null;
-  escalated_to_json: Array<Record<string, unknown>>;
-  delegated_from_assignment_id: string | null;
-  delegate_targets_json: Array<Record<string, unknown>>;
-  review_template_id: string | null;
-  review_link_token_id: string | null;
-  metadata_json: Record<string, unknown>;
-};
-
-export type SubmissionApprovalAction = {
-  id: string;
-  submission_id: string;
-  group_id: string;
-  assignment_id: string;
-  action_type: string;
-  actor_id: string;
-  actor_name: string;
-  actor_email: string;
-  actor_role: string;
-  comments: string;
-  metadata_json: Record<string, unknown>;
-  created_at: string;
-};
-
 export type SubmissionComment = {
   id: string;
   submission_id: string;
@@ -172,29 +118,22 @@ export type SubmissionActivity = {
   details: string;
 };
 
-export type SubmissionActionRecord = {
-  id: string;
-  submission_id: string;
-  action_type: string;
-  reason: string;
-  effective_date: string | null;
-  comments: string;
-  metadata_json: Record<string, unknown>;
-  created_at: string;
-  created_by: string;
-};
+// Section: submission detail and inbox types
 
 export type SubmissionDetailData = {
   submission: SubmissionListItem;
   tasks: SubmissionTask[];
   artifacts: SubmissionArtifact[];
-  approval_steps: SubmissionApprovalStep[];
   approval_groups: SubmissionApprovalGroup[];
   approval_assignments: SubmissionApprovalAssignment[];
   approval_actions: SubmissionApprovalAction[];
   comments: SubmissionComment[];
   activity_log: SubmissionActivity[];
   actions: SubmissionActionRecord[];
+  attestations: SubmissionAttestationRecord[];
+  external_events: SubmissionExternalEventRecord[];
+  evidence: SubmissionEvidenceRecord[];
+  corrective_actions: SubmissionCorrectiveActionRecord[];
 };
 
 export type PendingApprovalItem = {

@@ -12,12 +12,15 @@ import {
   CircleHelp,
   Monitor,
   MoonStar,
+  PlayCircle,
   ShieldCheck,
   SunMedium,
 } from "lucide-react";
 import { useTheme } from "next-themes";
 
 import { ApiRequestError } from "../../lib/api";
+import { BRAND_CSS_VARS } from "../../lib/brand";
+import { usePageWalkthroughLaunchersEnabled } from "../../features/help-guide/pageWalkthroughLaunchers";
 import {
   acceptUserAgreement,
   fetchCurrentUserAgreements,
@@ -27,6 +30,7 @@ import { HelpGuideDialog } from "./HelpGuideDialog";
 import { UserAgreementDialog } from "./UserAgreementDialog";
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
@@ -84,6 +88,7 @@ export function SidebarAccountMenu({
   const [agreementErrorMessage, setAgreementErrorMessage] = useState("");
   const [isAgreementSubmitting, setIsAgreementSubmitting] = useState(false);
   const { theme, setTheme } = useTheme();
+  const walkthroughLaunchers = usePageWalkthroughLaunchersEnabled(actorEmail);
 
   const currentTheme = (theme ?? "system") as ThemePreference;
 
@@ -120,11 +125,12 @@ export function SidebarAccountMenu({
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <button
+            style={BRAND_CSS_VARS}
             type="button"
             data-testid="sidebar-account-trigger"
             title={isSidebarCollapsed ? actorName : undefined}
             className={cn(
-              "group flex w-full items-center rounded-2xl border border-[#d7ebe1] bg-[#f7fbf9] text-left text-[#163b2e] shadow-sm transition-colors hover:bg-[#edf7f2] dark:border-[#234034] dark:bg-[#13201b] dark:text-[#eff8f4] dark:hover:bg-[#1a2b24]",
+              "group flex w-full items-center rounded-2xl border border-[color:var(--brand-border)] bg-[color:var(--brand-page-alt)] text-left text-[color:var(--brand-ink)] shadow-sm transition-colors hover:bg-[color:var(--brand-surface)] dark:border-[color:var(--dark-border)] dark:bg-[color:var(--dark-bg)] dark:text-[color:var(--dark-text)] dark:hover:bg-[color:var(--dark-hover)]",
               isSidebarCollapsed ? "justify-center px-2 py-3" : "justify-between px-3 py-3",
             )}
           >
@@ -134,14 +140,14 @@ export function SidebarAccountMenu({
                 isSidebarCollapsed && "justify-center",
               )}
             >
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#1a4d3a] to-[#2d6b4f] text-sm font-semibold text-white shadow-sm dark:from-[#23503e] dark:to-[#356851]">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[color:var(--brand-header-start)] to-[color:var(--brand-primary)] text-sm font-semibold text-white shadow-sm dark:from-[color:var(--brand-primary-dark)] dark:to-[color:var(--brand-primary)]">
                 {getActorInitials(actorName)}
               </div>
 
               {!isSidebarCollapsed ? (
                 <div className="min-w-0">
                   <div className="truncate text-sm font-semibold">{actorName}</div>
-                  <div className="truncate text-xs text-gray-500 dark:text-[#9ab8ab]">
+                  <div className="truncate text-xs text-gray-500 dark:text-[color:var(--dark-text-muted)]">
                     {actorRole} | {actorEmail}
                   </div>
                 </div>
@@ -149,7 +155,7 @@ export function SidebarAccountMenu({
             </div>
 
             {!isSidebarCollapsed ? (
-              <ChevronsUpDown className="h-4 w-4 shrink-0 text-gray-400 transition-transform group-data-[state=open]:rotate-180 dark:text-[#8fa99d]" />
+              <ChevronsUpDown className="h-4 w-4 shrink-0 text-gray-400 transition-transform group-data-[state=open]:rotate-180 dark:text-[color:var(--dark-text-muted)]" />
             ) : null}
           </button>
         </DropdownMenuTrigger>
@@ -158,27 +164,28 @@ export function SidebarAccountMenu({
           align={isSidebarCollapsed ? "start" : "end"}
           side={isSidebarCollapsed ? "right" : "top"}
           sideOffset={8}
-          className="w-72 rounded-2xl border border-[#d7ebe1] bg-white p-2 shadow-[0_20px_50px_rgba(15,32,25,0.16)] dark:border-[#234034] dark:bg-[#13201b]"
+          style={BRAND_CSS_VARS}
+          className="w-72 rounded-2xl border border-[color:var(--brand-border)] bg-white p-2 shadow-[0_20px_50px_rgba(15,43,105,0.16)] dark:border-[color:var(--dark-border)] dark:bg-[color:var(--dark-bg)]"
         >
           <DropdownMenuLabel className="px-3 py-2">
-            <div className="text-sm font-semibold text-gray-900 dark:text-[#f4faf7]">
+            <div className="text-sm font-semibold text-gray-900 dark:text-[color:var(--dark-text)]">
               {actorName}
             </div>
-            <div className="truncate text-xs text-gray-500 dark:text-[#9ab8ab]">
+            <div className="truncate text-xs text-gray-500 dark:text-[color:var(--dark-text-muted)]">
               {actorEmail}
             </div>
-            <div className="mt-2 inline-flex rounded-full bg-[#edf7f2] px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#1a4d3a] dark:bg-[#1d362d] dark:text-[#d8eee5]">
+            <div className="mt-2 inline-flex rounded-full bg-[color:var(--brand-surface)] px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-[color:var(--brand-primary)] dark:bg-[color:var(--dark-bg)] dark:text-[color:var(--dark-text-secondary)]">
               {actorRole}
             </div>
           </DropdownMenuLabel>
 
-          <DropdownMenuSeparator className="bg-[#e6f1ec] dark:bg-[#284339]" />
+          <DropdownMenuSeparator className="bg-[color:var(--brand-surface)] dark:bg-[color:var(--dark-bg)]" />
 
           <DropdownMenuItem
             onSelect={() => void openAgreementDialog()}
-            className="rounded-xl px-3 py-2 text-[#163b2e] dark:text-[#eff8f4]"
+            className="rounded-xl px-3 py-2 text-[color:var(--brand-ink)] dark:text-[color:var(--dark-text)]"
           >
-            <ShieldCheck className="h-4 w-4 text-[#2d8b5f]" />
+            <ShieldCheck className="h-4 w-4 text-[color:var(--brand-primary)]" />
             <span className="flex-1">User Agreement</span>
             {pendingAgreementCount > 0 ? (
               <span className="rounded-full bg-[#fff5e8] px-2 py-0.5 text-[11px] font-semibold text-[#8a5413] dark:bg-[#3b2a16] dark:text-[#ffd39c]">
@@ -189,15 +196,25 @@ export function SidebarAccountMenu({
 
           <DropdownMenuItem
             onSelect={() => setIsHelpDialogOpen(true)}
-            className="rounded-xl px-3 py-2 text-[#163b2e] dark:text-[#eff8f4]"
+            className="rounded-xl px-3 py-2 text-[color:var(--brand-ink)] dark:text-[color:var(--dark-text)]"
           >
-            <CircleHelp className="h-4 w-4 text-[#2d8b5f]" />
+            <CircleHelp className="h-4 w-4 text-[color:var(--brand-primary)]" />
             Help Guide
           </DropdownMenuItem>
 
-          <DropdownMenuSeparator className="bg-[#e6f1ec] dark:bg-[#284339]" />
+          <DropdownMenuCheckboxItem
+            checked={walkthroughLaunchers.enabled}
+            onCheckedChange={(nextValue) => walkthroughLaunchers.setEnabled(nextValue === true)}
+            data-testid="toggle-page-walkthrough-launchers"
+            className="rounded-xl px-3 py-2 pl-8 text-[color:var(--brand-ink)] dark:text-[color:var(--dark-text)]"
+          >
+            <PlayCircle className="h-4 w-4 text-[color:var(--brand-primary)]" />
+            Page walkthrough launchers
+          </DropdownMenuCheckboxItem>
 
-          <DropdownMenuLabel className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-[0.14em] text-gray-500 dark:text-[#9ab8ab]">
+          <DropdownMenuSeparator className="bg-[color:var(--brand-surface)] dark:bg-[color:var(--dark-bg)]" />
+
+          <DropdownMenuLabel className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-[0.14em] text-gray-500 dark:text-[color:var(--dark-text-muted)]">
             Appearance
           </DropdownMenuLabel>
           <DropdownMenuRadioGroup
@@ -206,21 +223,21 @@ export function SidebarAccountMenu({
           >
             <DropdownMenuRadioItem
               value="light"
-              className="rounded-xl px-3 py-2 text-[#163b2e] dark:text-[#eff8f4]"
+              className="rounded-xl px-3 py-2 text-[color:var(--brand-ink)] dark:text-[color:var(--dark-text)]"
             >
               <SunMedium className="h-4 w-4 text-[#d48a24]" />
               Light
             </DropdownMenuRadioItem>
             <DropdownMenuRadioItem
               value="dark"
-              className="rounded-xl px-3 py-2 text-[#163b2e] dark:text-[#eff8f4]"
+              className="rounded-xl px-3 py-2 text-[color:var(--brand-ink)] dark:text-[color:var(--dark-text)]"
             >
               <MoonStar className="h-4 w-4 text-[#6b7fd7]" />
               Dark
             </DropdownMenuRadioItem>
             <DropdownMenuRadioItem
               value="system"
-              className="rounded-xl px-3 py-2 text-[#163b2e] dark:text-[#eff8f4]"
+              className="rounded-xl px-3 py-2 text-[color:var(--brand-ink)] dark:text-[color:var(--dark-text)]"
             >
               <Monitor className="h-4 w-4 text-[#607586]" />
               System

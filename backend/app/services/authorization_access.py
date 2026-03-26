@@ -5,9 +5,18 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..domain.constants import APPROVAL_PENDING, ROLE_ADMIN, ROLE_MANAGER
+from ..domain.constants import (
+    APPROVAL_ACTION_MODE_DIRECT,
+    APPROVAL_ACTION_MODE_NONE,
+    APPROVAL_ACTION_MODE_OVERRIDE,
+    ROLE_ADMIN,
+    ROLE_MANAGER,
+)
 from ..lib.auth import ActorContext
+from .approval_runtime_projection import assignment_actor_candidates, is_unresolved_assignment
 
+
+# Section: authorization access helpers
 
 def can_access_export_download(actor: ActorContext, export_job: dict[str, Any]) -> bool:
     if actor.has_role(ROLE_ADMIN):
@@ -20,7 +29,7 @@ def can_access_submission(
     actor: ActorContext,
     submission: dict[str, Any],
     *,
-    approval_steps: list[dict[str, Any]] | None = None,
+    approval_assignments: list[dict[str, Any]] | None = None,
     minimum_role: str,
 ) -> bool:
     if not actor.access_granted:
@@ -36,33 +45,51 @@ def can_access_submission(
         return True
     if _is_submission_owner(actor, submission):
         return True
-    return _is_pending_approver(actor, approval_steps or [])
+    return _is_pending_approver(actor, approval_assignments or [])
 
 
 def can_access_submission_approval(
     actor: ActorContext,
     submission: dict[str, Any],
-    approval: dict[str, Any],
+    approval_assignment: dict[str, Any],
+    *,
+    override_roles: tuple[str, ...] = (ROLE_ADMIN,),
 ) -> bool:
     if not actor.access_granted:
         return False
-    if actor.has_role(ROLE_ADMIN):
+    if _matches_assignment_actor(actor, submission, approval_assignment):
         return True
+    return can_override_submission_approval(actor, override_roles=override_roles)
 
-    approver_candidates = {
-        str(approval.get("approver_name") or "").strip().lower(),
-        str(approval.get("approver_role") or "").strip().upper(),
-    }
-    if actor.actor_name.strip().lower() in approver_candidates:
-        return True
-    if actor.actor_email.strip().lower() in approver_candidates:
-        return True
-    return actor.actor_role.strip().upper() in approver_candidates and actor.allows(
-        lob=submission.get("lob"),
-        state=submission.get("state"),
-        submission_state=submission.get("workflow_state"),
-        minimum_role=ROLE_MANAGER,
-    )
+
+def submission_approval_action_mode(
+    actor: ActorContext,
+    submission: dict[str, Any],
+    approval_assignment: dict[str, Any],
+    *,
+    override_roles: tuple[str, ...] = (ROLE_ADMIN,),
+) -> str:
+    if not actor.access_granted:
+        return APPROVAL_ACTION_MODE_NONE
+    if is_unresolved_assignment(approval_assignment) and _matches_assignment_actor(
+        actor,
+        submission,
+        approval_assignment,
+    ):
+        return APPROVAL_ACTION_MODE_DIRECT
+    if can_override_submission_approval(actor, override_roles=override_roles):
+        return APPROVAL_ACTION_MODE_OVERRIDE
+    return APPROVAL_ACTION_MODE_NONE
+
+
+def can_override_submission_approval(
+    actor: ActorContext,
+    *,
+    override_roles: tuple[str, ...] = (ROLE_ADMIN,),
+) -> bool:
+    if not actor.access_granted:
+        return False
+    return any(actor.has_role(role) for role in override_roles if role)
 
 
 def can_take_submission_action(
@@ -85,6 +112,27 @@ def role_label(role: str) -> str:
     return role.replace("_", " ").title()
 
 
+def _matches_assignment_actor(
+    actor: ActorContext,
+    submission: dict[str, Any],
+    approval_assignment: dict[str, Any],
+) -> bool:
+    text_candidates, role_candidates = assignment_actor_candidates(approval_assignment)
+    actor_name = actor.actor_name.strip().lower()
+    actor_email = actor.actor_email.strip().lower()
+    actor_role = actor.actor_role.strip().upper()
+    if actor_name and actor_name in text_candidates:
+        return True
+    if actor_email and actor_email in text_candidates:
+        return True
+    return actor_role in role_candidates and actor.allows(
+        lob=submission.get("lob"),
+        state=submission.get("state"),
+        submission_state=submission.get("workflow_state"),
+        minimum_role=ROLE_MANAGER,
+    )
+
+
 def _is_submission_owner(actor: ActorContext, submission: dict[str, Any]) -> bool:
     candidate_names = {
         str(submission.get("assigned_analyst") or "").strip().lower(),
@@ -101,22 +149,16 @@ def _is_submission_owner(actor: ActorContext, submission: dict[str, Any]) -> boo
 
 def _is_pending_approver(
     actor: ActorContext,
-    approval_steps: list[dict[str, Any]],
+    approval_assignments: list[dict[str, Any]],
 ) -> bool:
     actor_name = actor.actor_name.strip().lower()
     actor_email = actor.actor_email.strip().lower()
-    for approval in approval_steps:
-        is_current = bool(approval.get("is_current_step"))
-        is_pending = str(approval.get("status") or "") == APPROVAL_PENDING
-        if not (is_current or is_pending):
+    for assignment in approval_assignments:
+        if not is_unresolved_assignment(assignment):
             continue
-        approver_candidates = {
-            str(approval.get("approver_name") or "").strip().lower(),
-            str(approval.get("approver_email") or "").strip().lower(),
-        }
-        approver_candidates.discard("")
-        if actor_name and actor_name in approver_candidates:
+        text_candidates, _ = assignment_actor_candidates(assignment)
+        if actor_name and actor_name in text_candidates:
             return True
-        if actor_email and actor_email in approver_candidates:
+        if actor_email and actor_email in text_candidates:
             return True
     return False

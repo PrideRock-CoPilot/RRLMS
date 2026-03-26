@@ -26,7 +26,7 @@ export function SubmissionCommentsPanel({
     <div className="xl:sticky xl:top-32">
       <SectionPanel
         title="Comments"
-        icon={<MessageSquare className="h-5 w-5 text-[#2d8b5f]" />}
+        icon={<MessageSquare className="h-5 w-5 text-[var(--primary)]" />}
         description={`Shared submission thread available from every detail tab (${comments.length} ${comments.length === 1 ? "comment" : "comments"}).`}
       >
         <form onSubmit={(event) => void onAddComment(event)} className="mb-5 space-y-3">
@@ -39,11 +39,11 @@ export function SubmissionCommentsPanel({
             onChange={(event) => onNewCommentChange(event.target.value)}
             placeholder="Add a comment for this submission..."
             rows={3}
-            className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+            className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[var(--ring)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
           />
           <button
             type="submit"
-            className="flex items-center gap-2 rounded-md bg-[#2d8b5f] px-4 py-2 text-sm font-medium text-white hover:bg-[#3d9b6f]"
+            className="flex items-center gap-2 rounded-md bg-[var(--primary)] px-4 py-2 text-sm font-medium text-white hover:bg-[color:var(--brand-header-start)]"
           >
             <Send className="h-4 w-4" />
             Post Comment
@@ -55,7 +55,7 @@ export function SubmissionCommentsPanel({
         ) : (
           <div className="max-h-[32rem] space-y-3 overflow-y-auto pr-1">
             {comments.map((comment) => (
-              <div key={comment.id} className="rounded-lg border-l-4 border-[#2d8b5f] bg-gray-50 p-3">
+              <div key={comment.id} className="rounded-lg border-l-4 border-[var(--ring)] bg-gray-50 p-3">
                 <div className="mb-1 flex items-center gap-2">
                   <User className="h-4 w-4 text-gray-400" />
                   <span className="text-sm font-semibold text-gray-800">{comment.author}</span>

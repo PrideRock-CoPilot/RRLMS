@@ -1,3 +1,8 @@
+/**
+ * Breadcrumbs: src > app > features > report-catalog > report catalog storage tab
+ * Purpose: Render report-linked storage references without embedding storage form logic in the route page.
+ * Public contract: Exports the storage tab used by the report catalog editor route.
+ */
 import { Link as LinkIcon, Plus, Trash2 } from 'lucide-react';
 
 import type { StorageLink } from './reportCatalogFormModels';
@@ -23,6 +28,7 @@ export function ReportCatalogStorageTab({
 }: ReportCatalogStorageTabProps) {
   return (
     <div className="rounded-lg bg-white p-6 shadow-sm">
+      {/* Section: storage link list */}
       <div className="mb-6 flex items-center justify-between">
         <div>
           <h2 className="text-lg font-bold text-gray-800">Storage & Document Links</h2>
@@ -33,7 +39,7 @@ export function ReportCatalogStorageTab({
         <button
           type="button"
           onClick={onAddStorageLink}
-          className="flex items-center gap-2 rounded-md bg-[#2d8b5f] px-4 py-2 text-sm text-white hover:bg-[#3d9b6f]"
+          className="flex items-center gap-2 rounded-md bg-[var(--primary)] px-4 py-2 text-sm text-white hover:bg-[color:var(--brand-header-start)]"
         >
           <Plus className="h-4 w-4" />
           Add Link
@@ -50,7 +56,7 @@ export function ReportCatalogStorageTab({
           <button
             type="button"
             onClick={onAddStorageLink}
-            className="inline-flex items-center gap-2 rounded-md bg-[#2d8b5f] px-4 py-2 text-white hover:bg-[#3d9b6f]"
+            className="inline-flex items-center gap-2 rounded-md bg-[var(--primary)] px-4 py-2 text-white hover:bg-[color:var(--brand-header-start)]"
           >
             <Plus className="h-4 w-4" />
             Add First Link
@@ -72,7 +78,7 @@ export function ReportCatalogStorageTab({
                       onUpdateStorageLink(index, 'link_name', event.target.value)
                     }
                     placeholder="e.g., Report Archive - SharePoint"
-                    className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+                    className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[var(--ring)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
                   />
                 </div>
                 <div>
@@ -85,7 +91,7 @@ export function ReportCatalogStorageTab({
                       onUpdateStorageLink(index, 'link_type', event.target.value)
                     }
                     title="Select storage link type"
-                    className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+                    className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[var(--ring)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
                   >
                     <option value="SHAREPOINT">SharePoint</option>
                     <option value="ONEDRIVE">OneDrive</option>
@@ -105,7 +111,7 @@ export function ReportCatalogStorageTab({
                       onUpdateStorageLink(index, 'link_url', event.target.value)
                     }
                     placeholder="https://company.sharepoint.com/..."
-                    className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+                    className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[var(--ring)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
                   />
                 </div>
                 <div className="col-span-2">
@@ -119,7 +125,7 @@ export function ReportCatalogStorageTab({
                     }
                     rows={2}
                     placeholder="Brief description of what's stored here..."
-                    className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+                    className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[var(--ring)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
                   />
                 </div>
               </div>

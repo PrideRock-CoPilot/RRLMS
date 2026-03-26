@@ -5,7 +5,9 @@ from __future__ import annotations
 
 from typing import Any
 
+from ..domain.constants import ROLE_MANAGER
 from ..lib.auth import ActorContext
+from ..lib.config_cache import ConfigDataCache
 from ..lib.tabular_exports import ExportFile, build_tabular_export
 from ..lib.url_validation import validate_email_template_payload
 from ..repositories.rrlms_repository import RrlmsRepository
@@ -15,35 +17,62 @@ from ..repositories.rrlms_repository import RrlmsRepository
 # Section: module implementation
 
 class AdminService:
-    def __init__(self, repository: RrlmsRepository):
+    def __init__(self, repository: RrlmsRepository, authorization_service: Any | None = None):
         self.repository = repository
+        self.authorization_service = authorization_service
+        cache_ttl = getattr(getattr(repository, "settings", None), "config_cache_ttl_seconds", None)
+        self._config_cache = ConfigDataCache(
+            ttl_seconds=cache_ttl if isinstance(cache_ttl, int) else 120
+        )
 
     def get_dashboard(self, actor: ActorContext) -> dict[str, Any]:
         return self.repository.get_dashboard(actor)
 
     def get_admin_config(self, actor: ActorContext) -> dict[str, Any]:
-        return self.repository.get_admin_config(user_token=actor.user_token)
+        return self._config_cache.get_or_load(
+            "admin_config",
+            lambda: self.repository.get_admin_config(user_token=actor.user_token),
+        )
 
     def get_report_form_config(self, actor: ActorContext) -> dict[str, Any]:
-        return self.repository.get_report_form_config(user_token=actor.user_token)
+        return self._config_cache.get_or_load(
+            "report_form_config",
+            lambda: self.repository.get_report_form_config(user_token=actor.user_token),
+        )
+
+    def invalidate_config_cache(self) -> None:
+        """Drop cached config data after a write so the next read is fresh."""
+        self._config_cache.invalidate()
 
     def create_config_value(self, payload: dict[str, Any], actor: ActorContext) -> dict[str, Any]:
-        return self.repository.create_config_value(payload, actor)
+        result = self.repository.create_config_value(payload, actor)
+        self.invalidate_config_cache()
+        return result
 
     def end_config_value(self, config_value_id: str, payload: dict[str, Any], actor: ActorContext) -> dict[str, Any] | None:
-        return self.repository.end_config_value(config_value_id, payload, actor)
+        result = self.repository.end_config_value(config_value_id, payload, actor)
+        self.invalidate_config_cache()
+        return result
 
     def create_holiday(self, payload: dict[str, Any], actor: ActorContext) -> dict[str, Any]:
-        return self.repository.create_holiday(payload, actor)
+        result = self.repository.create_holiday(payload, actor)
+        self.invalidate_config_cache()
+        return result
 
     def create_role_scope(self, payload: dict[str, Any], actor: ActorContext) -> dict[str, Any]:
-        return self.repository.create_role_scope(payload, actor)
+        result = self.repository.create_role_scope(payload, actor)
+        self.invalidate_config_cache()
+        return result
 
     def create_notification_rule(self, payload: dict[str, Any], actor: ActorContext) -> dict[str, Any]:
-        return self.repository.create_notification_rule(payload, actor)
+        result = self.repository.create_notification_rule(payload, actor)
+        self.invalidate_config_cache()
+        return result
 
     def create_sla_profile(self, payload: dict[str, Any], actor: ActorContext) -> dict[str, Any]:
-        return self.repository.create_sla_profile(payload, actor)
+        result = self.repository.create_sla_profile(payload, actor)
+        self.invalidate_config_cache()
+        return result
 
     def archive_export_job(self, export_job_id: str, actor: ActorContext) -> dict[str, Any] | None:
         return self.repository.archive_export_job(export_job_id, actor)
@@ -82,7 +111,8 @@ class AdminService:
         )
 
     def list_approval_history(self, actor: ActorContext) -> list[dict[str, Any]]:
-        return self.repository.list_approval_history(user_token=actor.user_token)
+        approvals = self.repository.list_approval_history(user_token=actor.user_token)
+        return self._filter_approval_history_for_actor(approvals, actor)
 
     def export_approval_history(
         self,
@@ -91,7 +121,7 @@ class AdminService:
         export_format: str = "csv",
     ) -> ExportFile:
         filters = filters or {}
-        approvals = self.repository.list_approval_history(user_token=actor.user_token)
+        approvals = self.list_approval_history(actor)
         search_term = str(filters.get("search") or "").strip().lower()
         status_filter = str(filters.get("status") or "All").strip()
         role_filter = str(filters.get("role") or "All").strip()
@@ -166,6 +196,29 @@ class AdminService:
             return False
 
         return True
+
+    def _filter_approval_history_for_actor(
+        self,
+        approvals: list[dict[str, Any]],
+        actor: ActorContext,
+    ) -> list[dict[str, Any]]:
+        if self.authorization_service is None or actor.has_role("ADMIN"):
+            return approvals
+
+        visible_submission_ids = {
+            str(submission.get("id") or "")
+            for submission in self.repository.list_submissions(user_token=actor.user_token)
+            if self.authorization_service.can_access_submission(
+                actor,
+                submission,
+                minimum_role=ROLE_MANAGER,
+            )
+        }
+        return [
+            approval
+            for approval in approvals
+            if str(approval.get("submission_id") or "") in visible_submission_ids
+        ]
 
     def list_email_templates(self, actor: ActorContext) -> list[dict[str, Any]]:
         return self.repository.list_email_templates(user_token=actor.user_token)

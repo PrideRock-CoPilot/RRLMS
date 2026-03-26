@@ -1,3 +1,7 @@
+-- Breadcrumbs: backend > app > sql > queries > approval runtime > select submission approval groups
+-- Purpose: Load runtime approval groups for a submission detail package.
+-- Public contract: Returns active submission approval groups ordered by workflow step and creation time.
+
 SELECT
     id,
     submission_id,

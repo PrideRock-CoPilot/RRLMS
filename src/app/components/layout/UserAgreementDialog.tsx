@@ -94,14 +94,14 @@ export function UserAgreementDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92vh] w-[min(96vw,92rem)] max-w-none overflow-hidden border border-[#d7ebe1] bg-white p-0 text-gray-900 dark:border-[#234034] dark:bg-[#13201b] dark:text-[#f4faf7] sm:max-w-none">
-        <div className="border-b border-[#d7ebe1] bg-[linear-gradient(135deg,#f5fbf7_0%,#edf7f2_100%)] px-6 py-6 dark:border-[#234034] dark:bg-[linear-gradient(135deg,#101916_0%,#14231d_100%)]">
+      <DialogContent className="max-h-[92vh] w-[min(96vw,92rem)] max-w-none overflow-hidden border border-[color:var(--brand-border)] bg-white p-0 text-gray-900 dark:border-[color:var(--dark-border)] dark:bg-[color:var(--dark-bg)] dark:text-[color:var(--dark-text)] sm:max-w-none">
+        <div className="border-b border-[color:var(--brand-border)] bg-[linear-gradient(135deg,var(--brand-page-alt)_0%,var(--brand-surface)_100%)] px-6 py-6 dark:border-[color:var(--dark-border)] dark:bg-[linear-gradient(135deg,var(--dark-bg-deep)_0%,var(--dark-bg)_100%)]">
           <DialogHeader>
             <div className="mb-3 flex flex-wrap items-center gap-3">
-              <div className="inline-flex rounded-full border border-[#cfe3d8] bg-white/80 px-3 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-[#1a4d3a] dark:border-[#294239] dark:bg-[#183126] dark:text-[#d8eee5]">
+              <div className="inline-flex rounded-full border border-[color:var(--brand-border)] bg-white/80 px-3 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-[color:var(--brand-primary-dark)] dark:border-[color:var(--dark-border)] dark:bg-[color:var(--dark-bg)] dark:text-[color:var(--dark-text-secondary)]">
                 Agreement library
               </div>
-              <div className="inline-flex rounded-full bg-[#1f5b43] px-3 py-1 text-xs font-semibold text-white">
+              <div className="inline-flex rounded-full bg-[color:var(--brand-primary)] px-3 py-1 text-xs font-semibold text-white">
                 {acceptedCount} acknowledged
               </div>
               {pendingCount > 0 ? (
@@ -111,14 +111,14 @@ export function UserAgreementDialog({
               ) : null}
             </div>
             <DialogTitle className="text-2xl">User Agreement</DialogTitle>
-            <DialogDescription className="max-w-3xl text-sm leading-6 text-gray-600 dark:text-[#b3c9bd]">
+            <DialogDescription className="max-w-3xl text-sm leading-6 text-gray-600 dark:text-[color:var(--brand-muted)]">
               Review the active agreement documents tied to this workspace account. Accepted agreements stay visible here so the user can confirm what is already on file.
             </DialogDescription>
           </DialogHeader>
         </div>
 
         {isLoading ? (
-          <div className="px-6 py-8 text-sm text-gray-600 dark:text-[#b3c9bd]">
+          <div className="px-6 py-8 text-sm text-gray-600 dark:text-[color:var(--brand-muted)]">
             Loading active agreements...
           </div>
         ) : errorMessage ? (
@@ -126,13 +126,13 @@ export function UserAgreementDialog({
             {errorMessage}
           </div>
         ) : agreements.length === 0 ? (
-          <div className="px-6 py-8 text-sm text-gray-600 dark:text-[#b3c9bd]">
+          <div className="px-6 py-8 text-sm text-gray-600 dark:text-[color:var(--brand-muted)]">
             No active user agreements are currently published for this workspace.
           </div>
         ) : (
           <div className="grid min-h-[36rem] gap-0 md:grid-cols-[22rem_minmax(0,1fr)]">
-            <aside className="border-b border-[#d7ebe1] bg-[#f7fbf9] p-4 dark:border-[#234034] dark:bg-[#101916] md:border-b-0 md:border-r">
-              <div className="mb-3 text-xs font-semibold uppercase tracking-[0.14em] text-gray-500 dark:text-[#9ab8ab]">
+            <aside className="border-b border-[color:var(--brand-border)] bg-[color:var(--brand-page-alt)] p-4 dark:border-[color:var(--dark-border)] dark:bg-[color:var(--dark-bg)] md:border-b-0 md:border-r">
+              <div className="mb-3 text-xs font-semibold uppercase tracking-[0.14em] text-gray-500 dark:text-[color:var(--dark-text-muted)]">
                 Active documents
               </div>
               <div className="space-y-2">
@@ -143,8 +143,8 @@ export function UserAgreementDialog({
                     onClick={() => setSelectedAgreementId(agreement.id)}
                     className={`w-full rounded-2xl border px-3 py-3 text-left transition-colors ${
                       agreement.id === selectedAgreementId
-                        ? "border-[#9fcbb7] bg-[#e8f4ee] text-[#163b2e] dark:border-[#36604e] dark:bg-[#183126] dark:text-[#e8f4ee]"
-                        : "border-[#d7ebe1] bg-white text-gray-700 hover:bg-[#f7fbf9] dark:border-[#274338] dark:bg-[#13201b] dark:text-[#cfe2d8] dark:hover:bg-[#16231e]"
+                        ? "border-[color:var(--brand-border)] bg-[color:var(--brand-surface)] text-[color:var(--brand-ink)] dark:border-[color:var(--dark-border)] dark:bg-[color:var(--dark-bg)] dark:text-[color:var(--dark-text)]"
+                        : "border-[color:var(--brand-border)] bg-white text-gray-700 hover:bg-[color:var(--brand-page-alt)] dark:border-[color:var(--dark-border)] dark:bg-[color:var(--dark-bg)] dark:text-[color:var(--dark-text-secondary)] dark:hover:bg-[color:var(--dark-hover)]"
                     }`}
                   >
                     <div className="flex items-start gap-3">
@@ -153,8 +153,8 @@ export function UserAgreementDialog({
                           agreement.isPendingAcceptance
                             ? "bg-[#fff5e8] text-[#8a5413] dark:bg-[#3b2a16] dark:text-[#ffd39c]"
                             : agreement.isCurrentVersionAccepted
-                              ? "bg-[#edf7f2] text-[#2d8b5f] dark:bg-[#1d362d] dark:text-[#d8eee5]"
-                              : "bg-[#eef3f0] text-[#607586] dark:bg-[#1a2722] dark:text-[#9ab8ab]"
+                              ? "bg-[color:var(--brand-surface)] text-[var(--primary)] dark:bg-[color:var(--dark-bg)] dark:text-[color:var(--dark-text-secondary)]"
+                              : "bg-[#eef3f0] text-[#607586] dark:bg-[#1a2722] dark:text-[color:var(--dark-text-muted)]"
                         }`}
                       >
                         {agreement.isPendingAcceptance ? (
@@ -167,10 +167,10 @@ export function UserAgreementDialog({
                       </div>
                       <div className="min-w-0">
                         <div className="text-sm font-semibold">{agreement.title}</div>
-                        <div className="mt-1 text-xs text-gray-500 dark:text-[#92afa1]">
+                        <div className="mt-1 text-xs text-gray-500 dark:text-[color:var(--dark-text-muted)]">
                           {agreement.agreementType} | Version {agreement.version}
                         </div>
-                        <div className="mt-2 inline-flex rounded-full bg-[#edf7f2] px-2.5 py-1 text-[11px] font-semibold text-[#1a4d3a] dark:bg-[#1d362d] dark:text-[#d8eee5]">
+                        <div className="mt-2 inline-flex rounded-full bg-[color:var(--brand-surface)] px-2.5 py-1 text-[11px] font-semibold text-[color:var(--brand-primary-dark)] dark:bg-[color:var(--dark-bg)] dark:text-[color:var(--dark-text-secondary)]">
                           {formatAgreementBadge(agreement)}
                         </div>
                       </div>
@@ -190,15 +190,15 @@ export function UserAgreementDialog({
                         Acceptance required
                       </div>
                     ) : selectedAgreement.isCurrentVersionAccepted ? (
-                      <div className="rounded-full bg-[#edf7f2] px-3 py-1 text-xs font-semibold text-[#1a4d3a] dark:bg-[#1d362d] dark:text-[#d8eee5]">
+                      <div className="rounded-full bg-[color:var(--brand-surface)] px-3 py-1 text-xs font-semibold text-[color:var(--brand-primary-dark)] dark:bg-[color:var(--dark-bg)] dark:text-[color:var(--dark-text-secondary)]">
                         Acknowledged
                       </div>
                     ) : null
                   }
-                  className="shadow-[0_18px_40px_rgba(15,32,25,0.08)]"
+                  className="shadow-[0_18px_40px_rgba(15,43,105,0.08)]"
                   footer={
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                      <p className="text-sm text-gray-600 dark:text-[#b3c9bd]">
+                      <p className="text-sm text-gray-600 dark:text-[color:var(--brand-muted)]">
                         {selectedAgreement.isPendingAcceptance
                           ? "You can acknowledge this agreement directly from the account menu."
                           : selectedAgreement.requiresAcceptance
@@ -213,7 +213,7 @@ export function UserAgreementDialog({
                           type="button"
                           onClick={() => void onAccept(selectedAgreement)}
                           disabled={isSubmitting}
-                          className="rounded-lg bg-[#2d8b5f] px-4 py-2 text-sm font-medium text-white hover:bg-[#26754f] disabled:cursor-not-allowed disabled:opacity-60"
+                          className="rounded-lg bg-[var(--primary)] px-4 py-2 text-sm font-medium text-white hover:bg-[color:var(--brand-header-start)] disabled:cursor-not-allowed disabled:opacity-60"
                         >
                           {isSubmitting ? "Saving..." : "I Agree"}
                         </button>

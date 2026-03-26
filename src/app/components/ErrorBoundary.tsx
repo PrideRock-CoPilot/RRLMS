@@ -82,7 +82,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
       // Default error UI
       return (
-        <div className="min-h-screen bg-[#e8f5f0] flex items-center justify-center p-6">
+        <div className="min-h-screen bg-[color:var(--brand-surface)] flex items-center justify-center p-6">
           <div className="max-w-2xl w-full bg-white rounded-lg shadow-lg p-8">
             <div className="flex items-start gap-4">
               <div className="flex-shrink-0">
@@ -108,7 +108,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
                   Something went wrong while processing your request. Our team has been notified.
                 </p>
 
-                <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-4">
+                <div role="alert" className="bg-red-50 border border-red-200 rounded-lg p-4 mb-4">
                   <h2 className="text-sm font-semibold text-red-900 mb-2">Error Details</h2>
                   <p className="text-sm text-red-800 font-mono">
                     {this.state.error.message}
@@ -126,16 +126,18 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
                   </details>
                 )}
 
-                <div className="flex gap-3">
+                <div className="flex gap-3" role="group" aria-label="Error recovery actions">
                   <button
                     onClick={this.handleReset}
-                    className="px-4 py-2 bg-[#2d8b5f] text-white rounded-md hover:bg-[#1f6f4a] font-medium transition-colors"
+                    className="px-4 py-2 bg-[color:var(--brand-primary)] text-white rounded-md hover:bg-[color:var(--brand-primary-dark)] font-medium transition-colors"
+                    aria-label="Try again — reset the current view"
                   >
                     Try Again
                   </button>
                   <button
                     onClick={() => window.location.href = '/'}
                     className="px-4 py-2 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300 font-medium transition-colors"
+                    aria-label="Return to dashboard — navigate to the home page"
                   >
                     Return to Dashboard
                   </button>

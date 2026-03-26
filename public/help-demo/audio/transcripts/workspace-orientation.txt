@@ -1,0 +1,1 @@
+Welcome to the Regulatory Reporting Lifecycle Management System. In the next few minutes, we will follow one reporting story from intake through filing and administration. Everything you see uses deterministic dummy data, so the same showcase can be reused safely for onboarding, training, and leadership demos.

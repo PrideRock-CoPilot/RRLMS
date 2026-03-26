@@ -5,4 +5,5 @@
 from .admin_requests import *
 from .catalog_requests import *
 from .request_base import *
+from .request_workflow_requests import *
 from .submission_requests import *

@@ -6,7 +6,12 @@
 import { ArrowLeft } from "lucide-react";
 import { useNavigate } from "react-router";
 
-import { LoadingScreen } from "../components/ui/LoadingScreen";
+import {
+  MetricCardGridSkeleton,
+  PagePanelSkeleton,
+  PageTabBarSkeleton,
+  Skeleton,
+} from "../components/ui/skeleton";
 import { SubmissionActivityTab } from "../features/submission-detail/SubmissionActivityTab";
 import { SubmissionApprovalModal } from "../features/submission-detail/SubmissionApprovalModal";
 import { SubmissionArtifactModal } from "../features/submission-detail/SubmissionArtifactModal";
@@ -16,9 +21,8 @@ import { SubmissionFilingTab } from "../features/submission-detail/SubmissionFil
 import { SubmissionOverviewTab } from "../features/submission-detail/SubmissionOverviewTab";
 import { SubmissionTaskModal } from "../features/submission-detail/SubmissionTaskModal";
 import { SubmissionWorkflowTab } from "../features/submission-detail/SubmissionWorkflowTab";
-import {
-  SUBMISSION_ACTION_OPTIONS,
-} from "../features/submission-detail/submissionDetailModels";
+import { createDefaultApprovalFormData } from "../features/submission-detail/submissionDetailDefaults";
+import { SUBMISSION_ACTION_OPTIONS } from "../features/submission-detail/submissionDetailOptions";
 import {
   formatSubmissionActionLabel,
   getSubmissionActionBadgeClass,
@@ -38,9 +42,29 @@ export function SubmissionDetail() {
 
   if (page.isLoading) {
     return (
-      <div className="bg-[#e8f5f0] p-6">
-        <div className="mx-auto max-w-[96rem]">
-          <LoadingScreen message="Loading submission details..." minHeight="400px" />
+      <div className="bg-[color:var(--brand-surface)] pb-64">
+        <div className="border-b border-gray-200 bg-white/95 shadow-sm">
+          <div className="mx-auto max-w-[96rem] px-6 py-5">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
+              <div className="space-y-3">
+                <Skeleton className="h-6 w-40" />
+                <Skeleton className="h-10 w-[32rem] max-w-full" />
+                <Skeleton className="h-4 w-72 max-w-full" />
+              </div>
+              <div className="flex gap-3">
+                <Skeleton className="h-10 w-28" />
+                <Skeleton className="h-10 w-24" />
+              </div>
+            </div>
+            <PageTabBarSkeleton tabs={5} />
+          </div>
+        </div>
+        <div className="mx-auto max-w-[96rem] space-y-6 px-6 py-8">
+          <MetricCardGridSkeleton cards={4} />
+          <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+            <PagePanelSkeleton lines={8} />
+            <PagePanelSkeleton lines={6} />
+          </div>
         </div>
       </div>
     );
@@ -48,7 +72,7 @@ export function SubmissionDetail() {
 
   if (!page.detail || !page.derived) {
     return (
-      <div className="bg-[#e8f5f0] p-6">
+      <div className="bg-[color:var(--brand-surface)] p-6">
         <div className="mx-auto max-w-[96rem] space-y-4">
           <button onClick={() => navigate("/submission-queue")} className="flex items-center gap-2 text-sm font-medium text-gray-600 hover:text-gray-800">
             <ArrowLeft className="h-4 w-4" />
@@ -102,7 +126,7 @@ export function SubmissionDetail() {
   );
 
   return (
-    <div className="bg-[#e8f5f0] pb-64">
+    <div className="bg-[color:var(--brand-surface)] pb-64">
       <SubmissionDetailHeader
         submission={submission}
         activeTab={page.activeTab}
@@ -165,6 +189,7 @@ export function SubmissionDetail() {
             overallSlaBadge={overallSlaBadge}
             commentsPanel={commentsPanel}
             onReviewApproval={(assignment) => {
+              page.setApprovalFormData(createDefaultApprovalFormData());
               page.setSelectedApprovalAssignment(assignment);
               page.setShowApprovalModal(true);
             }}
@@ -177,6 +202,7 @@ export function SubmissionDetail() {
             tasks={tasks}
             artifacts={artifacts}
             commentsPanel={commentsPanel}
+            pendingTaskStatusById={page.pendingTaskStatusById}
             onOpenTaskModal={() => page.setShowTaskModal(true)}
             onOpenArtifactModal={() => page.setShowArtifactModal(true)}
             onUpdateTaskStatus={page.handleUpdateTaskStatus}
@@ -192,10 +218,20 @@ export function SubmissionDetail() {
           <SubmissionFilingTab
             submission={submission}
             actions={actions}
+            attestations={page.detail.attestations}
+            externalEvents={page.detail.external_events}
+            evidence={page.detail.evidence}
+            correctiveActions={page.detail.corrective_actions}
             latestSubmissionAction={latestSubmissionAction}
             submissionSlaBadge={submissionSlaBadge}
             submissionActionOptions={SUBMISSION_ACTION_OPTIONS}
             submissionActionForm={page.submissionActionForm}
+            attestationFormData={page.attestationFormData}
+            attestationDecisionForm={page.attestationDecisionForm}
+            externalEventFormData={page.externalEventFormData}
+            evidenceFormData={page.evidenceFormData}
+            correctiveActionFormData={page.correctiveActionFormData}
+            requestFormConfig={page.requestFormConfig}
             selectedSubmissionAction={page.selectedSubmissionAction}
             commentsPanel={commentsPanel}
             onSubmissionActionFormChange={(patch) =>
@@ -205,7 +241,28 @@ export function SubmissionDetail() {
                 action: patch.action ?? current.action,
               }))
             }
+            onAttestationFormChange={(patch) =>
+              page.setAttestationFormData((current) => ({ ...current, ...patch }))
+            }
+            onAttestationDecisionFormChange={(patch) =>
+              page.setAttestationDecisionForm((current) => ({ ...current, ...patch }))
+            }
+            onExternalEventFormChange={(patch) =>
+              page.setExternalEventFormData((current) => ({ ...current, ...patch }))
+            }
+            onEvidenceFormChange={(patch) =>
+              page.setEvidenceFormData((current) => ({ ...current, ...patch }))
+            }
+            onCorrectiveActionFormChange={(patch) =>
+              page.setCorrectiveActionFormData((current) => ({ ...current, ...patch }))
+            }
             onSubmitSubmissionAction={page.handleSubmissionAction}
+            onSubmitAttestation={page.handleAddAttestation}
+            onSubmitAttestationDecision={page.handleUpdateAttestation}
+            onSubmitExternalEvent={page.handleAddExternalEvent}
+            onSubmitEvidence={page.handleAddEvidence}
+            onSubmitCorrectiveAction={page.handleAddCorrectiveAction}
+            onCloseCorrectiveAction={page.handleCloseCorrectiveAction}
             onOpenRelatedSubmission={(submissionId) => navigate(`/submission/${submissionId}`)}
             formatSubmissionActionLabel={formatSubmissionActionLabel}
             getSubmissionActionBadgeClass={getSubmissionActionBadgeClass}
@@ -252,7 +309,11 @@ export function SubmissionDetail() {
             action: patch.action ?? current.action,
           }))
         }
-        onClose={() => page.setShowApprovalModal(false)}
+        onClose={() => {
+          page.setApprovalFormData(createDefaultApprovalFormData());
+          page.setSelectedApprovalAssignment(null);
+          page.setShowApprovalModal(false);
+        }}
         onSubmit={page.handleApprovalAction}
       />
     </div>

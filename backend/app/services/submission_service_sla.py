@@ -10,6 +10,7 @@ from ..domain.constants import (
     SLA_STATUS_OVERDUE,
 )
 from ..lib.auth import ActorContext
+from .approval_runtime_projection import current_actionable_assignment
 from .submission_enrichment import TERMINAL_TASK_STATUSES
 
 
@@ -24,7 +25,9 @@ def run_sla_scan(service, actor: ActorContext) -> dict[str, int]:
         if not detail:
             continue
         submission_record = detail["submission"]
-        current_approval = next((step for step in detail["approval_steps"] if step.get("is_current_step")), None)
+        current_approval = current_actionable_assignment(
+            detail.get("approval_assignments", []),
+        )
         overdue_task_records = [
             task
             for task in detail["tasks"]
@@ -70,15 +73,15 @@ def _queue_submission_overdue(service, actor: ActorContext, submission: dict[str
 def _queue_approval_overdue(service, actor: ActorContext, submission: dict[str, object], approval: dict[str, object]) -> list[dict[str, object]]:
     return service.notification_service.queue_events(
         trigger_event=NOTIFICATION_TRIGGER_APPROVAL_OVERDUE,
-        entity_type="submission_approval",
+        entity_type="approval_assignment",
         entity_id=str(approval["id"]),
         actor=actor,
         context={
             "report_name": submission["report_name"],
             "submission_id": submission["submission_id"],
-            "approval_step": approval["step_name"],
-            "approver_name": approval["approver_name"],
-            "due_date": approval.get("due_date"),
+            "approval_step": approval["workflow_step_name"],
+            "approver_name": approval["assignee_name"],
+            "due_date": approval.get("due_at"),
             "sla_status": approval["sla_status"],
         },
     )

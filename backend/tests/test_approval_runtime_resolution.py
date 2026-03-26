@@ -30,3 +30,27 @@ class ApprovalRuntimeResolutionTests(TestCase):
 
         self.assertEqual(outcome["group_status"], "ACTIVE")
         self.assertEqual(outcome["activate_indexes"], [1])
+
+    def test_clarification_request_resolves_group_into_clarification_state(self) -> None:
+        outcome = resolve_group_outcome(
+            group={"approval_mode": "ALL"},
+            assignments=[
+                {"status": "CLARIFICATION_REQUESTED"},
+                {"status": "PENDING"},
+            ],
+        )
+
+        self.assertEqual(outcome["group_status"], "CLARIFICATION_REQUESTED")
+        self.assertTrue(outcome["cancel_pending"])
+
+    def test_any_group_denies_when_remaining_approvals_cannot_meet_threshold(self) -> None:
+        outcome = resolve_group_outcome(
+            group={"approval_mode": "ANY", "minimum_approvals": 2},
+            assignments=[
+                {"status": "DENIED"},
+                {"status": "PENDING"},
+            ],
+        )
+
+        self.assertEqual(outcome["group_status"], "DENIED")
+        self.assertTrue(outcome["cancel_pending"])

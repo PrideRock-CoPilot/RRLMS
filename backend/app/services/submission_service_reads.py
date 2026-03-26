@@ -9,6 +9,7 @@ from ..domain.constants import SLA_STATUS_COMPLETED, SLA_STATUS_OVERDUE, SLA_STA
 from ..lib.auth import ActorContext
 from ..lib.url_validation import validate_artifact_url
 from .submission_enrichment import TERMINAL_TASK_STATUSES
+from .submission_detail_permissions import decorate_submission_detail_permissions
 from .submission_service_packages import (
     build_submission_packages,
     enrich_submission_detail,
@@ -41,9 +42,9 @@ def get_submission_detail(service, submission_id: str, actor: ActorContext) -> d
     service.authorization_service.ensure_submission_visible(
         actor,
         enriched["submission"],
-        approval_steps=enriched.get("approval_steps"),
+        approval_assignments=enriched.get("approval_assignments"),
     )
-    return enriched
+    return decorate_submission_detail_permissions(service, enriched, actor)
 
 
 def get_dashboard(service, actor: ActorContext) -> dict[str, Any]:
@@ -97,7 +98,13 @@ def list_pending_approvals(service, actor: ActorContext) -> list[dict[str, Any]]
 def add_submission_task(service, submission_id: str, payload: dict[str, Any], actor: ActorContext) -> dict[str, Any] | None:
     require_visible_submission_record(service, submission_id, actor)
     detail = service.repository.add_submission_task(submission_id, payload, actor)
-    return enrich_submission_detail(service, detail, user_token=actor.user_token) if detail else None
+    if not detail:
+        return None
+    return decorate_submission_detail_permissions(
+        service,
+        enrich_submission_detail(service, detail, user_token=actor.user_token),
+        actor,
+    )
 
 
 def update_submission_task(
@@ -112,29 +119,49 @@ def update_submission_task(
         (item for item in service.repository.list_submission_tasks(submission_id, user_token=actor.user_token) if item["id"] == task_id),
         None,
     )
-    detail = service.repository.update_submission_task(submission_id, task_id, payload, actor)
+    updated_task = service.repository.update_submission_task(submission_id, task_id, payload, actor)
+    if not updated_task:
+        return None
     if task and payload.get("status") == TASK_STATUS_COMPLETED and task.get("step_order") is not None:
         progress_workflow(service=service, submission_id=submission_id, completed_step_order=task["step_order"], actor=actor)
-    return enrich_submission_detail(service, detail, user_token=actor.user_token) if detail else None
+    return get_submission_detail(service, submission_id, actor)
 
 
 def add_submission_artifact(service, submission_id: str, payload: dict[str, Any], actor: ActorContext) -> dict[str, Any] | None:
     require_visible_submission_record(service, submission_id, actor)
     validate_artifact_url(str(payload.get("artifact_url") or ""))
     detail = service.repository.add_submission_artifact(submission_id, payload, actor)
-    return enrich_submission_detail(service, detail, user_token=actor.user_token) if detail else None
+    if not detail:
+        return None
+    return decorate_submission_detail_permissions(
+        service,
+        enrich_submission_detail(service, detail, user_token=actor.user_token),
+        actor,
+    )
 
 
 def archive_submission_artifact(service, submission_id: str, artifact_id: str, actor: ActorContext) -> dict[str, Any] | None:
     require_visible_submission_record(service, submission_id, actor)
     detail = service.repository.archive_submission_artifact(submission_id, artifact_id, actor)
-    return enrich_submission_detail(service, detail, user_token=actor.user_token) if detail else None
+    if not detail:
+        return None
+    return decorate_submission_detail_permissions(
+        service,
+        enrich_submission_detail(service, detail, user_token=actor.user_token),
+        actor,
+    )
 
 
 def add_submission_comment(service, submission_id: str, payload: dict[str, Any], actor: ActorContext) -> dict[str, Any] | None:
     require_visible_submission_record(service, submission_id, actor)
     detail = service.repository.add_submission_comment(submission_id, payload, actor)
-    return enrich_submission_detail(service, detail, user_token=actor.user_token) if detail else None
+    if not detail:
+        return None
+    return decorate_submission_detail_permissions(
+        service,
+        enrich_submission_detail(service, detail, user_token=actor.user_token),
+        actor,
+    )
 
 
 def _dashboard_counts(packages: list[dict[str, Any]]) -> tuple[dict[str, int], dict[str, int]]:

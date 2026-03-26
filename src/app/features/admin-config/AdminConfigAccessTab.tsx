@@ -14,6 +14,7 @@ import type {
   AgreementFormState,
   RoleAssignmentFormState,
 } from "./adminConfigModels";
+import { ASSIGNMENT_TYPES } from "../../lib/domain";
 import { AdminConfigAccessRequestsPanel } from "./AdminConfigAccessRequestsPanel";
 import { AdminConfigUserAgreementsPanel } from "./AdminConfigUserAgreementsPanel";
 
@@ -64,14 +65,18 @@ export function AdminConfigAccessTab({
 }: AdminConfigAccessTabProps) {
   return (
     <div className="space-y-6">
-      <div className="rounded-lg border border-[#d6e9df] bg-[#f5fbf8] p-4 text-sm text-gray-700">
+      <div className="rounded-lg border border-[color:var(--brand-border)] bg-[color:var(--brand-surface)] p-4 text-sm text-gray-700">
         Create users and groups in Databricks or Microsoft Entra ID first. Use
-        this tab to assign RRLMS roles, review access requests, and manage user
-        agreements.
+        role scopes for normal production access. Use this tab for exception role
+        assignments, access-request review, and user agreements.
       </div>
 
       <div className="rounded-lg border border-gray-200 bg-white p-6">
-        <h3 className="font-semibold text-gray-800">Create Role Assignment</h3>
+        <h3 className="font-semibold text-gray-800">Create Exception Role Assignment</h3>
+        <p className="mt-2 text-sm text-gray-600">
+          Use this when one person or group needs access that should not be managed
+          through the shared scoped-role model.
+        </p>
         <div className="mt-4 grid gap-4 md:grid-cols-2">
           <select
             value={roleAssignmentForm.assignment_type}
@@ -82,11 +87,15 @@ export function AdminConfigAccessTab({
                 principal_identifier: "",
               })
             }
-            className="rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+            className="rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
             title="Assignment type"
+            aria-label="Assignment type"
           >
-            <option value="USER">User</option>
-            <option value="GROUP">Group</option>
+            {ASSIGNMENT_TYPES.map((t) => (
+              <option key={t} value={t}>
+                {t.charAt(0) + t.slice(1).toLowerCase()}
+              </option>
+            ))}
           </select>
           <input
             list="admin-assignment-principal-suggestions"
@@ -103,7 +112,7 @@ export function AdminConfigAccessTab({
                 principal_identifier: event.target.value,
               })
             }
-            className="rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+            className="rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
           />
           <datalist id="admin-assignment-principal-suggestions">
             {assignmentPrincipalSuggestions.map((suggestion) => (
@@ -118,8 +127,9 @@ export function AdminConfigAccessTab({
                 role_name: event.target.value,
               })
             }
-            className="rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+            className="rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
             title="Assignment role"
+            aria-label="Assignment role"
           >
             {roleOptions.map((role) => (
               <option key={role} value={role}>
@@ -136,7 +146,7 @@ export function AdminConfigAccessTab({
                 effective_from: event.target.value,
               })
             }
-            className="rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+            className="rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
             title="Assignment start date"
           />
           <input
@@ -148,7 +158,7 @@ export function AdminConfigAccessTab({
                 effective_until: event.target.value,
               })
             }
-            className="rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+            className="rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
             title="Assignment end date"
           />
           <textarea
@@ -161,12 +171,12 @@ export function AdminConfigAccessTab({
             }
             rows={3}
             placeholder="Why this user or group needs access."
-            className="md:col-span-2 rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+            className="md:col-span-2 rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
           />
         </div>
         <button
           onClick={() => void onCreateRoleAssignment()}
-          className="mt-4 rounded bg-[#2d8b5f] px-4 py-2 text-white hover:bg-[#3d9b6f]"
+          className="mt-4 rounded bg-[var(--primary)] px-4 py-2 text-white hover:bg-[color:var(--brand-header-start)]"
         >
           Create Role Assignment
         </button>
@@ -219,6 +229,7 @@ export function AdminConfigAccessTab({
                       }
                       className="flex items-center gap-1 text-red-600 hover:text-red-800"
                       title="Deactivate role assignment"
+                      aria-label="Deactivate role assignment"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>

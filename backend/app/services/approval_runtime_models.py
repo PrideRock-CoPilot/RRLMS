@@ -18,6 +18,7 @@ from ..domain.constants import (
     APPROVAL_MODE_ANY,
     APPROVAL_MODE_SEQUENTIAL,
 )
+from ..repositories.base import utc_now_iso
 from .submission_timeline import parse_date
 
 
@@ -27,41 +28,16 @@ def build_effective_policy(step: dict[str, Any], policy: dict[str, Any]) -> dict
     return {
         "approval_policy_id": policy["id"],
         "approval_mode": step.get("approval_mode") or policy.get("approval_mode") or APPROVAL_MODE_SEQUENTIAL,
-        "any_activation_strategy": (
-            step.get("any_activation_strategy")
-            or policy.get("any_activation_strategy")
-            or ANY_ACTIVATION_ALL_AT_ONCE
-        ),
-        "minimum_approvals": int(
-            step.get("minimum_approvals")
-            or policy.get("minimum_approvals")
-            or 1
-        ),
-        "reminder_delay_days": int(
-            step.get("reminder_delay_days")
-            or policy.get("reminder_delay_days")
-            or 0
-        ),
-        "reminder_interval_days": int(
-            step.get("reminder_interval_days")
-            or policy.get("reminder_interval_days")
-            or 0
-        ),
-        "escalation_delay_days": int(
-            step.get("escalation_delay_days")
-            or policy.get("escalation_delay_days")
-            or 0
-        ),
-        "escalation_targets_json": (
-            step.get("escalation_targets_json")
-            or policy.get("escalation_targets_json")
-            or []
-        ),
-        "default_delegate_targets_json": (
-            step.get("delegate_targets_json")
-            or policy.get("default_delegate_targets_json")
-            or []
-        ),
+        "any_activation_strategy": step.get("any_activation_strategy") or policy.get("any_activation_strategy") or ANY_ACTIVATION_ALL_AT_ONCE,
+        "minimum_approvals": int(step.get("minimum_approvals") or policy.get("minimum_approvals") or 1),
+        "reminder_delay_days": int(step.get("reminder_delay_days") or policy.get("reminder_delay_days") or 0),
+        "reminder_delay_unit": step.get("reminder_delay_unit") or policy.get("reminder_delay_unit") or "BUSINESS_DAYS",
+        "reminder_interval_days": int(step.get("reminder_interval_days") or policy.get("reminder_interval_days") or 0),
+        "reminder_interval_unit": step.get("reminder_interval_unit") or policy.get("reminder_interval_unit") or "BUSINESS_DAYS",
+        "escalation_delay_days": int(step.get("escalation_delay_days") or policy.get("escalation_delay_days") or 0),
+        "escalation_delay_unit": step.get("escalation_delay_unit") or policy.get("escalation_delay_unit") or "BUSINESS_DAYS",
+        "escalation_targets_json": step.get("escalation_targets_json") or policy.get("escalation_targets_json") or [],
+        "default_delegate_targets_json": step.get("delegate_targets_json") or policy.get("default_delegate_targets_json") or [],
     }
 
 
@@ -84,8 +60,7 @@ def assignment_due_at(submission: dict[str, Any], step: dict[str, Any]) -> str |
     due_to_state = submission.get("due_to_state")
     if not due_to_state:
         return None
-    due_date = parse_date(str(due_to_state))
-    return (due_date - timedelta(days=int(step.get("sla_days") or 0))).isoformat()
+    return (parse_date(str(due_to_state)) - timedelta(days=int(step.get("sla_days") or 0))).isoformat()
 
 
 def build_group_record(
@@ -117,8 +92,11 @@ def build_group_record(
         "metadata_json": {
             "review_template_id": step.get("email_template_id"),
             "reminder_delay_days": effective_policy["reminder_delay_days"],
+            "reminder_delay_unit": effective_policy["reminder_delay_unit"],
             "reminder_interval_days": effective_policy["reminder_interval_days"],
+            "reminder_interval_unit": effective_policy["reminder_interval_unit"],
             "escalation_delay_days": effective_policy["escalation_delay_days"],
+            "escalation_delay_unit": effective_policy["escalation_delay_unit"],
         },
         "created_by": actor_name,
         "is_active": 1,
@@ -138,6 +116,7 @@ def build_assignment_records(
     due_at = group.get("due_at")
     records: list[dict[str, Any]] = []
     for index, target in enumerate(targets):
+        is_active_assignment = index in active_indexes
         records.append(
             {
                 "id": f"apasg-{uuid4().hex[:10]}",
@@ -152,9 +131,9 @@ def build_assignment_records(
                 "assignee_type": target.get("type") or "USER",
                 "assignment_target_json": target,
                 "is_primary": 1 if bool(target.get("is_primary")) else 0,
-                "status": APPROVAL_ASSIGNMENT_ACTIVE if index in active_indexes else APPROVAL_ASSIGNMENT_PENDING,
+                "status": APPROVAL_ASSIGNMENT_ACTIVE if is_active_assignment else APPROVAL_ASSIGNMENT_PENDING,
                 "due_at": due_at,
-                "activated_at": None,
+                "activated_at": utc_now_iso() if is_active_assignment else None,
                 "resolved_at": None,
                 "resolved_action": None,
                 "resolved_comments": "",

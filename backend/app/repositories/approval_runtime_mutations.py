@@ -13,6 +13,30 @@ from .base import utc_now_iso
 
 # Section: approval-runtime writes
 
+def _approval_record(record: dict[str, Any], actor: ActorContext) -> dict[str, Any]:
+    now = utc_now_iso()
+    return {
+        **record,
+        "created_at": record.get("created_at") or now,
+        "created_by": record.get("created_by") or actor.actor_name,
+        "updated_at": now,
+        "updated_by": actor.actor_name,
+        "is_active": int(record.get("is_active", 1)),
+    }
+
+def _write_runtime_record(
+    repository,
+    table_name: str,
+    record: dict[str, Any],
+    actor: ActorContext,
+    *,
+    create: bool,
+) -> dict[str, Any]:
+    current = _approval_record(record, actor)
+    writer = repository._insert if create else repository._upsert
+    writer(table_name, current, user_token=actor.user_token)
+    return current
+
 def save_approval_policy(
     repository,
     payload: dict[str, Any],
@@ -39,6 +63,9 @@ def save_approval_policy(
         "reminder_delay_days": int(payload.get("reminder_delay_days") or 0),
         "reminder_interval_days": int(payload.get("reminder_interval_days") or 0),
         "escalation_delay_days": int(payload.get("escalation_delay_days") or 0),
+        "reminder_delay_unit": payload.get("reminder_delay_unit") or "BUSINESS_DAYS",
+        "reminder_interval_unit": payload.get("reminder_interval_unit") or "BUSINESS_DAYS",
+        "escalation_delay_unit": payload.get("escalation_delay_unit") or "BUSINESS_DAYS",
         "escalation_targets_json": payload.get("escalation_targets_json") or [],
         "default_delegate_targets_json": payload.get("default_delegate_targets_json") or [],
         "is_active": 1 if payload.get("is_active", True) else 0,
@@ -67,21 +94,19 @@ def save_approval_group(
     record: dict[str, Any],
     actor: ActorContext,
 ) -> dict[str, Any]:
-    now = utc_now_iso()
-    current = {
-        **record,
-        "created_at": record.get("created_at") or now,
-        "created_by": record.get("created_by") or actor.actor_name,
-        "updated_at": now,
-        "updated_by": actor.actor_name,
-        "is_active": int(record.get("is_active", 1)),
-    }
-    repository._upsert(
-        tables.SUBMISSION_APPROVAL_GROUPS,
-        current,
-        user_token=actor.user_token,
+    return _write_runtime_record(
+        repository, tables.SUBMISSION_APPROVAL_GROUPS, record, actor, create=False
     )
-    return current
+
+
+def create_approval_group(
+    repository,
+    record: dict[str, Any],
+    actor: ActorContext,
+) -> dict[str, Any]:
+    return _write_runtime_record(
+        repository, tables.SUBMISSION_APPROVAL_GROUPS, record, actor, create=True
+    )
 
 
 def save_approval_assignment(
@@ -89,21 +114,19 @@ def save_approval_assignment(
     record: dict[str, Any],
     actor: ActorContext,
 ) -> dict[str, Any]:
-    now = utc_now_iso()
-    current = {
-        **record,
-        "created_at": record.get("created_at") or now,
-        "created_by": record.get("created_by") or actor.actor_name,
-        "updated_at": now,
-        "updated_by": actor.actor_name,
-        "is_active": int(record.get("is_active", 1)),
-    }
-    repository._upsert(
-        tables.SUBMISSION_APPROVAL_ASSIGNMENTS,
-        current,
-        user_token=actor.user_token,
+    return _write_runtime_record(
+        repository, tables.SUBMISSION_APPROVAL_ASSIGNMENTS, record, actor, create=False
     )
-    return current
+
+
+def create_approval_assignment(
+    repository,
+    record: dict[str, Any],
+    actor: ActorContext,
+) -> dict[str, Any]:
+    return _write_runtime_record(
+        repository, tables.SUBMISSION_APPROVAL_ASSIGNMENTS, record, actor, create=True
+    )
 
 
 def add_approval_action(
@@ -189,6 +212,8 @@ def save_notification_delivery_attempt(
 
 __all__ = [
     "add_approval_action",
+    "create_approval_assignment",
+    "create_approval_group",
     "save_approval_assignment",
     "save_approval_group",
     "save_approval_policy",

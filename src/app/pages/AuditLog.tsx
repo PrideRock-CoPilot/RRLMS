@@ -3,8 +3,15 @@
  * Purpose: Orchestrate the AuditLog page without burying domain logic in JSX.
  * Public contract: Exports the route-level page component for this feature.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
+import {
+  MetricCardGridSkeleton,
+  PageHeaderSkeleton,
+  PagePanelSkeleton,
+  PageToolbarSkeleton,
+  TableSkeleton,
+} from "../components/ui/skeleton";
 import { triggerUrlDownload } from "../lib/download";
 import {
 
@@ -13,15 +20,9 @@ import {
   buildAuditExportPath,
   fetchAuditLog,
 } from "../lib/rrlmsApi";
-
-type AuditEvent = {
-  timestamp: string;
-  entity: string;
-  action: string;
-  actor: string;
-  reason: string;
-  comments: string;
-};
+import type { AuditEventRecord } from "../lib/rrlmsModels";
+import { useTrackedCachedResource } from "../lib/useTrackedCachedResource";
+import { AUDIT_ENTITY_TYPES } from "../lib/domain";
 
 type AuditStats = {
   byAction: Array<{ action: string; count: number }>;
@@ -29,7 +30,7 @@ type AuditStats = {
   byUser: Array<{ name: string; count: number }>;
 };
 
-function buildAuditStats(events: AuditEvent[]): AuditStats {
+function buildAuditStats(events: AuditEventRecord[]): AuditStats {
   const byAction = new Map<string, number>();
   const byEntity = new Map<string, number>();
   const byUser = new Map<string, number>();
@@ -62,8 +63,14 @@ function buildAuditStats(events: AuditEvent[]): AuditStats {
 export function AuditLog() {
   const [filterEntityType, setFilterEntityType] = useState("submission_instance");
   const [filterActorId, setFilterActorId] = useState("manager-1");
-  const [auditEvents, setAuditEvents] = useState<AuditEvent[]>([]);
-  const [errorMessage, setErrorMessage] = useState("");
+  const [activeQuery, setActiveQuery] = useState(() => {
+    const query = new URLSearchParams();
+    query.set("entity_type", "submission_instance");
+    query.set("actor_id", "manager-1");
+    return query.toString();
+  });
+
+  const activeQueryParams = useMemo(() => new URLSearchParams(activeQuery), [activeQuery]);
 
   function buildAuditQuery() {
     const query = new URLSearchParams();
@@ -76,22 +83,18 @@ export function AuditLog() {
     return query;
   }
 
-  async function loadAuditEvents() {
-    try {
-      const data = await fetchAuditLog(buildAuditQuery());
-      const events = (data as { events?: AuditEvent[] }).events ?? [];
-      setAuditEvents(events);
-      setErrorMessage("");
-    } catch (error) {
-      setErrorMessage(
-        error instanceof Error ? error.message : "Unable to load audit log.",
-      );
-    }
-  }
-
-  useEffect(() => {
-    void loadAuditEvents();
-  }, []);
+  const loadAuditEvents = useCallback(async () => {
+    return fetchAuditLog(activeQueryParams);
+  }, [activeQuery]);
+  const resource = useTrackedCachedResource<AuditEventRecord[]>({
+    cacheKey: `audit:${activeQuery}`,
+    scenario: "admin",
+    label: "Loading audit log...",
+    load: loadAuditEvents,
+    deps: [activeQuery],
+  });
+  const auditEvents = resource.data ?? [];
+  const errorMessage = resource.errorMessage;
 
   const auditStats = useMemo(() => buildAuditStats(auditEvents), [auditEvents]);
 
@@ -106,22 +109,47 @@ export function AuditLog() {
   async function handleExport(format: "csv" | "xlsx" | "pdf") {
     try {
       await triggerUrlDownload(buildAuditExportPath(format, buildAuditQuery()));
-      setErrorMessage("");
+      resource.setErrorMessage("");
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "Unable to download audit export.");
+      resource.setErrorMessage(error instanceof Error ? error.message : "Unable to download audit export.");
     }
   }
 
+  async function handleSearch() {
+    const nextQuery = buildAuditQuery().toString();
+    if (nextQuery === activeQuery) {
+      await resource.refresh({ preserveData: true });
+      return;
+    }
+    setActiveQuery(nextQuery);
+  }
+
+  if (resource.isLoading && !resource.hasData) {
+    return (
+      <div className="bg-[var(--secondary)] p-6">
+        <PageHeaderSkeleton showBanner />
+        <MetricCardGridSkeleton cards={4} />
+        <div className="mb-6 grid gap-6 xl:grid-cols-3">
+          <PagePanelSkeleton lines={5} />
+          <PagePanelSkeleton lines={5} />
+          <PagePanelSkeleton lines={5} />
+        </div>
+        <PageToolbarSkeleton fields={2} actions={4} />
+        <TableSkeleton rows={8} columns={6} />
+      </div>
+    );
+  }
+
   return (
-    <div className="p-6">
-      <div className="bg-white/60 px-4 py-3 mb-6 rounded">
+    <div className="bg-[var(--secondary)] p-6">
+      <div className="mb-6 rounded bg-white/70 px-4 py-3">
         <p className="text-sm text-gray-700">
           Audit results reflect Databricks-managed identity and server-side authorization decisions.
         </p>
       </div>
 
       {errorMessage && (
-        <div className="mb-4 rounded bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div role="alert" className="mb-4 rounded bg-red-50 px-4 py-3 text-sm text-red-700">
           {errorMessage}
         </div>
       )}
@@ -203,48 +231,47 @@ export function AuditLog() {
             <div>
               <label className="block text-sm text-gray-700 mb-1">Entity Type</label>
               <select
+                title="Filter audit events by entity type"
                 value={filterEntityType}
                 onChange={(e) => setFilterEntityType(e.target.value)}
-                className="px-3 py-2 border border-gray-300 rounded bg-gray-50 focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+                className="rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:border-[var(--primary)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
               >
-                <option>submission_instance</option>
-                <option>task_instance</option>
-                <option>artifact_link</option>
-                <option>export_job</option>
-                <option>report_definition</option>
-                <option>operations</option>
+                {AUDIT_ENTITY_TYPES.map((t) => (
+                  <option key={t} value={t}>{t}</option>
+                ))}
               </select>
             </div>
             <div>
               <label className="block text-sm text-gray-700 mb-1">Actor ID</label>
               <input
                 type="text"
+                title="Filter audit events by actor ID"
                 value={filterActorId}
                 onChange={(e) => setFilterActorId(e.target.value)}
-                className="px-3 py-2 border border-gray-300 rounded bg-gray-50 focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+                className="rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:border-[var(--primary)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
               />
             </div>
             <div className="flex gap-2 mt-6">
               <button
-                className="px-4 py-2 bg-[#2d8b5f] hover:bg-[#3d9b6f] text-white rounded text-sm"
-                onClick={() => void loadAuditEvents()}
+                className="rounded bg-[var(--primary)] px-4 py-2 text-sm text-white hover:bg-[color:var(--brand-header-start)]"
+                onClick={() => void handleSearch()}
               >
                 Search
               </button>
               <button
-                className="px-4 py-2 bg-[#2d8b5f] hover:bg-[#3d9b6f] text-white rounded text-sm"
+                className="rounded bg-[var(--primary)] px-4 py-2 text-sm text-white hover:bg-[color:var(--brand-header-start)]"
                 onClick={() => handleExport("csv")}
               >
                 Export CSV
               </button>
               <button
-                className="px-4 py-2 bg-[#2d8b5f] hover:bg-[#3d9b6f] text-white rounded text-sm"
+                className="rounded bg-[var(--primary)] px-4 py-2 text-sm text-white hover:bg-[color:var(--brand-header-start)]"
                 onClick={() => handleExport("xlsx")}
               >
                 Export XLSX
               </button>
               <button
-                className="px-4 py-2 bg-[#2d8b5f] hover:bg-[#3d9b6f] text-white rounded text-sm"
+                className="rounded bg-[var(--primary)] px-4 py-2 text-sm text-white hover:bg-[color:var(--brand-header-start)]"
                 onClick={() => handleExport("pdf")}
               >
                 Export PDF
@@ -293,7 +320,7 @@ export function AuditLog() {
                 auditEvents.map((event) => (
                   <tr key={`${event.timestamp}-${event.entity}-${event.action}`} className="hover:bg-gray-50">
                     <td className="px-4 py-3 text-sm text-gray-700">{event.timestamp}</td>
-                    <td className="px-4 py-3 text-sm text-gray-700 font-mono text-xs">
+                    <td className="px-4 py-3 font-mono text-xs text-gray-700">
                       {event.entity}
                     </td>
                     <td className="px-4 py-3 text-sm text-gray-700">{event.action}</td>

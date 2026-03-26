@@ -4,15 +4,7 @@
  * Public contract: Exports the module surface used by adjacent features and callers.
  */
 import { useEffect, useRef, useState } from "react";
-import {
-
-// Section: module implementation
-
-  Loader2,
-  MessageSquare,
-  Send,
-  Sparkles,
-} from "lucide-react";
+import { Loader2, MessageSquare, Send, Sparkles } from "lucide-react";
 
 import {
   createGenieMessage,
@@ -32,6 +24,7 @@ import {
 import { GenieDrawerHeader } from "./GenieDrawerHeader";
 import { cn } from "../ui/utils";
 
+// Section: module implementation
 
 type GenieDrawerProps = {
   isOpen: boolean;
@@ -198,18 +191,13 @@ export function GenieDrawer({ isOpen, onClose }: GenieDrawerProps) {
     }
   }
 
-  function handleStartFreshConversation() {
-    setActiveConversationId(null);
-    setMessages([]);
-    setErrorMessage("");
-  }
-
   function handleConversationKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
     if (event.key === "Enter" && !event.shiftKey) {
-      event.preventDefault();
-      void handleSendMessage();
+      event.preventDefault(); void handleSendMessage();
     }
   }
+
+  function handleStartFreshConversation() { setActiveConversationId(null); setMessages([]); setErrorMessage(""); }
 
   if (!isOpen) {
     return null;
@@ -218,9 +206,10 @@ export function GenieDrawer({ isOpen, onClose }: GenieDrawerProps) {
   return (
     <div className="pointer-events-none fixed inset-0 z-40">
       <aside
+        id="genie-panel"
         data-testid="genie-panel"
         aria-label="Genie panel"
-        className="pointer-events-auto absolute inset-x-4 bottom-4 top-20 flex flex-col overflow-hidden rounded-[28px] border border-[#cfe3d8] bg-[#f4faf7] shadow-[0_24px_60px_rgba(15,32,25,0.2)] sm:left-auto sm:right-6 sm:w-[32rem] xl:right-8 xl:top-24 xl:bottom-6 dark:border-[#244035] dark:bg-[#101a16] dark:shadow-[0_24px_60px_rgba(5,10,8,0.45)]"
+        className="pointer-events-auto absolute inset-x-4 bottom-4 top-20 flex flex-col overflow-hidden rounded-[28px] border border-[color:var(--brand-border)] bg-[color:var(--brand-page-alt)] shadow-[0_24px_60px_rgba(15,43,105,0.2)] sm:left-auto sm:right-6 sm:w-[32rem] xl:right-8 xl:top-24 xl:bottom-6 dark:border-[color:var(--dark-border)] dark:bg-[color:var(--dark-bg-deep)] dark:shadow-[0_24px_60px_rgba(5,10,30,0.45)]"
       >
         <GenieDrawerHeader
           shellState={shellState}
@@ -232,21 +221,21 @@ export function GenieDrawer({ isOpen, onClose }: GenieDrawerProps) {
         <div className="flex min-h-0 flex-1 flex-col px-5 py-4">
           {isLoadingShell ? (
             <div className="flex flex-1 items-center justify-center">
-              <div className="flex items-center gap-3 rounded-2xl border border-[#d5e8dd] bg-white px-4 py-3 text-sm text-gray-600 shadow-sm dark:border-[#274338] dark:bg-[#13201b] dark:text-[#cfe2d8]">
-                <Loader2 className="h-4 w-4 animate-spin text-[#2d8b5f]" />
+              <div className="flex items-center gap-3 rounded-2xl border border-[color:var(--brand-border)] bg-white px-4 py-3 text-sm text-gray-600 shadow-sm dark:border-[color:var(--dark-border)] dark:bg-[color:var(--dark-bg)] dark:text-[color:var(--dark-text-secondary)]">
+                <Loader2 className="h-4 w-4 animate-spin text-[var(--primary)]" />
                 Loading Genie configuration...
               </div>
             </div>
           ) : !shellState?.enabled ? (
             <div className="space-y-4">
-              <div className="rounded-3xl border border-dashed border-[#c7ded1] bg-white px-5 py-6 shadow-sm dark:border-[#315245] dark:bg-[#13201b]">
+              <div className="rounded-3xl border border-dashed border-[color:var(--brand-border)] bg-white px-5 py-6 shadow-sm dark:border-[color:var(--dark-border)] dark:bg-[color:var(--dark-bg)]">
                 <div className="flex items-start gap-3">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#edf7f2] text-[#2d8b5f]">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[color:var(--brand-surface)] text-[var(--primary)]">
                     <MessageSquare className="h-5 w-5" />
                   </div>
                   <div className="space-y-2">
-                    <div className="text-base font-semibold text-gray-900 dark:text-[#f4faf7]">Genie is not configured yet</div>
-                    <div className="text-sm leading-6 text-gray-600 dark:text-[#cfe2d8]">
+                    <div className="text-base font-semibold text-gray-900 dark:text-[color:var(--dark-text)]">Genie is not configured yet</div>
+                    <div className="text-sm leading-6 text-gray-600 dark:text-[color:var(--dark-text-secondary)]">
                       {shellState?.statusMessage || "Add a Genie space resource to the Databricks app and wire the injected space ID into the backend environment."}
                     </div>
                   </div>
@@ -255,17 +244,17 @@ export function GenieDrawer({ isOpen, onClose }: GenieDrawerProps) {
             </div>
           ) : (
             <>
-              <div className="mb-4 rounded-2xl border border-[#d7ebe1] bg-white px-4 py-3 shadow-sm dark:border-[#274338] dark:bg-[#13201b]">
+              <div className="mb-4 rounded-2xl border border-[color:var(--brand-border)] bg-white px-4 py-3 shadow-sm dark:border-[color:var(--dark-border)] dark:bg-[color:var(--dark-bg)]">
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <div className="text-xs font-semibold uppercase tracking-[0.12em] text-gray-500 dark:text-[#9ab8ab]">Authorization</div>
-                    <div className="mt-1 text-sm text-gray-700 dark:text-[#d4e7de]">
+                    <div className="text-xs font-semibold uppercase tracking-[0.12em] text-gray-500 dark:text-[color:var(--dark-text-muted)]">Authorization</div>
+                    <div className="mt-1 text-sm text-gray-700 dark:text-[color:var(--dark-text-secondary)]">
                       {shellState.authorizationMode === "user"
                         ? "Uses your forwarded Databricks user context when available."
                         : "Uses the Databricks app service principal for Genie requests."}
                     </div>
                   </div>
-                  <div className="rounded-full bg-[#edf7f2] px-3 py-1 text-xs font-semibold text-[#1a4d3a] dark:bg-[#1d362d] dark:text-[#d8eee5]">
+                  <div className="rounded-full bg-[color:var(--brand-surface)] px-3 py-1 text-xs font-semibold text-[color:var(--brand-primary-dark)] dark:bg-[color:var(--dark-bg)] dark:text-[color:var(--dark-text-secondary)]">
                     {shellState.authorizationMode === "user" ? "User auth" : "App auth"}
                   </div>
                 </div>
@@ -273,7 +262,7 @@ export function GenieDrawer({ isOpen, onClose }: GenieDrawerProps) {
 
               {conversations.length > 0 ? (
                 <div className="mb-4 space-y-2">
-                  <div className="text-xs font-semibold uppercase tracking-[0.12em] text-gray-500 dark:text-[#9ab8ab]">Recent chats</div>
+                  <div className="text-xs font-semibold uppercase tracking-[0.12em] text-gray-500 dark:text-[color:var(--dark-text-muted)]">Recent chats</div>
                   <div className="flex gap-2 overflow-x-auto pb-1">
                     {conversations.map((conversation) => (
                       <button
@@ -286,12 +275,12 @@ export function GenieDrawer({ isOpen, onClose }: GenieDrawerProps) {
                         className={cn(
                           "min-w-[12rem] rounded-2xl border px-3 py-3 text-left text-sm shadow-sm transition-colors",
                           activeConversationId === conversation.id
-                            ? "border-[#9fcbb7] bg-[#e8f4ee] text-[#163b2e] dark:border-[#36604e] dark:bg-[#183126] dark:text-[#e8f4ee]"
-                            : "border-[#d7ebe1] bg-white text-gray-700 hover:bg-[#f7fbf9] dark:border-[#274338] dark:bg-[#13201b] dark:text-[#cfe2d8] dark:hover:bg-[#16231e]",
+                            ? "border-[color:var(--brand-border)] bg-[color:var(--brand-surface)] text-[color:var(--brand-ink)] dark:border-[color:var(--dark-border)] dark:bg-[color:var(--dark-bg)] dark:text-[color:var(--dark-text)]"
+                            : "border-[color:var(--brand-border)] bg-white text-gray-700 hover:bg-[color:var(--brand-page-alt)] dark:border-[color:var(--dark-border)] dark:bg-[color:var(--dark-bg)] dark:text-[color:var(--dark-text-secondary)] dark:hover:bg-[color:var(--dark-hover)]",
                         )}
                       >
                         <div className="truncate font-medium">{conversation.title || "Untitled conversation"}</div>
-                        <div className="mt-1 text-xs text-gray-500 dark:text-[#92afa1]">{formatTimestamp(conversation.createdAt)}</div>
+                        <div className="mt-1 text-xs text-gray-500 dark:text-[color:var(--dark-text-muted)]">{formatTimestamp(conversation.createdAt)}</div>
                       </button>
                     ))}
                   </div>
@@ -299,7 +288,7 @@ export function GenieDrawer({ isOpen, onClose }: GenieDrawerProps) {
               ) : null}
 
               {errorMessage ? (
-                <div className="mb-4 rounded-2xl border border-[#f0d0d0] bg-[#fff8f8] px-4 py-3 text-sm text-[#8c3131] shadow-sm dark:border-[#5a2b2b] dark:bg-[#2a1616] dark:text-[#ffb7b7]">
+                <div role="alert" className="mb-4 rounded-2xl border border-[#f0d0d0] bg-[#fff8f8] px-4 py-3 text-sm text-[#8c3131] shadow-sm dark:border-[#5a2b2b] dark:bg-[#2a1616] dark:text-[#ffb7b7]">
                   {errorMessage}
                 </div>
               ) : null}
@@ -307,8 +296,8 @@ export function GenieDrawer({ isOpen, onClose }: GenieDrawerProps) {
               <div className="min-h-0 flex-1 overflow-y-auto pr-1">
                 {isLoadingMessages ? (
                   <div className="flex h-full items-center justify-center">
-                    <div className="flex items-center gap-3 rounded-2xl border border-[#d5e8dd] bg-white px-4 py-3 text-sm text-gray-600 shadow-sm dark:border-[#274338] dark:bg-[#13201b] dark:text-[#cfe2d8]">
-                      <Loader2 className="h-4 w-4 animate-spin text-[#2d8b5f]" />
+                    <div className="flex items-center gap-3 rounded-2xl border border-[color:var(--brand-border)] bg-white px-4 py-3 text-sm text-gray-600 shadow-sm dark:border-[color:var(--dark-border)] dark:bg-[color:var(--dark-bg)] dark:text-[color:var(--dark-text-secondary)]">
+                      <Loader2 className="h-4 w-4 animate-spin text-[var(--primary)]" />
                       Loading conversation...
                     </div>
                   </div>
@@ -321,12 +310,12 @@ export function GenieDrawer({ isOpen, onClose }: GenieDrawerProps) {
                   </div>
                 ) : (
                   <div className="flex h-full items-center">
-                    <div className="w-full rounded-[28px] border border-dashed border-[#c9dfd3] bg-white px-6 py-7 text-center shadow-sm dark:border-[#315245] dark:bg-[#13201b]">
-                      <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-3xl bg-[#edf7f2] text-[#2d8b5f]">
+                    <div className="w-full rounded-[28px] border border-dashed border-[color:var(--brand-border)] bg-white px-6 py-7 text-center shadow-sm dark:border-[color:var(--dark-border)] dark:bg-[color:var(--dark-bg)]">
+                      <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-3xl bg-[color:var(--brand-surface)] text-[var(--primary)]">
                         <Sparkles className="h-6 w-6" />
                       </div>
-                      <div className="mt-4 text-lg font-semibold text-gray-900 dark:text-[#f4faf7]">Start a new Genie conversation</div>
-                      <div className="mt-2 text-sm leading-6 text-gray-600 dark:text-[#cfe2d8]">
+                      <div className="mt-4 text-lg font-semibold text-gray-900 dark:text-[color:var(--dark-text)]">Start a new Genie conversation</div>
+                      <div className="mt-2 text-sm leading-6 text-gray-600 dark:text-[color:var(--dark-text-secondary)]">
                         Ask about workload, approvals, deadlines, or any dataset curated in the configured Genie space.
                       </div>
                     </div>
@@ -335,22 +324,23 @@ export function GenieDrawer({ isOpen, onClose }: GenieDrawerProps) {
                 )}
               </div>
 
-              <div className="mt-4 rounded-[26px] border border-[#d7ebe1] bg-white p-3 shadow-sm dark:border-[#274338] dark:bg-[#13201b]">
+              <div className="mt-4 rounded-[26px] border border-[color:var(--brand-border)] bg-white p-3 shadow-sm dark:border-[color:var(--dark-border)] dark:bg-[color:var(--dark-bg)]">
                 <textarea
                   value={draft}
                   onChange={(event) => setDraft(event.target.value)}
                   onKeyDown={handleConversationKeyDown}
                   rows={3}
+                  aria-label="Ask Genie a question"
                   placeholder="Ask Genie a question about the configured space..."
-                  className="w-full resize-none border-0 bg-transparent px-2 py-2 text-sm leading-6 text-gray-800 outline-none placeholder:text-gray-400 dark:text-[#eff8f4] dark:placeholder:text-[#7d978b]"
+                  className="w-full resize-none border-0 bg-transparent px-2 py-2 text-sm leading-6 text-gray-800 outline-none placeholder:text-gray-400 dark:text-[color:var(--dark-text)] dark:placeholder:text-[color:var(--dark-text-muted)]"
                 />
-                <div className="flex items-center justify-between gap-3 border-t border-[#edf4f0] px-2 pt-3 dark:border-[#23382f]">
-                  <div className="text-xs text-gray-500 dark:text-[#92afa1]">Enter to send. Shift+Enter for a new line.</div>
+                <div className="flex items-center justify-between gap-3 border-t border-[color:var(--brand-border)] px-2 pt-3 dark:border-[color:var(--dark-border)]">
+                  <div className="text-xs text-gray-500 dark:text-[color:var(--dark-text-muted)]">Enter to send. Shift+Enter for a new line.</div>
                   <button
                     type="button"
                     onClick={() => void handleSendMessage()}
                     disabled={isSending || draft.trim().length === 0}
-                    className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#1a4d3a] to-[#2d6b4f] px-4 py-2 text-sm font-medium text-white shadow-sm transition-opacity disabled:cursor-not-allowed disabled:opacity-60"
+                    className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[color:var(--brand-primary-dark)] to-[color:var(--brand-primary)] px-4 py-2 text-sm font-medium text-white shadow-sm transition-opacity disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {isSending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                     Send

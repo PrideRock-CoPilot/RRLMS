@@ -1,3 +1,7 @@
+-- Breadcrumbs: backend > app > sql > queries > approval runtime > select assignment approval actions
+-- Purpose: Load approval actions recorded against a specific approval assignment.
+-- Public contract: Returns active assignment actions ordered newest first for the bound assignment id.
+
 SELECT
     id,
     submission_id,

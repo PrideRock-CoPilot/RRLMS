@@ -8,6 +8,8 @@ from collections.abc import Callable
 from . import table_names as tables
 
 
+# Section: access-domain bootstrap DDL
+
 def build_access_bootstrap_statements(qualify: Callable[[str], str]) -> list[str]:
     return [
         f"""

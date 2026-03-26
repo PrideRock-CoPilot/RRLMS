@@ -76,6 +76,29 @@ class RuntimeBootstrapTests(TestCase):
             with TestClient(create_application(settings)):
                 self.assertFalse(settings.sqlite_path.exists())
 
+    def test_health_reports_runtime_not_ready_before_explicit_bootstrap(self) -> None:
+        with TemporaryDirectory() as temp_dir_name:
+            settings = _build_settings(Path(temp_dir_name), enable_dev_seed=False)
+
+            with TestClient(create_application(settings)) as client:
+                response = client.get("/api/health")
+
+            self.assertEqual(response.status_code, 503)
+            payload = response.json()
+            self.assertFalse(payload["ready"])
+            self.assertEqual(payload["failure_code"], "database_unavailable")
+            self.assertFalse(settings.sqlite_path.exists())
+
+    def test_api_routes_fail_closed_until_runtime_is_bootstrapped(self) -> None:
+        with TemporaryDirectory() as temp_dir_name:
+            settings = _build_settings(Path(temp_dir_name), enable_dev_seed=False)
+
+            with TestClient(create_application(settings)) as client:
+                response = client.get("/api/me/access")
+
+            self.assertEqual(response.status_code, 503)
+            self.assertIn("runtime bootstrap", response.json()["detail"].lower())
+
     def test_explicit_bootstrap_runtime_creates_schema_and_seed_data(self) -> None:
         with TemporaryDirectory() as temp_dir_name:
             settings = _build_settings(Path(temp_dir_name), enable_dev_seed=True)
@@ -99,3 +122,20 @@ class RuntimeBootstrapTests(TestCase):
             self.assertGreater(int(users["total"]), 0)
             self.assertIsNotNone(groups)
             self.assertGreater(int(groups["total"]), 0)
+
+    def test_health_recovers_after_explicit_bootstrap(self) -> None:
+        with TemporaryDirectory() as temp_dir_name:
+            settings = _build_settings(Path(temp_dir_name), enable_dev_seed=False)
+            repository = RrlmsRepository(settings)
+            try:
+                bootstrap_runtime(repository)
+            finally:
+                repository.close()
+
+            with TestClient(create_application(settings)) as client:
+                response = client.get("/api/health")
+
+            self.assertEqual(response.status_code, 200)
+            payload = response.json()
+            self.assertTrue(payload["ready"])
+            self.assertEqual(payload["status"], "ok")

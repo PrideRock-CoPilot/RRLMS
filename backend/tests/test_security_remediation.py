@@ -238,6 +238,17 @@ class SecurityRemediationTests(unittest.TestCase):
         )
         self.assertEqual(admin_download.status_code, 200)
 
+    def test_submission_list_response_does_not_echo_auth_headers_or_tokens(self) -> None:
+        response = self.client.get(
+            "/api/submissions",
+            headers=self._headers("analyst-1@rrlms.local", "Analyst One"),
+        )
+        self.assertEqual(response.status_code, 200)
+        payload_text = json.dumps(response.json())
+        self.assertNotIn("x-forwarded-access-token", payload_text)
+        self.assertNotIn("token-analyst-1@rrlms.local", payload_text)
+        self.assertNotIn("authorization", payload_text.lower())
+
     def test_analytics_export_format_is_restricted(self) -> None:
         response = self.client.post(
             "/api/analytics/exports",

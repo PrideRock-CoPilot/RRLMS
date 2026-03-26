@@ -19,6 +19,9 @@ if not exist "%CD%\.venv\Scripts\python.exe" (
     exit /b 1
 )
 
+call :verify_venv_python
+if errorlevel 1 exit /b 1
+
 where npm >nul 2>nul
 if errorlevel 1 (
     echo npm was not found on PATH.
@@ -62,6 +65,27 @@ echo API health: http://localhost:%BACKEND_PORT%/api/health
 echo Change LOCAL_AUTH_MODE at the top of this file to switch between bypass and fake-user modes.
 
 endlocal
+exit /b 0
+
+:verify_venv_python
+"%CD%\.venv\Scripts\python.exe" --version >nul 2>nul
+if errorlevel 1 (
+    echo Python virtual environment exists, but .venv\Scripts\python.exe is not usable.
+    echo Recreate the virtual environment and reinstall backend dependencies.
+    echo Example:
+    echo   python -m venv .venv
+    echo   .venv\Scripts\python.exe -m pip install -r requirements.txt
+    exit /b 1
+)
+
+"%CD%\.venv\Scripts\python.exe" -c "import databricks.sdk, fastapi, uvicorn, httpx" >nul 2>nul
+if errorlevel 1 (
+    echo Python virtual environment is missing required backend dependencies.
+    echo Install them with:
+    echo   .venv\Scripts\python.exe -m pip install -r requirements.txt
+    exit /b 1
+)
+
 exit /b 0
 
 :prepare_backend_port

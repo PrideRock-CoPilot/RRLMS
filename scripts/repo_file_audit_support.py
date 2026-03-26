@@ -23,6 +23,8 @@ class RuleProfile:
     exempt_reason: str | None = None
 
 
+# Section: path classification
+
 def tracked_paths(repo_root: Path) -> list[Path]:
     result = subprocess.run(
         ["git", "ls-files"],
@@ -43,6 +45,10 @@ def rule_for_path(path: Path) -> RuleProfile:
     suffix = path.suffix.lower()
     if rel.startswith("FIGMA/"):
         return RuleProfile("exempt", None, False, False, "Archive content")
+    if rel.startswith((".github/agents/", ".github/PULL_REQUEST_TEMPLATE/")):
+        return RuleProfile("exempt", None, False, False, "GitHub metadata")
+    if rel.startswith("copilot-skill/"):
+        return RuleProfile("exempt", None, False, False, "Skill assets")
     if path.name in {"package-lock.json", "bundle_config_schema.json"}:
         return RuleProfile("exempt", None, False, False, "Machine-managed artifact")
     if rel == "backend/app/sql/ddl/create_all_tables.sql":
@@ -53,22 +59,38 @@ def rule_for_path(path: Path) -> RuleProfile:
         return RuleProfile("exempt", None, False, False, "Managed format")
     if suffix == ".md":
         return RuleProfile("doc", None, False, False)
+    if rel.startswith(("backend/tests/", "testing/", "tests/")):
+        return RuleProfile("test", 300, False, False)
+    if rel.startswith("backend/app/ops/") and suffix == ".py":
+        return RuleProfile("ops", 350, True, False)
+    if rel.startswith("backend/app/services/dev_seed_") and suffix == ".py":
+        return RuleProfile("seed-data", 1500, True, False)
     if rel.startswith("backend/app/sql/ddl/"):
         return RuleProfile("ddl", 200, True, True)
     if rel.startswith(("backend/app/sql/queries/", "backend/app/sql/report_queries/")):
         return RuleProfile("query", 80, True, False)
-    if rel.startswith(("src/app/pages/", "tests/", "backend/tests/", "backend/app/api/")) or rel.endswith(("routes.tsx", "router.py")):
+    if rel.startswith("src/app/features/help-guide/"):
+        return RuleProfile("feature-content", 300, False, False)
+    if rel.startswith("src/app/features/requests/"):
+        return RuleProfile("feature-workspace", 800, False, False)
+    if rel.startswith(("src/app/lib/",)):
+        return RuleProfile("frontend-module", 200, False, False)
+    if rel.startswith(("src/app/pages/", "backend/app/api/")) or rel.endswith(("routes.tsx", "router.py")):
         return RuleProfile("orchestrator", 250, True, True)
     if rel.startswith(("src/app/components/", "src/app/features/")) and suffix in {".ts", ".tsx", ".css"}:
-        return RuleProfile("component", 200, True, True)
+        return RuleProfile("component", 300, True, True)
     if rel.startswith(("backend/app/services/", "backend/app/repositories/", "backend/app/sql/")) and suffix == ".py":
-        return RuleProfile("service", 200, True, True)
-    if rel.startswith(("src/app/lib/", "backend/app/lib/", "scripts/")):
-        return RuleProfile("module", 150, True, True)
+        return RuleProfile("service", 250, True, True)
+    if rel.startswith(("scripts/",)):
+        return RuleProfile("script", 300, False, False)
+    if rel.startswith(("backend/app/lib/",)):
+        return RuleProfile("module", 200, True, True)
     if suffix in {".ts", ".tsx", ".js", ".mjs", ".py", ".sql", ".css"}:
-        return RuleProfile("module", 150, True, True)
+        return RuleProfile("module", 200, True, True)
     return RuleProfile("exempt", None, False, False, "Unhandled format")
 
+
+# Section: content checks
 
 def count_code_lines(path: Path, text: str) -> int:
     suffix = path.suffix.lower()

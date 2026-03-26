@@ -1,3 +1,7 @@
+-- Breadcrumbs: backend > app > sql > queries > approval runtime > select active approval policies
+-- Purpose: List active approval policies for runtime administration and assignment orchestration.
+-- Public contract: Returns active approval policy rows ordered by policy code.
+
 SELECT
     id,
     code,

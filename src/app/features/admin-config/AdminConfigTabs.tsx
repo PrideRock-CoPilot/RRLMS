@@ -19,7 +19,7 @@ export function AdminConfigTabs({ activeTab, onChange }: AdminConfigTabsProps) {
           onClick={() => onChange(tab.id)}
           className={`border-b-2 px-6 py-3 text-sm font-medium transition-colors ${
             activeTab === tab.id
-              ? "border-[#2d8b5f] text-[#2d8b5f]"
+              ? "border-[var(--primary)] text-[var(--primary)]"
               : "border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700"
           }`}
         >

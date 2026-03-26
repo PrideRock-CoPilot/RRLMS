@@ -70,6 +70,6 @@ def build_access_seed_payload(settings: Settings | None = None) -> dict[str, lis
             {"id": "rule-1", "code": "TASK_OVERDUE_EMAIL", "name": "Task Overdue Email", "trigger_event": "TASK_OVERDUE", "channel": "EMAIL", "recipients": "manager-1@example.com", "enabled": 1, "is_active": 1, "created_at": "2026-01-01T00:00:00Z", "updated_at": "2026-01-01T00:00:00Z"},
         ],
         "email_templates": [
-            {"id": "TMPL-DEFAULT", "name": "Default Approval Request", "subject": "Approval Required: {{REPORT_NAME}} - {{PERIOD}}", "logo_url": "", "brand_color": "#2d8b5f", "blocks_json": build_default_email_blocks(), "is_default": 1, "created_by": "System", "created_at": "2026-01-01T00:00:00Z", "updated_at": "2026-01-01T00:00:00Z", "is_active": 1},
+            {"id": "TMPL-DEFAULT", "name": "Default Approval Request", "subject": "Approval Required: {{REPORT_NAME}} - {{PERIOD}}", "logo_url": "", "brand_color": "#003DA5", "blocks_json": build_default_email_blocks(), "is_default": 1, "created_by": "System", "created_at": "2026-01-01T00:00:00Z", "updated_at": "2026-01-01T00:00:00Z", "is_active": 1},
         ],
     }

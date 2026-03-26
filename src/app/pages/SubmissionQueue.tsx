@@ -3,10 +3,11 @@
  * Purpose: Orchestrate the SubmissionQueue page without burying domain logic in JSX.
  * Public contract: Exports the route-level page component for this feature.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import { Download, Filter, RotateCcw, Search } from "lucide-react";
 
+import { CardSkeleton } from "../components/ui/skeleton";
 import { SubmissionQueueTable } from "../features/submission-queue/SubmissionQueueTable";
 import { downloadSubmissionQueueCsv } from "../features/submission-queue/submissionQueueExport";
 import { useCurrentAccess } from "../lib/accessPolicy";
@@ -22,6 +23,7 @@ import {
   isSubmissionAtRisk,
   isSubmissionOverdue,
 } from "../lib/submissionSla";
+import { useTrackedCachedResource } from "../lib/useTrackedCachedResource";
 
 type QueueMode = "ALL" | "OVERDUE" | "AT_RISK" | "NEEDS_APPROVAL" | "MY_WORK";
 
@@ -30,7 +32,6 @@ export function SubmissionQueue() {
   const reportIdFromUrl = searchParams.get("report_definition_id") ?? "";
   const currentAccess = useCurrentAccess();
 
-  const [submissions, setSubmissions] = useState<SubmissionListItem[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedReportId, setSelectedReportId] = useState(reportIdFromUrl);
   const [selectedPayor, setSelectedPayor] = useState("");
@@ -39,38 +40,16 @@ export function SubmissionQueue() {
   const [selectedWorkflowState, setSelectedWorkflowState] = useState("");
   const [selectedMode, setSelectedMode] = useState<QueueMode>("ALL");
   const [showFilters, setShowFilters] = useState(Boolean(reportIdFromUrl));
-  const [errorMessage, setErrorMessage] = useState("");
-  const [isLoading, setIsLoading] = useState(true);
-
-  useEffect(() => {
-    let isMounted = true;
-    setIsLoading(true);
-
-    fetchSubmissions()
-      .then((submissionData) => {
-        if (!isMounted) {
-          return;
-        }
-        setSubmissions(submissionData);
-        setErrorMessage("");
-      })
-      .catch((error: Error) => {
-        if (!isMounted) {
-          return;
-        }
-        setErrorMessage(error.message);
-      })
-      .finally(() => {
-        if (!isMounted) {
-          return;
-        }
-        setIsLoading(false);
-      });
-
-    return () => {
-      isMounted = false;
-    };
-  }, []);
+  const loadSubmissions = useCallback(() => fetchSubmissions(), []);
+  const resource = useTrackedCachedResource<SubmissionListItem[]>({
+    cacheKey: "submission:queue",
+    scenario: "submission",
+    label: "Loading submission queue...",
+    load: loadSubmissions,
+  });
+  const submissions = resource.data ?? [];
+  const errorMessage = resource.errorMessage;
+  const isLoading = resource.isLoading;
 
   useEffect(() => {
     if (!reportIdFromUrl) {
@@ -184,48 +163,56 @@ export function SubmissionQueue() {
   }
 
   return (
-    <div className="bg-[#e8f5f0] p-6">
+    <div className="bg-[var(--secondary)] p-6">
       <div className="mb-6">
         <h1 className="mb-2 text-3xl font-bold text-gray-800">Submission Queue</h1>
         <p className="text-gray-600">Track where each report sits, who owns the next step, and which SLAs need attention.</p>
       </div>
 
       {errorMessage && (
-        <div className="mb-4 rounded bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div role="alert" className="mb-4 rounded bg-red-50 px-4 py-3 text-sm text-red-700">
           {errorMessage}
         </div>
       )}
 
-      <div className="mb-6 grid gap-4 md:grid-cols-5">
-        <div className="rounded-lg bg-white p-4 shadow-sm">
-          <div className="text-sm text-gray-600">Total Visible</div>
-          <div className="mt-1 text-2xl font-bold text-gray-800">{filteredSubmissions.length}</div>
+      {isLoading ? (
+        <div className="mb-6 grid gap-4 md:grid-cols-5">
+          {Array.from({ length: 5 }).map((_, index) => (
+            <CardSkeleton key={index} />
+          ))}
         </div>
-        <div className="rounded-lg bg-white p-4 shadow-sm">
-          <div className="text-sm text-gray-600">My Work</div>
-          <div className="mt-1 text-2xl font-bold text-[#2d8b5f]">
-            {filteredSubmissions.filter((submission) => submission.current_owner_name.trim().toLowerCase() === actorName).length}
+      ) : (
+        <div className="mb-6 grid gap-4 md:grid-cols-5">
+          <div className="rounded-lg bg-white p-4 shadow-sm">
+            <div className="text-sm text-gray-600">Total Visible</div>
+            <div className="mt-1 text-2xl font-bold text-gray-800">{filteredSubmissions.length}</div>
+          </div>
+          <div className="rounded-lg bg-white p-4 shadow-sm">
+            <div className="text-sm text-gray-600">My Work</div>
+            <div className="mt-1 text-2xl font-bold text-[var(--primary)]">
+              {filteredSubmissions.filter((submission) => submission.current_owner_name.trim().toLowerCase() === actorName).length}
+            </div>
+          </div>
+          <div className="rounded-lg bg-white p-4 shadow-sm">
+            <div className="text-sm text-gray-600">Overdue</div>
+            <div className="mt-1 text-2xl font-bold text-red-600">
+              {filteredSubmissions.filter(isSubmissionOverdue).length}
+            </div>
+          </div>
+          <div className="rounded-lg bg-white p-4 shadow-sm">
+            <div className="text-sm text-gray-600">At Risk</div>
+            <div className="mt-1 text-2xl font-bold text-amber-600">
+              {filteredSubmissions.filter(isSubmissionAtRisk).length}
+            </div>
+          </div>
+          <div className="rounded-lg bg-white p-4 shadow-sm">
+            <div className="text-sm text-gray-600">Need Approval</div>
+            <div className="mt-1 text-2xl font-bold text-blue-600">
+              {filteredSubmissions.filter((submission) => submission.pending_approval_count > 0).length}
+            </div>
           </div>
         </div>
-        <div className="rounded-lg bg-white p-4 shadow-sm">
-          <div className="text-sm text-gray-600">Overdue</div>
-          <div className="mt-1 text-2xl font-bold text-red-600">
-            {filteredSubmissions.filter(isSubmissionOverdue).length}
-          </div>
-        </div>
-        <div className="rounded-lg bg-white p-4 shadow-sm">
-          <div className="text-sm text-gray-600">At Risk</div>
-          <div className="mt-1 text-2xl font-bold text-amber-600">
-            {filteredSubmissions.filter(isSubmissionAtRisk).length}
-          </div>
-        </div>
-        <div className="rounded-lg bg-white p-4 shadow-sm">
-          <div className="text-sm text-gray-600">Need Approval</div>
-          <div className="mt-1 text-2xl font-bold text-blue-600">
-            {filteredSubmissions.filter((submission) => submission.pending_approval_count > 0).length}
-          </div>
-        </div>
-      </div>
+      )}
 
       <div className="mb-6 rounded-lg bg-white p-4 shadow-sm">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
@@ -237,13 +224,13 @@ export function SubmissionQueue() {
                 placeholder="Search by submission, report, owner, or current step..."
                 value={searchTerm}
                 onChange={(event) => setSearchTerm(event.target.value)}
-                className="w-full rounded-md border border-gray-300 py-2 pl-10 pr-4 focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+                className="w-full rounded-md border border-gray-300 py-2 pl-10 pr-4 focus:border-[var(--primary)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
               />
             </div>
 
             <button
               onClick={() => setShowFilters((value) => !value)}
-              className={`rounded-md px-4 py-2 ${showFilters || activeFiltersCount > 0 ? "bg-[#2d8b5f] text-white" : "bg-gray-100 text-gray-700"}`}
+              className={`rounded-md px-4 py-2 ${showFilters || activeFiltersCount > 0 ? "bg-[var(--primary)] text-white hover:bg-[color:var(--brand-header-start)]" : "bg-gray-100 text-gray-700"}`}
             >
               <span className="flex items-center gap-2">
                 <Filter className="h-4 w-4" />
@@ -266,7 +253,7 @@ export function SubmissionQueue() {
 
           <button
             onClick={() => downloadSubmissionQueueCsv(filteredSubmissions)}
-            className="rounded-md bg-gray-600 px-4 py-2 text-white"
+            className="rounded-md bg-[var(--primary)] px-4 py-2 text-white hover:bg-[color:var(--brand-header-start)]"
           >
             <span className="flex items-center gap-2">
               <Download className="h-4 w-4" />
@@ -287,7 +274,7 @@ export function SubmissionQueue() {
               key={value}
               onClick={() => setSelectedMode(value as QueueMode)}
               className={`rounded-full px-3 py-1.5 text-sm font-medium ${
-                selectedMode === value ? "bg-[#2d8b5f] text-white" : "bg-gray-100 text-gray-700"
+                selectedMode === value ? "bg-[var(--primary)] text-white" : "bg-gray-100 text-gray-700"
               }`}
             >
               {label}
@@ -301,7 +288,7 @@ export function SubmissionQueue() {
               title="Filter by report"
               value={selectedReportId}
               onChange={(event) => handleReportFilterChange(event.target.value)}
-              className="rounded-md border border-gray-300 px-3 py-2 focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+              className="rounded-md border border-gray-300 px-3 py-2 focus:border-[var(--primary)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
             >
               <option value="">All Reports</option>
               {uniqueReports.map((report) => (
@@ -315,7 +302,7 @@ export function SubmissionQueue() {
               title="Filter by payor"
               value={selectedPayor}
               onChange={(event) => setSelectedPayor(event.target.value)}
-              className="rounded-md border border-gray-300 px-3 py-2 focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+              className="rounded-md border border-gray-300 px-3 py-2 focus:border-[var(--primary)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
             >
               <option value="">All Payors</option>
               {uniquePayors.map((payor) => (
@@ -329,7 +316,7 @@ export function SubmissionQueue() {
               title="Filter by state"
               value={selectedState}
               onChange={(event) => setSelectedState(event.target.value)}
-              className="rounded-md border border-gray-300 px-3 py-2 focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+              className="rounded-md border border-gray-300 px-3 py-2 focus:border-[var(--primary)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
             >
               <option value="">All States</option>
               {uniqueStates.map((state) => (
@@ -343,7 +330,7 @@ export function SubmissionQueue() {
               title="Filter by lob"
               value={selectedLob}
               onChange={(event) => setSelectedLob(event.target.value)}
-              className="rounded-md border border-gray-300 px-3 py-2 focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+              className="rounded-md border border-gray-300 px-3 py-2 focus:border-[var(--primary)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
             >
               <option value="">All LOBs</option>
               {uniqueLobs.map((lob) => (
@@ -357,7 +344,7 @@ export function SubmissionQueue() {
               title="Filter by workflow state"
               value={selectedWorkflowState}
               onChange={(event) => setSelectedWorkflowState(event.target.value)}
-              className="rounded-md border border-gray-300 px-3 py-2 focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+              className="rounded-md border border-gray-300 px-3 py-2 focus:border-[var(--primary)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
             >
               <option value="">All Workflow States</option>
               {uniqueWorkflowStates.map((state) => (

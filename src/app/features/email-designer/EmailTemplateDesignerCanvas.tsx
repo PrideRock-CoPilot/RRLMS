@@ -40,7 +40,7 @@ export function EmailTemplateDesignerCanvas({
     <div className="flex-1 rounded-lg bg-white p-6 shadow-sm">
       <div className="mb-4 flex items-center justify-between">
         <h3 className="flex items-center gap-2 font-bold text-gray-800">
-          <Mail className="h-5 w-5 text-[#2d8b5f]" />
+          <Mail className="h-5 w-5 text-[var(--primary)]" />
           Email Canvas
         </h3>
         <div className="flex gap-2">
@@ -49,7 +49,7 @@ export function EmailTemplateDesignerCanvas({
             onClick={() => onActiveViewChange("design")}
             className={`rounded-md px-3 py-1.5 text-sm ${
               activeView === "design"
-                ? "bg-[#2d8b5f] text-white"
+                ? "bg-[var(--primary)] text-white"
                 : "bg-gray-100 text-gray-700"
             }`}
           >
@@ -60,7 +60,7 @@ export function EmailTemplateDesignerCanvas({
             onClick={() => onActiveViewChange("html")}
             className={`flex items-center gap-1 rounded-md px-3 py-1.5 text-sm ${
               activeView === "html"
-                ? "bg-[#2d8b5f] text-white"
+                ? "bg-[var(--primary)] text-white"
                 : "bg-gray-100 text-gray-700"
             }`}
           >
@@ -110,6 +110,7 @@ export function EmailTemplateDesignerCanvas({
                     disabled={index === 0}
                     className="rounded bg-gray-600 p-1 text-xs text-white hover:bg-gray-700 disabled:opacity-30"
                     title="Move Up"
+                    aria-label="Move Up"
                   >
                     ↑
                   </button>
@@ -123,6 +124,7 @@ export function EmailTemplateDesignerCanvas({
                     disabled={index === template.blocks.length - 1}
                     className="rounded bg-gray-600 p-1 text-xs text-white hover:bg-gray-700 disabled:opacity-30"
                     title="Move Down"
+                    aria-label="Move Down"
                   >
                     ↓
                   </button>
@@ -135,6 +137,7 @@ export function EmailTemplateDesignerCanvas({
                     }}
                     className="rounded bg-red-600 p-1 text-white hover:bg-red-700"
                     title="Delete"
+                    aria-label="Delete"
                   >
                     <Trash2 className="h-3 w-3" />
                   </button>

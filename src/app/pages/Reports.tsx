@@ -82,21 +82,21 @@ export function Reports() {
         onSelect={setSelectedReport}
       />
 
-      <div className="flex-1 overflow-y-auto bg-[#e8f5f0]">
+      <div className="flex-1 overflow-y-auto bg-[color:var(--brand-surface)]">
         <div className="p-6">
           <div className="mb-4 flex justify-end">
             <button
               onClick={() => setShowFilters((value) => !value)}
               className={`flex items-center gap-2 rounded px-4 py-2 text-sm transition-colors ${
                 showFilters
-                  ? "bg-[#2d8b5f] text-white hover:bg-[#3d9b6f]"
+                  ? "bg-[var(--primary)] text-white hover:bg-[color:var(--brand-header-start)]"
                   : "border border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
               }`}
             >
               <SlidersHorizontal className="h-4 w-4" />
               {showFilters ? "Hide Filters" : "Show Filters"}
               {activeFilterCount > 0 && (
-                <span className="ml-1 rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-[#2d8b5f]">
+                <span className="ml-1 rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-[var(--primary)]">
                   {activeFilterCount}
                 </span>
               )}

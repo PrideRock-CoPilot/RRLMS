@@ -1,3 +1,8 @@
+"""
+Breadcrumbs: backend > app > services > submission timeline
+Purpose: Calculate submission schedule and SLA helper values from report configuration and submission payloads.
+Public contract: Exports schedule builders and SLA helpers used by submission creation and read models.
+"""
 from __future__ import annotations
 
 from calendar import monthrange
@@ -21,6 +26,8 @@ class SubmissionSchedule:
     internal_data_ready: date
 
 
+# Section: parsing and SLA helpers
+
 def utc_today() -> date:
     return datetime.now(timezone.utc).date()
 
@@ -31,10 +38,18 @@ def parse_date(value: str) -> date:
     return date.fromisoformat(value)
 
 
+def parse_datetime(value: str) -> datetime:
+    if "T" in value:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    else:
+        parsed = datetime.fromisoformat(f"{value}T00:00:00+00:00")
+    if parsed.tzinfo is None:
+        return parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
+
+
 def parse_optional_date(value: Any) -> date | None:
-    if value in (None, ""):
-        return None
-    return parse_date(str(value))
+    return None if value in (None, "") else parse_date(str(value))
 
 
 def days_until(value: date, *, today: date | None = None) -> int:
@@ -56,32 +71,89 @@ def subtract_business_days(
     return current
 
 
+def add_business_days(
+    start_datetime: datetime,
+    days: int,
+    holiday_dates: set[date],
+) -> datetime:
+    current = start_datetime
+    remaining = max(days, 0)
+    while remaining > 0:
+        current += timedelta(days=1)
+        if current.date().weekday() >= 5 or current.date() in holiday_dates:
+            continue
+        remaining -= 1
+    return current
+
+
+def add_business_hours(
+    start_datetime: datetime,
+    hours: int,
+    holiday_dates: set[date],
+) -> datetime:
+    current = start_datetime
+    remaining = max(hours, 0)
+    while remaining > 0:
+        current += timedelta(hours=1)
+        if current.date().weekday() >= 5 or current.date() in holiday_dates:
+            continue
+        remaining -= 1
+    return current
+
+
+def deadline_after(
+    start_datetime: datetime,
+    *,
+    amount: int,
+    unit: str,
+    holiday_dates: set[date],
+) -> datetime:
+    normalized_unit = str(unit or "BUSINESS_DAYS").strip().upper()
+    if amount <= 0:
+        return start_datetime
+    if normalized_unit == "BUSINESS_HOURS":
+        return add_business_hours(start_datetime, amount, holiday_dates)
+    if normalized_unit == "CALENDAR_DAYS":
+        return start_datetime + timedelta(days=amount)
+    return add_business_days(start_datetime, amount, holiday_dates)
+
+
+def deadline_elapsed(
+    start_value: str | None,
+    *,
+    amount: int,
+    unit: str,
+    holiday_dates: set[date],
+    current_datetime: datetime | None = None,
+) -> bool:
+    if not start_value or amount <= 0:
+        return False
+    current_value = current_datetime or datetime.now(timezone.utc)
+    return deadline_after(
+        parse_datetime(start_value),
+        amount=amount,
+        unit=unit,
+        holiday_dates=holiday_dates,
+    ) <= current_value
+
+
 def risk_level(due_to_state: date, today: date) -> str:
     days_until_due = (due_to_state - today).days
-    if days_until_due < 0:
-        return SLA_STATUS_OVERDUE
-    if days_until_due <= 3:
-        return SLA_STATUS_AT_RISK
-    return SLA_STATUS_NORMAL
+    return SLA_STATUS_OVERDUE if days_until_due < 0 else SLA_STATUS_AT_RISK if days_until_due <= 3 else SLA_STATUS_NORMAL
 
 
 def sla_status_for_due_date(due_date: date | None, today: date) -> str:
-    if due_date is None:
-        return SLA_STATUS_NORMAL
-    return risk_level(due_date, today)
+    return SLA_STATUS_NORMAL if due_date is None else risk_level(due_date, today)
 
 
 def highest_sla_status(statuses: list[str]) -> str:
-    if SLA_STATUS_OVERDUE in statuses:
-        return SLA_STATUS_OVERDUE
-    if SLA_STATUS_AT_RISK in statuses:
-        return SLA_STATUS_AT_RISK
-    if SLA_STATUS_REJECTED in statuses:
-        return SLA_STATUS_REJECTED
-    if statuses:
-        return statuses[0]
-    return SLA_STATUS_NORMAL
+    for status in (SLA_STATUS_OVERDUE, SLA_STATUS_AT_RISK, SLA_STATUS_REJECTED):
+        if status in statuses:
+            return status
+    return statuses[0] if statuses else SLA_STATUS_NORMAL
 
+
+# Section: schedule calculation
 
 def resolve_due_to_state(
     report: dict[str, Any],

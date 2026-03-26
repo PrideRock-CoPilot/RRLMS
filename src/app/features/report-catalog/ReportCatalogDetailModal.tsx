@@ -45,7 +45,7 @@ export function ReportCatalogDetailModal({
             <h2 className="text-2xl font-bold text-gray-800">{report.report_name}</h2>
             <p className="text-sm text-gray-600">{report.id}</p>
           </div>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600" title="Close dialog">
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600" title="Close dialog" aria-label="Close dialog">
             <X className="h-6 w-6" />
           </button>
         </div>
@@ -88,7 +88,7 @@ export function ReportCatalogDetailModal({
 
             <div className="rounded-lg border border-gray-200 p-5">
               <h3 className="mb-3 flex items-center gap-2 font-semibold text-gray-800">
-                <FileSpreadsheet className="h-4 w-4 text-[#2d8b5f]" />
+                <FileSpreadsheet className="h-4 w-4 text-[var(--primary)]" />
                 Formats and Layout
               </h3>
               <div className="space-y-2 text-sm text-gray-700">
@@ -109,7 +109,7 @@ export function ReportCatalogDetailModal({
           <div className="space-y-6">
             <div className="rounded-lg border border-gray-200 p-5">
               <h3 className="mb-3 flex items-center gap-2 font-semibold text-gray-800">
-                <GitBranch className="h-4 w-4 text-[#2d8b5f]" />
+                <GitBranch className="h-4 w-4 text-[var(--primary)]" />
                 Approval Workflow
               </h3>
               <div className="space-y-3">
@@ -144,7 +144,7 @@ export function ReportCatalogDetailModal({
                 <h3 className="font-semibold text-gray-800">Submission History</h3>
                 <Link
                   to={`/submission-queue?report_definition_id=${report.id}`}
-                  className="text-sm font-medium text-[#2d8b5f] hover:text-[#3d9b6f]"
+                  className="text-sm font-medium text-[var(--primary)] hover:text-[color:var(--brand-header-start)]"
                 >
                   Open Queue View
                 </Link>

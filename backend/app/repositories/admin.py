@@ -17,6 +17,7 @@ from .admin_config_queries import (
     get_admin_config,
     get_report_form_config,
     get_sla_profile,
+    list_config_value_rows,
     list_holiday_rows,
     list_notification_events,
     list_notification_rule_rows,
@@ -53,6 +54,14 @@ from .admin_mutations import (
 class AdminRepositoryMixin:
     def get_dashboard(self, actor: ActorContext) -> dict[str, Any]:
         return get_dashboard(self, actor)
+
+    def list_config_value_rows(
+        self,
+        config_type: str | None = None,
+        *,
+        user_token: str | None = None,
+    ) -> list[dict[str, Any]]:
+        return list_config_value_rows(self, config_type, user_token=user_token)
 
     def list_role_scope_rows(self, *, user_token: str | None = None) -> list[dict[str, Any]]:
         return list_role_scope_rows(self, user_token=user_token)

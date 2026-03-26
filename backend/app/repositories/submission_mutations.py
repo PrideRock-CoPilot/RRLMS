@@ -19,7 +19,6 @@ def create_submission_bundle(
     *,
     submission_record: dict[str, Any],
     task_records: list[dict[str, Any]],
-    approval_records: list[dict[str, Any]],
     artifact_records: list[dict[str, Any]],
     comment_records: list[dict[str, Any]],
     activity_records: list[dict[str, Any]],
@@ -28,7 +27,6 @@ def create_submission_bundle(
     repository._insert(tables.SUBMISSION_INSTANCES, submission_record, user_token=actor.user_token)
     for table_name, records in _bundle_table_records(
         task_records,
-        approval_records,
         artifact_records,
         comment_records,
         activity_records,
@@ -36,17 +34,12 @@ def create_submission_bundle(
         for record in records:
             repository._insert(table_name, record, user_token=actor.user_token)
     repository._create_audit_event("submission_instance", submission_record["id"], "CREATE", actor, changes=submission_record)
-    return repository.get_submission_detail(submission_record["id"], user_token=actor.user_token) or {"submission": submission_record}
+    return {"submission": submission_record}
 
 
 def save_submission_instance(repository, submission_record: dict[str, Any], actor: ActorContext) -> dict[str, Any]:
     repository._update(tables.SUBMISSION_INSTANCES, submission_record, user_token=actor.user_token)
     return submission_record
-
-
-def save_submission_approval(repository, approval_record: dict[str, Any], actor: ActorContext) -> dict[str, Any]:
-    repository._update(tables.SUBMISSION_APPROVALS, approval_record, user_token=actor.user_token)
-    return approval_record
 
 
 def record_submission_action(repository, submission_id: str, payload: dict[str, Any], actor: ActorContext) -> dict[str, Any]:
@@ -132,7 +125,7 @@ def update_submission_task(
         user_token=actor.user_token,
     )
     repository._create_audit_event("task_instance", task_id, "UPDATE", actor, changes=payload)
-    return repository.get_submission_detail(submission_id, user_token=actor.user_token)
+    return existing
 
 
 def add_submission_artifact(repository, submission_id: str, payload: dict[str, Any], actor: ActorContext) -> dict[str, Any] | None:
@@ -199,14 +192,12 @@ def add_submission_comment(repository, submission_id: str, payload: dict[str, An
 
 def _bundle_table_records(
     task_records: list[dict[str, Any]],
-    approval_records: list[dict[str, Any]],
     artifact_records: list[dict[str, Any]],
     comment_records: list[dict[str, Any]],
     activity_records: list[dict[str, Any]],
 ) -> tuple[tuple[str, list[dict[str, Any]]], ...]:
     return (
         (tables.SUBMISSION_TASKS, task_records),
-        (tables.SUBMISSION_APPROVALS, approval_records),
         (tables.SUBMISSION_ARTIFACTS, artifact_records),
         (tables.SUBMISSION_COMMENTS, comment_records),
         (tables.SUBMISSION_ACTIVITY, activity_records),
@@ -220,7 +211,6 @@ __all__ = [
     "archive_submission_artifact",
     "create_submission_bundle",
     "record_submission_action",
-    "save_submission_approval",
     "save_submission_instance",
     "save_submission_task_record",
     "update_submission_task",

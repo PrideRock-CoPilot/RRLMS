@@ -5,15 +5,20 @@
  */
 import { test, expect } from "./fixtures/actors";
 import { acceptPendingAgreementIfPresent, gotoRoute } from "./support/app";
+import { reviewRoute, waitForRouteReady } from "./support/certificationEvidence";
 
 test("navigates the routed shell and handles unknown routes", async ({
   createActorPage,
-}) => {
+}, testInfo) => {
   const page = await createActorPage("admin");
 
   await gotoRoute(page, "/");
   await acceptPendingAgreementIfPresent(page);
-  await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
+  await reviewRoute(page, testInfo, {
+    headingName: "Dashboard",
+    screenshotSlug: "shell-dashboard",
+    criticalLocators: [page.getByText("My Pending Approvals").first()],
+  });
   await expect(page.getByRole("button", { name: "Managed Access" })).toHaveCount(0);
   await expect(page.getByTestId("sidebar-account-trigger")).toContainText("Admin User");
 
@@ -21,7 +26,11 @@ test("navigates the routed shell and handles unknown routes", async ({
   await expect(page.getByRole("menuitem", { name: "User Agreement" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Help Guide" })).toBeVisible();
   await page.getByRole("menuitem", { name: "Help Guide" }).click();
-  await expect(page.getByRole("heading", { name: "Help Guide" })).toBeVisible();
+  await reviewRoute(page, testInfo, {
+    headingName: "Help Guide",
+    screenshotSlug: "shell-help-guide",
+    criticalLocators: [page.getByText("Using Genie").first()],
+  });
   await expect(page.getByText("Using Genie")).toBeVisible();
   await page.keyboard.press("Escape");
 
@@ -32,7 +41,12 @@ test("navigates the routed shell and handles unknown routes", async ({
     .getByRole("complementary")
     .getByRole("link", { name: "Report Catalog", exact: true })
     .click();
-  await expect(page.getByRole("heading", { name: "Report Catalog" })).toBeVisible();
+  await waitForRouteReady(page, {
+    headingName: "Report Catalog",
+    criticalLocators: [
+      page.getByPlaceholder("Search by report, ID, payor, state, or regulatory body..."),
+    ],
+  });
   await expect(page.getByTestId("genie-panel")).toBeVisible();
   await page.getByTestId("genie-panel").getByRole("button", { name: "Close Genie" }).click();
   await expect(page.getByTestId("genie-panel")).toHaveCount(0);
@@ -58,24 +72,47 @@ test("navigates the routed shell and handles unknown routes", async ({
       .getByRole("complementary")
       .getByRole("link", { name: route.linkName, exact: true })
       .click();
-    await expect(
-      page.getByRole("heading", { name: route.heading, exact: true }),
-    ).toBeVisible();
+    await waitForRouteReady(page, {
+      headingName: route.heading,
+      criticalLocators:
+        route.heading === "Submission Queue"
+          ? [page.getByPlaceholder("Search by submission, report, owner, or current step...")]
+          : route.heading === "Approval Inbox"
+            ? [page.getByPlaceholder("Search by submission, report, step, or approver...")]
+            : route.heading === "Approval History"
+              ? [page.getByPlaceholder("Search by submission, report, or approver...")]
+              : route.heading === "Audit Log"
+                ? [page.getByText("Total Events").first()]
+                : route.heading === "Admin Configuration"
+                  ? [page.getByText(/Databricks-managed identity is the authentication source/i)]
+                  : [],
+    });
   }
 
+  await reviewRoute(page, testInfo, {
+    headingName: "Admin Configuration",
+    screenshotSlug: "shell-admin-config",
+    criticalLocators: [page.getByText(/Databricks-managed identity is the authentication source/i)],
+  });
+
   await gotoRoute(page, "/reports-analytics");
-  await expect(
-    page.getByRole("heading", { name: "Analytics (FR-7)" }),
-  ).toBeVisible();
+  await waitForRouteReady(page, {
+    headingName: "Analytics (FR-7)",
+  });
   await expect(page).toHaveURL(/\/analytics$/);
 
   await gotoRoute(page, "/missing-e2e-route");
-  await expect(
-    page.getByRole("heading", { name: "Page Not Found" }),
-  ).toBeVisible();
+  await reviewRoute(page, testInfo, {
+    headingName: "Page Not Found",
+    screenshotSlug: "shell-not-found",
+    criticalLocators: [page.getByRole("link", { name: "Go to Dashboard" })],
+  });
 
   await page.getByRole("link", { name: "Go to Dashboard" }).click();
-  await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
+  await waitForRouteReady(page, {
+    headingName: "Dashboard",
+    criticalLocators: [page.getByText("My Pending Approvals").first()],
+  });
 });
 
 test("keeps protected routes closed by default for anonymous sessions", async ({

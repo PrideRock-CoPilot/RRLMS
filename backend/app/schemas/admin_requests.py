@@ -8,6 +8,7 @@ from typing import Literal
 
 from pydantic import Field
 
+from ..domain.constants import APPROVAL_TIMING_UNITS
 from .request_base import StrictModel
 
 
@@ -86,6 +87,10 @@ class NotificationRuleCreatePayload(StrictModel):
         "APPROVAL_ESCALATED",
         "SUBMISSION_CREATED",
         "EXPORT_READY",
+        "REQUEST_DUE_SOON",
+        "REQUEST_OVERDUE",
+        "ATTESTATION_OVERDUE",
+        "CORRECTIVE_ACTION_OVERDUE",
     ]
     channel: Literal["EMAIL", "SLACK", "TEAMS"]
     recipients: str
@@ -103,6 +108,9 @@ class ApprovalPolicyPayload(StrictModel):
     reminder_delay_days: int = Field(ge=0, default=0)
     reminder_interval_days: int = Field(ge=0, default=0)
     escalation_delay_days: int = Field(ge=0, default=0)
+    reminder_delay_unit: Literal[*APPROVAL_TIMING_UNITS] = "BUSINESS_DAYS"
+    reminder_interval_unit: Literal[*APPROVAL_TIMING_UNITS] = "BUSINESS_DAYS"
+    escalation_delay_unit: Literal[*APPROVAL_TIMING_UNITS] = "BUSINESS_DAYS"
     escalation_targets_json: list[dict[str, str]] = Field(default_factory=list)
     default_delegate_targets_json: list[dict[str, str]] = Field(default_factory=list)
     is_active: bool = True

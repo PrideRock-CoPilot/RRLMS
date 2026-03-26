@@ -1,65 +1,22 @@
 # RRLMS Databricks App Configuration
 #
-# Storage Strategy:
-#   - Default: All tables use Delta format in Unity Catalog (catalog: main, schema: rrlms)
-#   - Lakebase mode: Transactional tables use Lakebase, analytical tables use Delta
-#   - Table categorization defined in: backend/app/sql/table_config.py
-#   - Databricks deployment must provision schema manually before app startup
-#   - Runtime app identity should not need CREATE, ALTER, DROP, or DELETE permissions
+# Databricks Apps currently supports command and env configuration in app.yaml.
+# The app resource itself is managed through resources/rrlms.app.yml.
+# This runtime config is wired for the existing regreport app in
+# https://dbc-e26a2f07-7a87.cloud.databricks.com.
 #
-# To enable Lakebase:
-#   1. Uncomment the rrlms_lakebase_db resource below
-#   2. Set RRLMS_ENABLE_LAKEBASE=true in env section
-#   3. Ensure Lakebase database 'rrlms_db' exists in catalog 'main'
-#
-# Table organization (24 tables total):
-#   - 17 Lakebase tables: users, config, workflows, submissions (transactional/OLTP)
-#   - 7 Lakehouse tables: audit_log, activity, comments, exports (analytical)
+# Runtime notes:
+#   - Databricks SQL uses app authorization through RRLMS_SQL_AUTH_MODE=app
+#   - The current workspace warehouse is Serverless Starter Warehouse
+#   - Warehouse ID 955428814f623a0e was resolved from the workspace during setup
+#   - This workspace uses the auto-created `workspace` catalog instead of `main`
 
 command:
   - python
   - -m
   - backend.app.main
 
-# Databricks App Resources
-resources:
-  # SQL Warehouse for query execution
-  - name: rrlms_sql_warehouse
-    description: SQL warehouse for RRLMS application queries
-    sqlWarehouse:
-      permission: CAN_USE
-
-  # Genie space for the in-app analytics assistant.
-  # Databricks documents Genie app integration through a Genie space resource plus
-  # an injected environment variable for the space ID.
-  - name: rrlms_genie_space
-    description: Genie space for the RRLMS in-app assistant drawer
-    genieSpace:
-      permission: CAN_RUN
-
-  # Unity Catalog schema resource for lakehouse/Delta tables
-  # Used when RRLMS_ENABLE_LAKEBASE=false (default)
-  - name: rrlms_schema
-    description: Unity Catalog schema for RRLMS tables (Delta/lakehouse mode)
-    schema:
-      name: rrlms
-      catalog: main
-      permission: USE_SCHEMA
-
-  # Lakebase database resource for transactional tables
-  # Used when RRLMS_ENABLE_LAKEBASE=true
-  # Provides OLTP-style transactional access for operational tables
-  # Uncomment the following resource when migrating to Lakebase:
-  #
-  # - name: rrlms_lakebase_db
-  #   description: Lakebase database for RRLMS transactional tables
-  #   lakebaseDatabase:
-  #     name: rrlms_db
-  #     catalog: main
-  #     permission: ALL_PRIVILEGES
-
 env:
-  # Application identity and modes
   - name: RRLMS_APP_NAME
     value: RRLMS API
   - name: RRLMS_DATA_BACKEND
@@ -70,25 +27,14 @@ env:
     value: ./dist
   - name: RRLMS_USE_DATABRICKS_USER_AUTH
     value: "true"
+  - name: RRLMS_SQL_AUTH_MODE
+    value: app
   - name: RRLMS_ENABLE_DEV_SEED
     value: "false"
   - name: RRLMS_DEFAULT_ACTOR_NAME
     value: Databricks App
   - name: RRLMS_USE_DATABRICKS_RESOURCE_BINDINGS
     value: "false"
-
-  # Databricks credential wiring.
-  # Today, Databricks Apps injects the actual host and OAuth credentials as runtime
-  # system environment variables. RRLMS reads them through these app-owned env names
-  # so the backend no longer depends on hardcoded DATABRICKS_* names.
-  #
-  # When Databricks resource-backed secret bindings are available for this app, flip
-  # RRLMS_USE_DATABRICKS_RESOURCE_BINDINGS to true and provide the bound values through:
-  #   - RRLMS_DATABRICKS_HOST
-  #   - RRLMS_DATABRICKS_CLIENT_ID
-  #   - RRLMS_DATABRICKS_CLIENT_SECRET
-  # Optional token-based auth is also supported through:
-  #   - RRLMS_DATABRICKS_TOKEN
   - name: RRLMS_DATABRICKS_HOST_ENV
     value: DATABRICKS_HOST
   - name: RRLMS_DATABRICKS_CLIENT_ID_ENV
@@ -100,50 +46,29 @@ env:
   - name: RRLMS_SQL_GATEWAY_IDLE_TTL_SECONDS
     value: "300"
   - name: RRLMS_SQL_GATEWAY_MAX_IDLE_PER_KEY
-    value: "1"
-  # Keep auth resolution fast without letting role or directory data stay stale for long.
+    value: "8"
+  - name: RRLMS_SQL_GATEWAY_MAX_ACTIVE
+    value: "32"
+  - name: RRLMS_SQL_GATEWAY_ACQUIRE_TIMEOUT_SECONDS
+    value: "2"
+  - name: RRLMS_SLOW_REQUEST_THRESHOLD_MS
+    value: "1000"
+  - name: RRLMS_SLOW_SQL_THRESHOLD_MS
+    value: "250"
+  - name: RRLMS_SLOW_SQL_GATEWAY_WAIT_THRESHOLD_MS
+    value: "250"
   - name: RRLMS_AUTHORIZATION_CACHE_TTL_SECONDS
     value: "60"
   - name: RRLMS_IDENTITY_CACHE_TTL_SECONDS
     value: "300"
-
-  # Unity Catalog configuration
   - name: RRLMS_CATALOG
-    value: main
+    value: workspace
   - name: RRLMS_SCHEMA
     value: rrlms
   - name: RRLMS_TABLE_PREFIX
     value: RRLMS_
-
-  # SQL Warehouse resource reference
-  # The backend derives the SQL connector HTTP path from this warehouse ID unless
-  # RRLMS_DATABRICKS_HTTP_PATH is explicitly supplied for an advanced override.
   - name: RRLMS_SQL_WAREHOUSE_ID
-    valueFrom:
-      resourceId: rrlms_sql_warehouse
-
-  # Genie space resource reference.
-  # Keep the Databricks-native GENIE_SPACE_ID alias because the official docs use it,
-  # and expose an RRLMS-prefixed alias for the application config surface.
-  - name: GENIE_SPACE_ID
-    valueFrom:
-      resourceId: rrlms_genie_space
-  - name: RRLMS_GENIE_SPACE_ID
-    valueFrom:
-      resourceId: rrlms_genie_space
-
-  # Table storage format configuration
-  # Table names and storage type categorization are defined in:
-  #   backend/app/sql/table_config.py
-  #
-  # Lakebase tables (transactional/OLTP):
-  #   - Users, config, SLA, holidays, roles, notifications
-  #   - Email templates, report definitions
-  #   - Submission instances, tasks, approvals, actions, artifacts
-  #
-  # Lakehouse tables (analytical/time-series):
-  #   - Audit log, submission activity
-  #   - Comments, notes, export jobs
+    value: 955428814f623a0e
   - name: RRLMS_TABLE_FORMAT
     value: delta
   - name: RRLMS_ENABLE_LAKEBASE

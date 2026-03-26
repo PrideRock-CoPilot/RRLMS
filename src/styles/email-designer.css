@@ -7,10 +7,10 @@
 
 .rdp-custom {
   --rdp-cell-size: 40px;
-  --rdp-accent-color: #2d8b5f;
-  --rdp-background-color: #e8f5f0;
-  --rdp-accent-color-dark: #1f6f4a;
-  --rdp-background-color-dark: #d1e9df;
+  --rdp-accent-color: #003DA5;
+  --rdp-background-color: #eef3fb;
+  --rdp-accent-color-dark: #003DA5;
+  --rdp-background-color-dark: #dce5f6;
   --rdp-outline: 2px solid var(--rdp-accent-color);
   --rdp-outline-selected: 2px solid rgba(0, 0, 0, 0.75);
 }

@@ -14,6 +14,7 @@ from ..config import Settings
 from ..lib.auth import ActorContext
 from ..repositories.base import utc_now_iso
 from ..repositories.rrlms_repository import RrlmsRepository
+from .authorization_access import can_access_submission_approval
 from .submission_timeline import parse_date
 
 
@@ -52,17 +53,28 @@ class ReviewLinkService:
         if not record:
             raise HTTPException(status_code=404, detail="Review link not found")
         if record.get("revoked_at"):
-            raise HTTPException(status_code=410, detail="Review link has been revoked")
+            # Token issues should behave like "not found" to avoid leaking token validity.
+            raise HTTPException(status_code=404, detail="Review link not found")
         if record.get("expires_at") and record["expires_at"] < utc_now_iso():
-            raise HTTPException(status_code=410, detail="Review link has expired")
-        updated = {
-            **record,
-            "last_validated_at": utc_now_iso(),
-        }
-        self.repository.save_review_link_token(updated, actor)
-        assignment = self.repository.get_approval_assignment(record["approval_assignment_id"], user_token=actor.user_token)
+            raise HTTPException(status_code=404, detail="Review link not found")
+
+        assignment = self.repository.get_approval_assignment(
+            record["approval_assignment_id"],
+            user_token=actor.user_token,
+        )
         if not assignment:
             raise HTTPException(status_code=404, detail="Approval assignment not found")
+
+        submission = self.repository.get_submission_instance(
+            assignment["submission_id"],
+            user_token=actor.user_token,
+        )
+        if not submission or not can_access_submission_approval(actor, submission, assignment):
+            # Mismatch should look like the token doesn't exist.
+            raise HTTPException(status_code=404, detail="Review link not found")
+
+        updated = {**record, "last_validated_at": utc_now_iso()}
+        self.repository.save_review_link_token(updated, actor)
         return {
             "review_link": updated,
             "assignment": assignment,

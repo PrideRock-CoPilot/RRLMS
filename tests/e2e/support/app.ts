@@ -69,6 +69,7 @@ export async function gotoRoute(page: Page, path: string): Promise<void> {
   await page.goto(path);
   await expect(page.locator("body")).toBeVisible();
   await waitForSplash(page);
+  await acceptPendingAgreementIfPresent(page);
 }
 
 export async function acceptPendingAgreementIfPresent(page: Page): Promise<void> {
@@ -83,10 +84,13 @@ export async function acceptPendingAgreementIfPresent(page: Page): Promise<void>
   await expect(agreeButton).toBeHidden();
 }
 
-async function waitForSplash(page: Page): Promise<void> {
+export async function waitForSplash(
+  page: Page,
+  timeoutMs = 5_000,
+): Promise<void> {
   const splash = page.locator("div.fixed.inset-0.z-\\[9999\\]").first();
   try {
-    await splash.waitFor({ state: "hidden", timeout: 5_000 });
+    await splash.waitFor({ state: "hidden", timeout: timeoutMs });
   } catch {
     // Continue when the splash is already gone or was never rendered.
   }

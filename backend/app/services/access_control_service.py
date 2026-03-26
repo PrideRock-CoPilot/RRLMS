@@ -104,11 +104,12 @@ class AccessControlService:
         if not record:
             return None
 
+        role_assignment_record: dict[str, Any] | None = None
         if record.get("request_status") == ACCESS_REQUEST_APPROVED and payload.get("approved_role"):
             source_rows = self.repository.list_access_request_rows(user_token=actor.user_token)
             request_row = next((row for row in source_rows if row.get("id") == request_id), None)
             if request_row:
-                self.repository.create_role_assignment(
+                role_assignment_record = self.repository.create_role_assignment(
                     {
                         "assignment_type": "USER",
                         "principal_identifier": request_row.get("requester_email"),
@@ -118,7 +119,14 @@ class AccessControlService:
                     },
                     actor,
                 )
-        return map_access_request(record)
+        return {
+            "accessRequest": map_access_request(record),
+            "roleAssignment": (
+                map_role_assignment(role_assignment_record)
+                if role_assignment_record is not None
+                else None
+            ),
+        }
 
     def list_role_assignments(self, *, user_token: str | None = None) -> list[dict[str, Any]]:
         return [

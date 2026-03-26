@@ -13,11 +13,16 @@ from ..sql.bootstrap import build_bootstrap_statements
 
 def bootstrap_repository(repository) -> None:
     if repository.settings.data_backend == "databricks":
+        # DDL statements do not support parameterized queries.
+        # Values come from environment-controlled Settings, never user input.
         repository.db.execute(
             f"CREATE SCHEMA IF NOT EXISTS {repository.settings.databricks_catalog}.{repository.settings.databricks_schema}"
         )
 
-    for statement in build_bootstrap_statements(repository.qualify):
+    for statement in build_bootstrap_statements(
+        repository.qualify,
+        enable_databricks_column_defaults=repository.settings.data_backend == "databricks",
+    ):
         repository.db.execute(statement)
 
     apply_schema_migrations(repository)
@@ -46,6 +51,19 @@ def apply_schema_migrations(repository) -> None:
             {"requested_by_actor_email": "STRING"},
             {"requested_by_actor_email": "STRING"},
         ),
+        (
+            tables.APPROVAL_POLICY_DEFINITIONS,
+            {
+                "reminder_delay_unit": "STRING NOT NULL DEFAULT 'BUSINESS_DAYS'",
+                "reminder_interval_unit": "STRING NOT NULL DEFAULT 'BUSINESS_DAYS'",
+                "escalation_delay_unit": "STRING NOT NULL DEFAULT 'BUSINESS_DAYS'",
+            },
+            {
+                "reminder_delay_unit": "STRING",
+                "reminder_interval_unit": "STRING",
+                "escalation_delay_unit": "STRING",
+            },
+        ),
     )
     for table_name, sqlite_columns, databricks_columns in optional_column_groups:
         ensure_optional_columns(
@@ -67,6 +85,8 @@ def ensure_optional_columns(
         with repository.db.connect() as connection:
             cursor = connection.cursor()
             try:
+                # PRAGMA and ALTER TABLE are DDL — parameterization is not supported.
+                # table_name and column values are compile-time constants from table_names.py.
                 cursor.execute(f"PRAGMA table_info({table_name})")
                 columns = {
                     str(row["name"])

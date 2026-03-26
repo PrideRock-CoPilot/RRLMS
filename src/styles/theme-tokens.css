@@ -12,59 +12,73 @@
   --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
-  --primary: #030213;
+  --primary: #003DA5;
   --primary-foreground: oklch(1 0 0);
-  --secondary: oklch(0.95 0.0058 264.53);
-  --secondary-foreground: #030213;
+  --secondary: #eef3fb;
+  --secondary-foreground: #003DA5;
   --muted: #ececf0;
   --muted-foreground: #717182;
-  --accent: #e9ebef;
-  --accent-foreground: #030213;
-  --destructive: #d4183d;
+  --accent: #f3f7fc;
+  --accent-foreground: #003DA5;
+  --destructive: #D22730;
   --destructive-foreground: #ffffff;
-  --border: rgba(0, 0, 0, 0.1);
+  --border: rgba(0, 61, 165, 0.16);
   --input: transparent;
-  --input-background: #f3f3f5;
-  --switch-background: #cbced4;
+  --input-background: #f7f9fc;
+  --switch-background: #b9c4dc;
   --font-weight-medium: 500;
   --font-weight-normal: 400;
-  --ring: oklch(0.708 0 0);
+  --ring: #003DA5;
+
+  /* Dark-mode palette tokens (referenced via dark: Tailwind prefix) */
+  --dark-bg: #0A2458;
+  --dark-bg-deep: #081D47;
+  --dark-border: #1A3768;
+  --dark-text: #F2F4F8;
+  --dark-text-secondary: #E0E5EF;
+  --dark-text-muted: #819ECE;
+  --dark-hover: #0D2C5E;
+  --brand-disabled: #819ECE;
+
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
   --chart-4: oklch(0.828 0.189 84.429);
   --chart-5: oklch(0.769 0.188 70.08);
   --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: #030213;
+  --sidebar: #f6f8fc;
+  --sidebar-foreground: #003DA5;
+  --sidebar-primary: #003DA5;
   --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --sidebar-accent: #e9eff9;
+  --sidebar-accent-foreground: #003DA5;
+  --sidebar-border: rgba(0, 61, 165, 0.14);
+  --sidebar-ring: #003DA5;
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.145 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.145 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.985 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.396 0.141 25.723);
-  --destructive-foreground: oklch(0.637 0.237 25.331);
-  --border: oklch(0.269 0 0);
-  --input: oklch(0.269 0 0);
-  --ring: oklch(0.439 0 0);
+  /* Brand-aligned dark mode — derived from AmeriHealth Caritas official palette */
+  --background: #0A2458;          /* PMS 540 dark navy */
+  --foreground: #F2F4F8;          /* PMS Bright White */
+  --card: #0D2C5E;                /* PMS 540 lightened — card elevation */
+  --card-foreground: #F2F4F8;
+  --popover: #0D2C5E;
+  --popover-foreground: #F2F4F8;
+  --primary: #69B3E7;             /* PMS 292 light blue — primary actions */
+  --primary-foreground: #0A2458;
+  --secondary: #143A6E;           /* brand-tinted secondary surface */
+  --secondary-foreground: #E0E5EF; /* PMS 663 */
+  --muted: #143A6E;
+  --muted-foreground: #819ECE;    /* PMS 7451 */
+  --accent: #143A6E;
+  --accent-foreground: #E0E5EF;
+  --destructive: #D22730;         /* PMS 1795 */
+  --destructive-foreground: #F2F4F8;
+  --border: #1A3768;              /* brand-tinted border */
+  --input: #1A3768;
+  --input-background: #0D2C5E;
+  --switch-background: #1A3768;
+  --ring: #69B3E7;
   --font-weight-medium: 500;
   --font-weight-normal: 400;
   --chart-1: oklch(0.488 0.243 264.376);
@@ -72,12 +86,12 @@
   --chart-3: oklch(0.769 0.188 70.08);
   --chart-4: oklch(0.627 0.265 303.9);
   --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(0.269 0 0);
-  --sidebar-ring: oklch(0.439 0 0);
+  --sidebar: #081D47;             /* PMS 540 deeper — sidebar recedes */
+  --sidebar-foreground: #F2F4F8;
+  --sidebar-primary: #69B3E7;     /* PMS 292 */
+  --sidebar-primary-foreground: #F2F4F8;
+  --sidebar-accent: #143A6E;
+  --sidebar-accent-foreground: #F2F4F8;
+  --sidebar-border: #1A3768;
+  --sidebar-ring: #69B3E7;
 }

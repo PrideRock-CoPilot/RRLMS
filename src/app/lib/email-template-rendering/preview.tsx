@@ -6,6 +6,7 @@
 
 import type { CSSProperties, ReactNode } from "react";
 
+import { APP_BRAND, DEFAULT_EMAIL_BRAND_COLOR } from "../brand";
 import {
   getSafeTemplateImageUrl,
   resolveTextValue,
@@ -78,7 +79,9 @@ export function renderEmailBlockPreview(
             style={{
               display: "inline-block",
               padding: "12px 32px",
-              backgroundColor: String(styles.buttonColor || template.brandColor || "#2d8b5f"),
+              backgroundColor: String(
+                styles.buttonColor || template.brandColor || DEFAULT_EMAIL_BRAND_COLOR,
+              ),
               color: "#ffffff",
               borderRadius: "6px",
               fontWeight: "600",
@@ -130,7 +133,7 @@ export function renderEmailTemplatePreview(
       {safeLogoUrl ? (
         <div
           className="border-b-4 px-8 py-8 text-center"
-          style={{ borderColor: template.brandColor || "#2d8b5f" }}
+          style={{ borderColor: template.brandColor || DEFAULT_EMAIL_BRAND_COLOR }}
         >
           <img src={safeLogoUrl} alt="Logo" className="mx-auto max-h-16" />
         </div>
@@ -149,7 +152,7 @@ export function renderEmailTemplatePreview(
         ))}
       </div>
       <div className="border-t border-gray-200 bg-gray-50 px-8 py-6 text-center text-xs text-gray-500">
-        <p className="m-0">This is an automated message from the Regulatory Reporting System.</p>
+        <p className="m-0">{APP_BRAND.emailFooterText}</p>
         <p className="m-0 mt-2">&copy; {new Date().getFullYear()} All rights reserved.</p>
       </div>
     </div>

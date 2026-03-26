@@ -1,0 +1,4 @@
+interface:
+  display_name: "Regulatory Domain Review"
+  short_description: "Workflow and policy review for RRLMS"
+  default_prompt: "Use $regulatory-domain-review to assess whether an RRLMS workflow or data behavior matches the intended regulatory reporting operating model."

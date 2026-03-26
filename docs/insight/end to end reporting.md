@@ -1,5 +1,13 @@
+# Comprehensive End-to-End Regulatory Reporting Workflows for Medicaid, Medicare, and ACA Exchanges Across Multiple States
 
-Comprehensive End-to-End Regulatory Reporting Workflows for Medicaid, Medicare, and ACA Exchanges Across Multiple States
+Breadcrumbs: docs > insight > end to end reporting
+
+## Purpose
+
+Capture research and workflow design guidance for multi-program regulatory reporting operations.
+
+## Content
+
 Executive summary
 Designing a truly end-to-end regulatory reporting workflow across multiple U.S. states (states unspecified) is less about drawing the “happy path” and more about engineering a repeatable control system that survives: (a) different submission endpoints (state agency portals vs CMS contractor mailboxes), (b) different payload standards (X12 vs flat files vs Excel/templates), (c) multi-stage technical acknowledgments (TA1 → 999 → 277CA patterns), and (d) regulator rules that impose hard deadlines and no-after-deadline correction rules (notably Exchange risk adjustment). 
 

@@ -1,0 +1,100 @@
+WEBVTT
+
+00:00:06.000 --> 00:00:10.194
+Welcome to the Regulatory Reporting Lifecycle Management System.
+
+00:00:10.194 --> 00:00:17.140
+In the next few minutes, we will follow one reporting story from intake through filing and administration.
+
+00:00:17.140 --> 00:00:26.249
+Everything you see uses deterministic dummy data, so the same showcase can be reused safely for onboarding, training, and leadership demos.
+
+00:00:26.249 --> 00:00:28.435
+The dashboard is the triage surface.
+
+00:00:28.435 --> 00:00:35.116
+It shows where approvals are waiting, where deadlines are tightening, and where the team should drill in next.
+
+00:00:35.116 --> 00:00:40.461
+The point is speed to the next decision, not forcing users to scan every queue manually.
+
+00:00:40.461 --> 00:00:42.719
+Requests is the intake workspace.
+
+00:00:42.719 --> 00:00:50.587
+This is where ad hoc asks, report changes, and regulator correspondence are captured before downstream work begins.
+
+00:00:50.587 --> 00:00:57.361
+That keeps context traceable and prevents important decisions from disappearing into email or chat.
+
+00:00:57.361 --> 00:01:01.671
+Report Catalog is the controlled library of reporting definitions.
+
+00:01:01.671 --> 00:01:08.267
+Teams start from approved scope, workflow, and ownership instead of rebuilding a process from memory.
+
+00:01:08.267 --> 00:01:12.512
+That governance matters before the real deadline pressure begins.
+
+00:01:12.512 --> 00:01:16.217
+Submission Queue is where teams track active reporting work.
+
+00:01:16.217 --> 00:01:23.132
+It narrows the working set to what is live right now, who owns the next step, and where timing risk is building.
+
+00:01:23.132 --> 00:01:26.404
+From here, the team drills into the operating record.
+
+00:01:26.404 --> 00:01:30.625
+Submission Detail is the operating record for one reporting cycle.
+
+00:01:30.625 --> 00:01:39.004
+Teams manage tasks, artifacts, comments, approvals, and filing decisions here instead of spreading that work across separate tools.
+
+00:01:39.004 --> 00:01:47.319
+The summary tells everyone what stage the submission is in, who owns the next action, and when the next deadline starts to matter.
+
+00:01:47.319 --> 00:01:50.955
+The workflow view exposes live approval runtime state.
+
+00:01:50.955 --> 00:01:58.564
+Reviewers can see who is assigned, when the decision is due, and how reminder or escalation behavior is tracking.
+
+00:01:58.564 --> 00:02:05.904
+If an exception path is used, the system still requires an explicit reason so the decision remains auditable.
+
+00:02:05.904 --> 00:02:09.221
+The filing tab goes beyond a simple status label.
+
+00:02:09.221 --> 00:02:16.803
+It captures attestations, evidence links, regulator-facing events, and corrective actions as structured records.
+
+00:02:16.803 --> 00:02:23.167
+That creates a filing record teams can defend instead of relying on scattered notes or memory.
+
+00:02:23.167 --> 00:02:26.883
+Approval Inbox gives reviewers a role-specific workspace.
+
+00:02:26.883 --> 00:02:33.728
+Instead of scanning the whole operational backlog, they can focus only on the decisions assigned to them.
+
+00:02:33.728 --> 00:02:39.790
+That separation keeps approval work fast without hiding its context from the broader process.
+
+00:02:39.790 --> 00:02:43.935
+Reports gives leadership a fast summary of operational status.
+
+00:02:43.935 --> 00:02:52.760
+Analytics goes deeper, turning submission data into patterns, bottlenecks, and risk signals without opening every record one by one.
+
+00:02:52.760 --> 00:02:57.974
+This is how the product scales from team execution into management visibility.
+
+00:02:57.974 --> 00:03:05.054
+Administrative controls manage access, policies, and operational settings without changing application code.
+
+00:03:05.054 --> 00:03:10.954
+That keeps governance close to the work while preserving clear ownership and review paths.
+
+00:03:10.954 --> 00:03:20.723
+And because this showcase uses deterministic dummy data, the same story can be reused safely across onboarding, training, and executive presentation.

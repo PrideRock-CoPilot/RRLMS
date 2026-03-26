@@ -6,6 +6,10 @@
 import { defineConfig } from "@playwright/test";
 
 const baseURL = process.env.RRLMS_E2E_BASE_URL ?? "http://127.0.0.1:3101";
+const htmlReportDir =
+  process.env.RRLMS_PLAYWRIGHT_HTML_REPORT_DIR ?? "output/playwright/html-report";
+const testResultsDir =
+  process.env.RRLMS_PLAYWRIGHT_TEST_RESULTS_DIR ?? "output/playwright/test-results";
 
 export default defineConfig({
   testDir: "./tests/e2e",
@@ -16,7 +20,8 @@ export default defineConfig({
     timeout: 10_000,
   },
   retries: process.env.CI ? 1 : 0,
-  reporter: [["list"], ["html", { open: "never" }]],
+  reporter: [["list"], ["html", { open: "never", outputFolder: htmlReportDir }]],
+  outputDir: testResultsDir,
   use: {
     baseURL,
     trace: "retain-on-failure",

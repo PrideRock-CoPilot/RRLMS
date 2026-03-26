@@ -5,18 +5,26 @@
  */
 import { test, expect } from "./fixtures/actors";
 import { gotoRoute } from "./support/app";
+import { reviewRoute, waitForRouteReady } from "./support/certificationEvidence";
 
 test("filters audit log results and approval history", async ({
   createActorPage,
-}) => {
+}, testInfo) => {
   const page = await createActorPage("admin");
 
   await gotoRoute(page, "/analytics");
-  await page.getByRole("button", { name: "Export CSV" }).first().click();
+  await waitForRouteReady(page, {
+    headingName: "Analytics (FR-7)",
+  });
+  await page.locator("button:has-text('Export CSV')").first().click();
   await expect(page.locator("table tbody tr").first()).toContainText("READY");
 
   await gotoRoute(page, "/audit-log");
-  await expect(page.getByRole("heading", { name: "Audit Log" })).toBeVisible();
+  await reviewRoute(page, testInfo, {
+    headingName: "Audit Log",
+    screenshotSlug: "audit-log",
+    criticalLocators: [page.getByText("Total Events").first()],
+  });
   await expect(page.getByText("Total Events")).toBeVisible();
   await page.locator("select").first().selectOption("export_job");
   await page.locator('input[type="text"]').fill("admin-1@rrlms.local");
@@ -36,9 +44,11 @@ test("filters audit log results and approval history", async ({
   expect((await pdfDownload).suggestedFilename()).toBe("rrlms-audit-log.pdf");
 
   await gotoRoute(page, "/approval-history");
-  await expect(
-    page.getByRole("heading", { name: "Approval History" }),
-  ).toBeVisible();
+  await reviewRoute(page, testInfo, {
+    headingName: "Approval History",
+    screenshotSlug: "approval-history",
+    criticalLocators: [page.getByPlaceholder("Search by submission, report, or approver...")],
+  });
   await page
     .getByPlaceholder("Search by submission, report, or approver...")
     .fill("SUB-2026-001");

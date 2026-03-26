@@ -31,8 +31,9 @@ export function AdminConfigUserAgreementsPanel({
             agreement_type: event.target.value,
           })
         }
-        className="w-full rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+        className="w-full rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
         title="Agreement type"
+        aria-label="Agreement type"
       >
         {["TERMS_OF_SERVICE", "PRIVACY_POLICY", "ACCEPTABLE_USE", "CUSTOM"].map(
           (type) => (
@@ -48,7 +49,7 @@ export function AdminConfigUserAgreementsPanel({
         onChange={(event) =>
           onAgreementFormChange({ ...agreementForm, title: event.target.value })
         }
-        className="w-full rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+        className="w-full rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
         placeholder="Agreement title"
       />
       <input
@@ -60,7 +61,7 @@ export function AdminConfigUserAgreementsPanel({
             version: event.target.value,
           })
         }
-        className="w-full rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+        className="w-full rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
         placeholder="Version"
       />
       <textarea
@@ -72,12 +73,12 @@ export function AdminConfigUserAgreementsPanel({
           })
         }
         rows={5}
-        className="w-full rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+        className="w-full rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
         placeholder="Agreement content"
       />
       <button
         onClick={() => void onCreate()}
-        className="rounded bg-[#2d8b5f] px-4 py-2 text-white hover:bg-[#3d9b6f]"
+        className="rounded bg-[var(--primary)] px-4 py-2 text-white hover:bg-[color:var(--brand-header-start)]"
       >
         Create User Agreement
       </button>

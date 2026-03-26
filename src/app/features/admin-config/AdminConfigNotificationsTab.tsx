@@ -46,7 +46,7 @@ export function AdminConfigNotificationsTab({
                 code: event.target.value,
               })
             }
-            className="rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+            className="rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
           />
           <select
             value={notificationForm.trigger_event}
@@ -56,8 +56,9 @@ export function AdminConfigNotificationsTab({
                 trigger_event: event.target.value,
               })
             }
-            className="rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+            className="rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
             title="Select trigger event"
+            aria-label="Select trigger event"
           >
             {notificationTriggers.map((trigger) => (
               <option key={trigger} value={trigger}>
@@ -73,8 +74,9 @@ export function AdminConfigNotificationsTab({
                 channel: event.target.value,
               })
             }
-            className="rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+            className="rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
             title="Select notification channel"
+            aria-label="Select notification channel"
           >
             {notificationChannels.map((channel) => (
               <option key={channel} value={channel}>
@@ -92,12 +94,12 @@ export function AdminConfigNotificationsTab({
                 recipients: event.target.value,
               })
             }
-            className="rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+            className="rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
           />
         </div>
         <button
           onClick={() => void onCreate()}
-          className="rounded bg-[#2d8b5f] px-4 py-2 text-white hover:bg-[#3d9b6f]"
+          className="rounded bg-[var(--primary)] px-4 py-2 text-white hover:bg-[color:var(--brand-header-start)]"
         >
           Create Rule
         </button>

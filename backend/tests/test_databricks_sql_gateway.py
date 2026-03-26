@@ -1,3 +1,8 @@
+"""
+Breadcrumbs: backend > tests > databricks sql gateway
+Purpose: Verify Databricks SQL connection reuse, expiry, and error handling behavior.
+Public contract: Covers the Databricks SQL gateway idle-cache semantics for repository integrations.
+"""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -6,8 +11,11 @@ from unittest import TestCase
 from backend.app.lib.databricks_sql_gateway import (
     DatabricksSqlConnectionSpec,
     DatabricksSqlGateway,
+    DatabricksSqlGatewaySaturationError,
 )
 
+
+# Section: test doubles
 
 @dataclass
 class _FakeConnection:
@@ -17,6 +25,8 @@ class _FakeConnection:
     def close(self) -> None:
         self.closed = True
 
+
+# Section: gateway cache tests
 
 class DatabricksSqlGatewayTests(TestCase):
     def test_reuses_connection_for_same_auth_key_within_ttl(self) -> None:
@@ -49,6 +59,9 @@ class DatabricksSqlGatewayTests(TestCase):
             self.assertIs(second_connection, first_connection)
 
         self.assertEqual(len(created_connections), 1)
+        snapshot = gateway.snapshot()
+        self.assertEqual(snapshot["created_total"], 1)
+        self.assertEqual(snapshot["reused_total"], 1)
 
     def test_expires_idle_connection_after_ttl(self) -> None:
         created_connections: list[_FakeConnection] = []
@@ -143,3 +156,28 @@ class DatabricksSqlGatewayTests(TestCase):
 
         self.assertTrue(created_connections[0].closed)
         self.assertEqual(len(created_connections), 2)
+
+    def test_enforces_max_active_leases_and_records_timeout(self) -> None:
+        gateway = DatabricksSqlGateway(
+            idle_ttl_seconds=60,
+            max_idle_per_key=1,
+            max_active_connections=1,
+            acquire_timeout_seconds=0,
+            connection_factory=lambda spec: _FakeConnection("conn-1"),
+        )
+        spec = DatabricksSqlConnectionSpec(
+            host="https://workspace.example.databricks.com",
+            http_path="/sql/1.0/warehouses/warehouse-123",
+            access_token="token-a",
+        )
+
+        leased_connection = gateway.acquire(spec)
+        try:
+            with self.assertRaises(DatabricksSqlGatewaySaturationError):
+                gateway.acquire(spec)
+        finally:
+            gateway.release(spec, leased_connection)
+
+        snapshot = gateway.snapshot()
+        self.assertEqual(snapshot["acquire_timeout_total"], 1)
+        self.assertEqual(snapshot["max_active"], 1)

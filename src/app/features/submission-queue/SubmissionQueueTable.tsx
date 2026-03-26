@@ -33,14 +33,17 @@ export function SubmissionQueueTable({
     <div className="overflow-hidden rounded-lg bg-white shadow-sm">
       <div className="overflow-x-auto">
         <table className="w-full">
+          <caption className="sr-only">
+            Submission queue results showing submission ID, reporting period, current workflow step, owner, due date, and SLA status.
+          </caption>
           <thead className="border-b border-gray-200 bg-gray-50">
             <tr>
-              <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">Submission</th>
-              <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">Period</th>
-              <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">Current Step</th>
-              <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">Owner</th>
-              <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">Due Date</th>
-              <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">Status</th>
+              <th scope="col" className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">Submission</th>
+              <th scope="col" className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">Period</th>
+              <th scope="col" className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">Current Step</th>
+              <th scope="col" className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">Owner</th>
+              <th scope="col" className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">Due Date</th>
+              <th scope="col" className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">Status</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-200">
@@ -67,7 +70,7 @@ export function SubmissionQueueTable({
                     data-testid={`submission-queue-row-${submission.id}`}
                     className={isOverdue ? "bg-red-50 hover:bg-red-100/50" : "hover:bg-gray-50"}
                   >
-                    <td className="px-4 py-3 text-sm">
+                    <th scope="row" className="px-4 py-3 text-left text-sm">
                       <Link to={`/submission/${submission.id}`} className="font-medium text-blue-600 hover:text-blue-800 hover:underline">
                         {submission.submission_id}
                       </Link>
@@ -79,7 +82,7 @@ export function SubmissionQueueTable({
                           </span>
                         </div>
                       ) : null}
-                    </td>
+                    </th>
                     <td className="px-4 py-3 text-sm text-gray-700">{formatReportingPeriod(submission)}</td>
                     <td className="px-4 py-3 text-sm">
                       <div className="font-medium text-gray-900">

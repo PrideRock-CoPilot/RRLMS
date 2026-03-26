@@ -16,9 +16,13 @@ type PersonOption = {
   email: string;
 };
 
+// Section: workflow ordering
+
 function renumberSteps<T extends { step_order: number }>(steps: T[]): T[] {
   return steps.map((step, index) => ({ ...step, step_order: index + 1 }));
 }
+
+// Section: step creation and updates
 
 export function createWorkflowStep(
   stepOrder: number,
@@ -141,6 +145,8 @@ export function applyWorkflowApprovalPolicy(
   };
   return updated;
 }
+
+// Section: step collection actions
 
 export function removeWorkflowStep(
   workflowSteps: WorkflowStep[],

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Database"
+  short_description: "RRLMS data and query review"
+  default_prompt: "Use $db to review an RRLMS schema, query, repository, or data contract change."

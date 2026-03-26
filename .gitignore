@@ -29,6 +29,9 @@ htmlcov/
 
 # Local data and runtime state
 backend/data/
+output/
+temp/
+.claude/
 *.db
 *.sqlite
 *.sqlite3

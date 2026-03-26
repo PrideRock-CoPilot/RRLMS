@@ -1,3 +1,8 @@
+"""
+Breadcrumbs: backend > tests > databricks runtime config
+Purpose: Verify Databricks environment resolution for app-level configuration and credentials.
+Public contract: Covers runtime config behavior for resource bindings, app.yaml env indirection, and token auth.
+"""
 from __future__ import annotations
 
 import os
@@ -7,6 +12,8 @@ from unittest.mock import patch
 from backend.app.config import get_settings
 from backend.app.lib.databricks_runtime import resolve_app_databricks_credentials
 
+
+# Section: runtime configuration tests
 
 class DatabricksRuntimeConfigTests(TestCase):
     def setUp(self) -> None:
@@ -76,3 +83,18 @@ class DatabricksRuntimeConfigTests(TestCase):
         self.assertEqual(credentials.token, "bound-token")
         self.assertIsNone(credentials.client_id)
         self.assertIsNone(credentials.client_secret)
+
+    def test_app_sql_auth_mode_uses_perf_gateway_defaults(self) -> None:
+        with patch.dict(
+            os.environ,
+            {
+                "RRLMS_SQL_AUTH_MODE": "app",
+            },
+            clear=True,
+        ):
+            settings = get_settings()
+
+        self.assertEqual(settings.sql_auth_mode, "app")
+        self.assertEqual(settings.databricks_sql_gateway_max_idle_per_key, 8)
+        self.assertEqual(settings.databricks_sql_gateway_max_active, 32)
+        self.assertEqual(settings.databricks_sql_gateway_acquire_timeout_seconds, 2)

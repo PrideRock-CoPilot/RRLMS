@@ -1,3 +1,7 @@
+-- Breadcrumbs: backend > app > sql > queries > approval runtime > select submission approval assignments
+-- Purpose: Load runtime approval assignments for a submission detail package.
+-- Public contract: Returns active submission approval assignments ordered by workflow step and assignment order.
+
 SELECT
     id,
     group_id,

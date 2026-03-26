@@ -3,6 +3,7 @@
 # Public contract: Exports the shared repository base class, database client, and timestamp helpers used across the backend.
 from __future__ import annotations
 
+import sqlite3
 from typing import Any
 
 from ..config import Settings
@@ -26,6 +27,8 @@ from .base_records import (
 from .base_runtime import date_only as _date_only
 from .base_runtime import utc_now_iso
 
+
+# Section: repository base facade
 
 class RrlmsRepositoryBase:
     def __init__(self, settings: Settings):
@@ -53,7 +56,12 @@ class RrlmsRepositoryBase:
         user_token: str | None = None,
         **format_values: str,
     ) -> None:
-        self.db.execute(self._sql(query_name, **format_values), params or [], user_token=user_token)
+        self.db.execute(
+            self._sql(query_name, **format_values),
+            params or [],
+            user_token=user_token,
+            operation_name=query_name,
+        )
 
     def _fetch_one_sql(
         self,
@@ -62,7 +70,12 @@ class RrlmsRepositoryBase:
         user_token: str | None = None,
         **format_values: str,
     ) -> dict[str, Any] | None:
-        return self.db.fetch_one(self._sql(query_name, **format_values), params or [], user_token=user_token)
+        return self.db.fetch_one(
+            self._sql(query_name, **format_values),
+            params or [],
+            user_token=user_token,
+            operation_name=query_name,
+        )
 
     def _fetch_all_sql(
         self,
@@ -71,11 +84,31 @@ class RrlmsRepositoryBase:
         user_token: str | None = None,
         **format_values: str,
     ) -> list[dict[str, Any]]:
-        return self.db.fetch_all(self._sql(query_name, **format_values), params or [], user_token=user_token)
+        return self.db.fetch_all(
+            self._sql(query_name, **format_values),
+            params or [],
+            user_token=user_token,
+            operation_name=query_name,
+        )
 
     def _table_empty(self, table_name: str) -> bool:
         row = self._fetch_one_sql("shared/select_count.sql", table=self.qualify(table_name))
         return row is None or int(row["total"]) == 0
+
+    def list_missing_tables(self, expected_tables: tuple[str, ...] | list[str]) -> list[str]:
+        ordered_tables = [str(table_name) for table_name in expected_tables]
+        if not ordered_tables:
+            return []
+
+        present_tables = self._list_existing_tables(ordered_tables)
+        if self.settings.data_backend == "databricks":
+            present_table_keys = {table_name.lower() for table_name in present_tables}
+            return [
+                table_name
+                for table_name in ordered_tables
+                if table_name.lower() not in present_table_keys
+            ]
+        return [table_name for table_name in ordered_tables if table_name not in present_tables]
 
     def _apply_schema_migrations(self) -> None:
         apply_schema_migrations(self)
@@ -135,6 +168,48 @@ class RrlmsRepositoryBase:
             reason=reason,
             comments=comments,
         )
+
+    def _list_existing_tables(self, expected_tables: list[str]) -> set[str]:
+        if self.settings.data_backend == "sqlite":
+            placeholders = ", ".join("?" for _ in expected_tables)
+            statement = (
+                "SELECT name "
+                "FROM sqlite_master "
+                f"WHERE type = 'table' AND name IN ({placeholders})"
+            )
+            rows = self.db.fetch_all(statement, expected_tables)
+            return {
+                str(row["name"])
+                for row in rows
+                if isinstance(row, sqlite3.Row) or isinstance(row, dict)
+            }
+
+        normalized_table_names = [table_name.lower() for table_name in expected_tables]
+        placeholders = ", ".join("?" for _ in normalized_table_names)
+        # Catalog identifier in FROM clause cannot be parameterized (it is a
+        # schema-qualified object name, not a value).  The source is the
+        # environment-controlled Settings.databricks_catalog.
+        catalog_name = self.settings.databricks_catalog
+        statement = (
+            f"SELECT LOWER(table_name) AS table_name FROM {catalog_name}.information_schema.tables "
+            "WHERE LOWER(table_catalog) = LOWER(?) AND LOWER(table_schema) = LOWER(?) "
+            f"AND LOWER(table_name) IN ({placeholders})"
+        )
+        rows = self.db.fetch_all(
+            statement,
+            [catalog_name, self.settings.databricks_schema, *normalized_table_names],
+        )
+        present_tables: set[str] = set()
+        for row in rows:
+            table_name = (
+                row.get("table_name")
+                or row.get("TABLE_NAME")
+                or row.get("tableName")
+                or row.get("tablename")
+            )
+            if isinstance(table_name, str):
+                present_tables.add(table_name.lower())
+        return present_tables
 
 
 __all__ = ["DatabaseClient", "RrlmsRepositoryBase", "_date_only", "utc_now_iso"]

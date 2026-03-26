@@ -3,11 +3,20 @@
  * Purpose: Orchestrate the Analytics page without burying domain logic in JSX.
  * Public contract: Exports the route-level page component for this feature.
  */
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 
+import {
+  MetricCardGridSkeleton,
+  PageHeaderSkeleton,
+  PagePanelSkeleton,
+  TableSkeleton,
+} from "../components/ui/skeleton";
 import { triggerUrlDownload } from "../lib/download";
 import type { AnalyticsSummaryData } from "../lib/analyticsModels";
 import { createAnalyticsExport, fetchAnalytics } from "../lib/rrlmsApi";
+import { useTrackedCachedResource } from "../lib/useTrackedCachedResource";
+
+// Section: analytics page
 
 const initialAnalyticsState: AnalyticsSummaryData = {
   auth: {
@@ -23,27 +32,16 @@ const initialAnalyticsState: AnalyticsSummaryData = {
 };
 
 export function Analytics() {
-  const [analytics, setAnalytics] = useState<AnalyticsSummaryData>(
-    initialAnalyticsState,
-  );
-  const [errorMessage, setErrorMessage] = useState("");
   const [isExporting, setIsExporting] = useState(false);
-
-  async function loadAnalytics() {
-    try {
-      const data = await fetchAnalytics();
-      setAnalytics(data);
-      setErrorMessage("");
-    } catch (error) {
-      setErrorMessage(
-        error instanceof Error ? error.message : "Unable to load analytics.",
-      );
-    }
-  }
-
-  useEffect(() => {
-    void loadAnalytics();
-  }, []);
+  const loadAnalytics = useCallback(() => fetchAnalytics(), []);
+  const resource = useTrackedCachedResource<AnalyticsSummaryData>({
+    cacheKey: "analytics:summary",
+    scenario: "analytics",
+    label: "Loading analytics...",
+    load: loadAnalytics,
+  });
+  const analytics = resource.data ?? initialAnalyticsState;
+  const errorMessage = resource.errorMessage;
 
   async function handleExport(
     reportType: "operational" | "compliance" | "risk",
@@ -58,9 +56,9 @@ export function Analytics() {
       if (response.job.downloadUrl) {
         await triggerUrlDownload(response.job.downloadUrl);
       }
-      await loadAnalytics();
+      await resource.refresh({ preserveData: true });
     } catch (error) {
-      setErrorMessage(
+      resource.setErrorMessage(
         error instanceof Error ? error.message : "Unable to create export job.",
       );
     } finally {
@@ -71,18 +69,32 @@ export function Analytics() {
   async function handleDownload(path: string) {
     try {
       await triggerUrlDownload(path);
-      setErrorMessage("");
+      resource.setErrorMessage("");
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "Unable to download export.");
+      resource.setErrorMessage(error instanceof Error ? error.message : "Unable to download export.");
     }
   }
 
+  if (resource.isLoading && !resource.hasData) {
+    return (
+      <div className="bg-[var(--secondary)] p-6">
+        <PageHeaderSkeleton showBanner />
+        <div className="mb-6 grid gap-6 xl:grid-cols-2">
+          <PagePanelSkeleton lines={5} />
+          <PagePanelSkeleton lines={5} />
+        </div>
+        <MetricCardGridSkeleton cards={4} />
+        <TableSkeleton rows={6} columns={7} />
+      </div>
+    );
+  }
+
   return (
-    <div className="p-6">
+    <div className="bg-[var(--secondary)] p-6">
       <div className="mb-6 rounded bg-white/60 px-4 py-3">
         <p className="text-sm text-gray-700">
           Authenticated as{" "}
-          <span className="font-medium text-[#2d8b5f]">
+          <span className="font-medium text-[var(--primary)]">
             {analytics.auth.actorName} ({analytics.auth.actorRole})
           </span>
           {analytics.auth.actorEmail ? ` • ${analytics.auth.actorEmail}` : ""}
@@ -90,7 +102,7 @@ export function Analytics() {
       </div>
 
       {errorMessage && (
-        <div className="mb-4 rounded bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div role="alert" className="mb-4 rounded bg-red-50 px-4 py-3 text-sm text-red-700">
           {errorMessage}
         </div>
       )}
@@ -129,7 +141,8 @@ export function Analytics() {
                     type="button"
                     disabled={isExporting}
                     onClick={() => void handleExport(reportType, format)}
-                    className="rounded bg-[#2d8b5f] px-4 py-2 text-sm text-white hover:bg-[#3d9b6f] disabled:cursor-not-allowed disabled:opacity-60"
+                    aria-label={`Export ${label} analytics as ${format.toUpperCase()}`}
+                    className="rounded bg-[var(--primary)] px-4 py-2 text-sm text-white hover:bg-[color:var(--brand-header-start)] disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     Export {format.toUpperCase()}
                   </button>
@@ -162,7 +175,8 @@ export function Analytics() {
                 type="button"
                 disabled={isExporting}
                 onClick={() => void handleExport("risk", format)}
-                className="rounded bg-[#2d8b5f] px-4 py-2 text-sm text-white hover:bg-[#3d9b6f] disabled:cursor-not-allowed disabled:opacity-60"
+                aria-label={`Export Risk analytics as ${format.toUpperCase()}`}
+                className="rounded bg-[var(--primary)] px-4 py-2 text-sm text-white hover:bg-[color:var(--brand-header-start)] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 Export {format.toUpperCase()}
               </button>
@@ -177,27 +191,30 @@ export function Analytics() {
         </div>
         <div className="overflow-x-auto">
           <table className="w-full">
+            <caption className="sr-only">
+              Analytics export jobs showing request time, report type, format, status, run count, requesting user, and download availability.
+            </caption>
             <thead className="border-b border-gray-200 bg-gray-50">
               <tr>
-                <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-600">
+                <th scope="col" className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-600">
                   Requested At
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-600">
+                <th scope="col" className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-600">
                   Type
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-600">
+                <th scope="col" className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-600">
                   Format
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-600">
+                <th scope="col" className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-600">
                   Status
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-600">
+                <th scope="col" className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-600">
                   Runs
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-600">
+                <th scope="col" className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-600">
                   Requested By
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-600">
+                <th scope="col" className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-600">
                   Actions
                 </th>
               </tr>
@@ -208,9 +225,9 @@ export function Analytics() {
                   key={`${job.id}-${job.requestedAt}`}
                   className="hover:bg-gray-50"
                 >
-                  <td className="px-4 py-3 text-sm text-gray-700">
+                  <th scope="row" className="px-4 py-3 text-left text-sm text-gray-700">
                     {job.requestedAt}
-                  </td>
+                  </th>
                   <td className="px-4 py-3 text-sm text-gray-700">{job.type}</td>
                   <td className="px-4 py-3 text-sm text-gray-700">
                     {job.format}
@@ -228,8 +245,9 @@ export function Analytics() {
                     {job.downloadUrl ? (
                       <button
                         type="button"
-                        className="text-xs text-[#2d8b5f] hover:text-[#3d9b6f]"
+                        className="text-xs text-[var(--primary)] hover:text-[color:var(--brand-header-start)]"
                         onClick={() => void handleDownload(job.downloadUrl!)}
+                        aria-label={`Download ${job.type} ${job.format} export requested at ${job.requestedAt}`}
                       >
                         Download
                       </button>

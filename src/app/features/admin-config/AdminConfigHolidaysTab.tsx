@@ -37,7 +37,7 @@ export function AdminConfigHolidaysTab({
                 calendar_code: event.target.value,
               })
             }
-            className="rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+            className="rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
           />
           <input
             type="text"
@@ -49,7 +49,7 @@ export function AdminConfigHolidaysTab({
                 market_state: event.target.value,
               })
             }
-            className="rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+            className="rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
           />
           <input
             type="text"
@@ -58,7 +58,7 @@ export function AdminConfigHolidaysTab({
             onChange={(event) =>
               onHolidayFormChange({ ...holidayForm, name: event.target.value })
             }
-            className="rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+            className="rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
           />
           <input
             type="date"
@@ -70,12 +70,13 @@ export function AdminConfigHolidaysTab({
               })
             }
             title="Holiday date"
-            className="rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+             aria-label="Holiday date"
+            className="rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
           />
         </div>
         <button
           onClick={() => void onCreate()}
-          className="rounded bg-[#2d8b5f] px-4 py-2 text-white hover:bg-[#3d9b6f]"
+          className="rounded bg-[var(--primary)] px-4 py-2 text-white hover:bg-[color:var(--brand-header-start)]"
         >
           Create Calendar Entry
         </button>

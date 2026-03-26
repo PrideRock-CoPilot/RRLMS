@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Standalone Video Studio</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #07131f;
+        --panel: rgba(15, 23, 42, 0.88);
+        --border: rgba(148, 163, 184, 0.24);
+        --text: #e2e8f0;
+        --muted: #94a3b8;
+        --accent: #34d399;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: "Segoe UI", sans-serif;
+        background:
+          radial-gradient(circle at top, rgba(52, 211, 153, 0.14), transparent 32%),
+          linear-gradient(180deg, #08111b 0%, var(--bg) 100%);
+        color: var(--text);
+      }
+      main {
+        margin: 0 auto;
+        max-width: 1080px;
+        padding: 32px 20px 48px;
+      }
+      .hero, .panel {
+        border: 1px solid var(--border);
+        background: var(--panel);
+        border-radius: 28px;
+        backdrop-filter: blur(14px);
+      }
+      .hero {
+        padding: 28px;
+      }
+      .eyebrow {
+        color: #86efac;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+      }
+      h1 {
+        margin: 12px 0 10px;
+        font-size: clamp(2rem, 5vw, 3.4rem);
+        line-height: 1.05;
+      }
+      p {
+        color: var(--muted);
+        line-height: 1.6;
+      }
+      .grid {
+        display: grid;
+        gap: 20px;
+        margin-top: 24px;
+      }
+      @media (min-width: 920px) {
+        .grid {
+          grid-template-columns: 1.1fr 0.9fr;
+        }
+      }
+      .panel {
+        padding: 24px;
+      }
+      .panel h2 {
+        margin: 0 0 14px;
+        font-size: 1.1rem;
+      }
+      .capture-options {
+        display: grid;
+        gap: 12px;
+      }
+      .capture-option {
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        padding: 14px 16px;
+        background: rgba(15, 23, 42, 0.6);
+      }
+      .capture-option strong {
+        display: block;
+        margin-bottom: 6px;
+      }
+      .button-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-top: 18px;
+      }
+      button {
+        border: 0;
+        border-radius: 999px;
+        padding: 12px 18px;
+        font: inherit;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .button-primary {
+        background: linear-gradient(135deg, var(--accent), #38bdf8);
+        color: #041018;
+      }
+      .button-secondary {
+        background: rgba(255, 255, 255, 0.08);
+        color: var(--text);
+        border: 1px solid var(--border);
+      }
+      .voice-card {
+        border: 1px solid var(--border);
+        border-radius: 20px;
+        padding: 18px;
+        background: rgba(2, 6, 23, 0.56);
+      }
+      .voice-card h3 {
+        margin: 0 0 10px;
+        font-size: 1rem;
+      }
+      .voice-preview {
+        margin-top: 18px;
+      }
+      .kicker {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 18px;
+        padding: 8px 12px;
+        border-radius: 999px;
+        background: rgba(52, 211, 153, 0.12);
+        color: #bbf7d0;
+        font-size: 0.9rem;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section class="hero">
+        <div class="eyebrow">Standalone Capture Workspace</div>
+        <h1>Standalone Video Studio</h1>
+        <p>
+          Use this isolated workspace when you need a clean presentation surface for demo capture,
+          narration timing, and lightweight operator checks outside the main RRLMS shell.
+        </p>
+        <div class="kicker">Checked-in help-demo audio and video assets are available in this checkout.</div>
+      </section>
+
+      <section class="grid">
+        <article class="panel">
+          <h2>Capture target</h2>
+          <div class="capture-options">
+            <div class="capture-option">
+              <strong>Browser tab</strong>
+              <span>Use this for clean route playback with no desktop chrome.</span>
+            </div>
+            <div class="capture-option">
+              <strong>Application window</strong>
+              <span>Use this when you need the shell framing and native dialog behavior.</span>
+            </div>
+            <div class="capture-option">
+              <strong>Entire screen</strong>
+              <span>Use this for walkthroughs that include external review tools or file pickers.</span>
+            </div>
+          </div>
+          <div class="button-row">
+            <button class="button-primary" type="button">Start screen recording</button>
+          </div>
+        </article>
+
+        <article class="panel">
+          <h2>Voice workflow</h2>
+          <div class="voice-card">
+            <h3>Voice preview</h3>
+            <p>
+              The minimal workspace keeps the checked-in scene transcripts and audio assets wired up
+              so operators can validate the media contract before rebuilding assets.
+            </p>
+            <div class="voice-preview button-row">
+              <button class="button-secondary" type="button">Preview selected cue</button>
+              <button class="button-secondary" type="button">Preview all cues</button>
+            </div>
+          </div>
+        </article>
+      </section>
+    </main>
+  </body>
+</html>

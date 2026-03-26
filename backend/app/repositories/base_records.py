@@ -10,8 +10,12 @@ from typing import Any
 from uuid import uuid4
 
 from ..lib.auth import ActorContext
+from ..lib.batched_audit_writer import AuditEventBuffer
 from ..sql import table_names as tables
 from .base_runtime import utc_now_iso
+
+# Module-level audit buffer instance shared across the backend.
+_audit_buffer = AuditEventBuffer()
 
 
 # Section: record helpers
@@ -46,7 +50,12 @@ def insert_record(repository, table_name: str, record: dict[str, Any], user_toke
         placeholders=", ".join(["?"] * len(columns)),
     )
     params = [normalize_value(record[column]) for column in columns]
-    repository.db.execute(sql, params, user_token=user_token)
+    repository.db.execute(
+        sql,
+        params,
+        user_token=user_token,
+        operation_name=f"insert:{table_name}",
+    )
 
 
 def update_record(repository, table_name: str, record: dict[str, Any], user_token: str | None = None) -> None:
@@ -57,7 +66,12 @@ def update_record(repository, table_name: str, record: dict[str, Any], user_toke
         assignments=", ".join(f"{column} = ?" for column in columns),
     )
     params = [normalize_value(record[column]) for column in columns] + [record["id"]]
-    repository.db.execute(sql, params, user_token=user_token)
+    repository.db.execute(
+        sql,
+        params,
+        user_token=user_token,
+        operation_name=f"update:{table_name}",
+    )
 
 
 def upsert_record(repository, table_name: str, record: dict[str, Any], user_token: str | None = None) -> None:
@@ -115,28 +129,38 @@ def create_audit_event(
     reason: str = "",
     comments: str = "",
 ) -> None:
+    record = {
+        "id": f"audit-{uuid4().hex}",
+        "entity_type": entity_type,
+        "entity_id": entity_id,
+        "action": action,
+        "actor_id": actor.actor_id,
+        "actor_name": actor.actor_name,
+        "actor_role": actor.actor_role,
+        "reason": reason,
+        "comments": comments,
+        "changes_json": changes or {},
+        "created_at": utc_now_iso(),
+    }
+    if _audit_buffer.stage(record):
+        return
+    # No request buffer active (background jobs, bootstrap) — write immediately.
     insert_record(
         repository,
         tables.AUDIT_LOG,
-        {
-            "id": f"audit-{uuid4().hex}",
-            "entity_type": entity_type,
-            "entity_id": entity_id,
-            "action": action,
-            "actor_id": actor.actor_id,
-            "actor_name": actor.actor_name,
-            "actor_role": actor.actor_role,
-            "reason": reason,
-            "comments": comments,
-            "changes_json": changes or {},
-            "created_at": utc_now_iso(),
-        },
+        record,
         user_token=actor.user_token,
     )
 
 
+def get_audit_buffer() -> AuditEventBuffer:
+    """Return the module-level audit buffer for request lifecycle management."""
+    return _audit_buffer
+
+
 __all__ = [
     "create_audit_event",
+    "get_audit_buffer",
     "insert_record",
     "next_id",
     "next_submission_id",

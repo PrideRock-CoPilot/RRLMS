@@ -5,19 +5,18 @@
  */
 
 import type { Frequency, JsonRecord } from './sharedTypes';
+import type {
+  ApprovalPathStep,
+  WorkflowStepRecord,
+  WorkflowTimeline,
+} from './catalogWorkflowTypes';
+export type {
+  ApprovalPathStep,
+  WorkflowStepRecord,
+  WorkflowTimeline,
+} from './catalogWorkflowTypes';
 
-export type ApprovalPathStep = {
-  step_order: number;
-  step_name: string;
-  approver_role: string;
-  approver_name: string;
-  is_required: boolean;
-  approver_email: string;
-  send_email: boolean;
-  email_template_id: string;
-  email_sent_at: string | null;
-  approval_link: string | null;
-};
+// Section: layout and query types
 
 export type LayoutColumn = {
   id: string;
@@ -65,42 +64,6 @@ export type SqlQueryRecord = {
   created_at: string;
   created_by: string;
   is_active: boolean;
-};
-
-export type WorkflowStepRecord = {
-  step_order: number;
-  step_type: 'APPROVAL' | 'TASK' | 'AUTO_ACTION';
-  step_name: string;
-  assignee_role: string;
-  assignee_name: string;
-  assignee_email: string;
-  is_required: boolean;
-  sla_days: number;
-  task_description: string;
-  send_email: boolean;
-  email_template_id: string;
-  depends_on_step: number | null;
-  auto_complete: boolean;
-  approval_policy_id: string | null;
-  group_key: string;
-  group_label: string;
-  approval_mode: 'SEQUENTIAL' | 'ALL' | 'ANY';
-  any_activation_strategy: 'ALL_AT_ONCE' | 'PRIMARY_SUBSET_FIRST';
-  minimum_approvals: number;
-  assignment_targets_json: JsonRecord[];
-  delegate_targets_json: JsonRecord[];
-  reminder_delay_days: number;
-  reminder_interval_days: number;
-  escalation_delay_days: number;
-  escalation_targets_json: JsonRecord[];
-};
-
-export type WorkflowTimeline = {
-  analyst_start_days: number;
-  manager_review_days: number;
-  compliance_review_days: number;
-  final_approval_days: number;
-  buffer_days: number;
 };
 
 export type StorageLinkRecord = {
@@ -151,6 +114,8 @@ export type EmailTemplateSummary = {
   updatedAt: string;
   createdBy: string;
 };
+
+// Section: catalog editor records
 
 export type CatalogReport = {
   id: string;

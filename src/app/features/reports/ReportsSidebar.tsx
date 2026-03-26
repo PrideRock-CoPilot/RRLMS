@@ -82,7 +82,7 @@ export function ReportsSidebar({
                 onClick={() => onSelect(report.id)}
                 className={`flex w-full items-center gap-3 rounded-lg px-4 py-3 text-left transition-colors ${
                   selectedReport === report.id
-                    ? "bg-[#2d8b5f] text-white"
+                    ? "bg-[var(--primary)] text-white"
                     : "text-gray-700 hover:bg-gray-100"
                 }`}
               >

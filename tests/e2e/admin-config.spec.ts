@@ -5,10 +5,11 @@
  */
 import { test, expect } from "./fixtures/actors";
 import { acceptPendingAgreementIfPresent, gotoRoute, uniqueValue } from "./support/app";
+import { reviewRoute, waitForRouteReady } from "./support/certificationEvidence";
 
 test("creates admin configuration records and runs the SLA scan", async ({
   createActorPage,
-}) => {
+}, testInfo) => {
   test.slow();
 
   const suffix = uniqueValue("admin");
@@ -24,15 +25,17 @@ test("creates admin configuration records and runs the SLA scan", async ({
   const page = await createActorPage("admin");
   await gotoRoute(page, "/admin-config");
   await acceptPendingAgreementIfPresent(page);
-  await expect(
-    page.getByRole("heading", { name: "Admin Configuration" }),
-  ).toBeVisible();
+  await reviewRoute(page, testInfo, {
+    headingName: "Admin Configuration",
+    screenshotSlug: "admin-config-dropdowns",
+    criticalLocators: [page.getByRole("button", { name: "Dropdown Values", exact: true })],
+  });
 
   await page.getByPlaceholder("Enter value...").fill(dropdownValue);
   await page.getByRole("button", { name: "Add Value" }).click();
   await expect(page.getByText("Dropdown value created successfully.")).toBeVisible();
   const dropdownRow = page.locator("tr").filter({ hasText: dropdownValue });
-  await expect(dropdownRow).toBeVisible();
+  await expect(dropdownRow).toBeVisible({ timeout: 30_000 });
   await dropdownRow.getByTitle("Deactivate value").click();
   await expect(
     page.getByText("Dropdown value deactivated successfully."),
@@ -40,6 +43,10 @@ test("creates admin configuration records and runs the SLA scan", async ({
   await expect(dropdownRow).toContainText("Inactive");
 
   await page.getByRole("button", { name: "Holiday Calendars" }).click();
+  await waitForRouteReady(page, {
+    headingName: "Admin Configuration",
+    criticalLocators: [page.getByPlaceholder("Code (e.g., US_MN)")],
+  });
   await page.getByPlaceholder("Code (e.g., US_MN)").fill(holidayCode);
   await page.getByPlaceholder("State").fill("MN");
   await page.getByPlaceholder("Calendar Name").fill(holidayName);
@@ -50,6 +57,10 @@ test("creates admin configuration records and runs the SLA scan", async ({
   await expect(page.locator("tr").filter({ hasText: holidayCode })).toBeVisible();
 
   await page.getByRole("button", { name: "Role Scopes" }).click();
+  await waitForRouteReady(page, {
+    headingName: "Admin Configuration",
+    criticalLocators: [page.getByPlaceholder("Principal ID")],
+  });
   await page.getByPlaceholder("Principal ID").fill(principal);
   await page.getByTitle("Select role").selectOption("COMPLIANCE");
   await page.getByPlaceholder("LOB (optional)").fill("Medicaid");
@@ -62,9 +73,10 @@ test("creates admin configuration records and runs the SLA scan", async ({
   await expect(page.locator("tr").filter({ hasText: principal })).toBeVisible();
 
   await page.getByRole("button", { name: "Access Control" }).click();
-  await expect(
-    page.getByRole("heading", { name: "Create Role Assignment" }),
-  ).toBeVisible();
+  await waitForRouteReady(page, {
+    headingName: "Admin Configuration",
+    criticalLocators: [page.getByRole("button", { name: "Create Role Assignment" })],
+  });
   await page.getByPlaceholder("user@company.com").fill(assignmentPrincipal);
   await page.getByTitle("Assignment role").selectOption("MANAGER");
   await page
@@ -85,6 +97,10 @@ test("creates admin configuration records and runs the SLA scan", async ({
   await page.keyboard.press("Escape");
 
   await page.getByRole("button", { name: "Notifications" }).click();
+  await waitForRouteReady(page, {
+    headingName: "Admin Configuration",
+    criticalLocators: [page.getByPlaceholder("Rule Code")],
+  });
   await page.getByPlaceholder("Rule Code").fill(notificationCode);
   await page
     .getByPlaceholder("Recipients (comma-separated)")
@@ -96,6 +112,10 @@ test("creates admin configuration records and runs the SLA scan", async ({
   await expect(page.locator("tr").filter({ hasText: notificationCode })).toBeVisible();
 
   await page.getByRole("button", { name: "SLA Profiles" }).click();
+  await waitForRouteReady(page, {
+    headingName: "Admin Configuration",
+    criticalLocators: [page.getByPlaceholder("Profile Code")],
+  });
   await page.getByPlaceholder("Profile Code").fill(slaCode);
   await page.getByPlaceholder("Profile Name").fill("Playwright SLA");
   await page.getByPlaceholder("Description").fill("Playwright SLA profile");
@@ -106,6 +126,11 @@ test("creates admin configuration records and runs the SLA scan", async ({
   await expect(page.locator("tr").filter({ hasText: slaCode })).toBeVisible();
 
   await page.getByRole("button", { name: "Operations" }).click();
+  await reviewRoute(page, testInfo, {
+    headingName: "Admin Configuration",
+    screenshotSlug: "admin-config-operations",
+    criticalLocators: [page.getByRole("button", { name: "Run SLA Scan" })],
+  });
   await page.getByRole("button", { name: "Run SLA Scan" }).click();
   await expect(page.getByText("SLA scan completed.")).toBeVisible();
 
@@ -113,4 +138,9 @@ test("creates admin configuration records and runs the SLA scan", async ({
   await expect(archiveButton).toBeVisible();
   await archiveButton.click();
   await expect(page.getByText("Export job archived successfully.")).toBeVisible();
+  await reviewRoute(page, testInfo, {
+    headingName: "Admin Configuration",
+    screenshotSlug: "admin-config-after-scan",
+    criticalLocators: [page.getByRole("heading", { name: "Export Jobs" })],
+  });
 });

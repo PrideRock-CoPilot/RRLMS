@@ -6,15 +6,7 @@
 import { createContext, useContext, type ReactNode } from "react";
 
 import type { CurrentAccessData } from "./rrlmsModels";
-
-const ROLE_PRIORITY: Record<string, number> = {
-  REQUESTER: 0,
-  ANALYST: 10,
-  MANAGER: 20,
-  BUSINESS_OWNER: 30,
-  COMPLIANCE: 40,
-  ADMIN: 50,
-};
+import { ROLE_PRIORITY } from "./domain";
 
 type AccessRule = {
   matches: (pathname: string) => boolean;
@@ -34,11 +26,14 @@ const PATH_RULES: AccessRule[] = [
   { matches: (pathname) => pathname.startsWith("/report-catalog/edit/"), minimumRole: "ADMIN" },
   { matches: (pathname) => pathname === "/admin-config", minimumRole: "ADMIN" },
   { matches: (pathname) => pathname === "/admin/email-templates", minimumRole: "ADMIN" },
-  { matches: (pathname) => pathname === "/approval-history", minimumRole: "ADMIN" },
+  { matches: (pathname) => pathname === "/approval-history", minimumRole: "MANAGER" },
   { matches: (pathname) => pathname === "/audit-log", minimumRole: "ADMIN" },
   { matches: (pathname) => pathname === "/reports", minimumRole: "MANAGER" },
   { matches: (pathname) => pathname === "/analytics", minimumRole: "MANAGER" },
   { matches: (pathname) => pathname === "/reports-analytics", minimumRole: "MANAGER" },
+  { matches: (pathname) => pathname === "/help/demo/fullscreen", minimumRole: null },
+  { matches: (pathname) => pathname === "/help", minimumRole: null },
+  { matches: (pathname) => pathname === "/requests", minimumRole: "ANALYST" },
   { matches: (pathname) => pathname === "/report-catalog", minimumRole: "ANALYST" },
   { matches: (pathname) => pathname === "/submission-queue", minimumRole: "ANALYST" },
   { matches: (pathname) => pathname === "/approval-inbox", minimumRole: "ANALYST" },

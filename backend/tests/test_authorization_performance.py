@@ -18,6 +18,8 @@ from backend.app.services.authorization_service import AuthorizationService
 from backend.app.services.rrlms_service import RrlmsService
 
 
+# Section: test support
+
 def _build_settings() -> Settings:
     return Settings(
         app_name="RRLMS API",
@@ -86,6 +88,7 @@ class _FakeRepository:
     def __init__(self) -> None:
         self.role_scope_calls = 0
         self.role_assignment_calls = 0
+        self.config_value_calls = 0
 
     def list_role_scope_rows(self) -> list[dict[str, str]]:
         self.role_scope_calls += 1
@@ -103,6 +106,15 @@ class _FakeRepository:
     def list_role_assignment_rows(self) -> list[dict[str, str]]:
         self.role_assignment_calls += 1
         return []
+
+    def list_config_value_rows(
+        self,
+        config_type: str | None = None,
+        *,
+        user_token: str | None = None,
+    ) -> list[dict[str, str]]:
+        self.config_value_calls += 1
+        return [{"display_value": "ADMIN"}]
 
 
 class _FakeIdentityDirectory:
@@ -129,6 +141,8 @@ class _FakeIdentityDirectory:
     def invalidate_cache(self) -> None:
         self.invalidate_calls += 1
 
+
+# Section: performance-oriented cache tests
 
 class AuthorizationPerformanceTests(TestCase):
     def test_resolve_actor_reuses_cached_role_data_across_requests(self) -> None:
@@ -157,6 +171,23 @@ class AuthorizationPerformanceTests(TestCase):
         self.assertEqual(repository.role_scope_calls, 2)
         self.assertEqual(repository.role_assignment_calls, 2)
         self.assertEqual(identity_directory.invalidate_calls, 1)
+
+    def test_approval_override_roles_uses_config_cache_until_invalidated(self) -> None:
+        repository = _FakeRepository()
+        identity_directory = _FakeIdentityDirectory()
+        service = AuthorizationService(repository, _build_settings(), identity_directory)
+
+        first_roles = service.approval_override_roles(user_token="token-123")
+        second_roles = service.approval_override_roles(user_token="token-123")
+
+        self.assertEqual(first_roles, ("ADMIN",))
+        self.assertEqual(second_roles, ("ADMIN",))
+        self.assertEqual(repository.config_value_calls, 1)
+
+        service.invalidate_cache()
+        service.approval_override_roles(user_token="token-123")
+
+        self.assertEqual(repository.config_value_calls, 2)
 
     def test_rrlms_service_caches_actor_on_request_state(self) -> None:
         repository = Mock()

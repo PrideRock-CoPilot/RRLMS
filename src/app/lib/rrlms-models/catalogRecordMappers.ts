@@ -4,6 +4,7 @@
  * Public contract: Exports the catalog-level mapper functions used by report and email features.
  */
 
+import { DEFAULT_EMAIL_BRAND_COLOR } from '../brand';
 import type {
   CatalogEditorData,
   CatalogReport,
@@ -86,7 +87,7 @@ export function mapEmailTemplateSummary(value: unknown): EmailTemplateSummary {
     name: asString(record.name, 'Untitled Template'),
     subject: asString(record.subject),
     logoUrl: asString(record.logo_url),
-    brandColor: asString(record.brand_color, '#2d8b5f'),
+    brandColor: asString(record.brand_color, DEFAULT_EMAIL_BRAND_COLOR),
     blocks: asRecordArray(record.blocks_json),
     isDefault: asBoolean(record.is_default),
     createdAt: asString(record.created_at),

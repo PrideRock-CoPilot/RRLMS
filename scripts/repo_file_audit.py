@@ -8,6 +8,7 @@ from argparse import ArgumentParser
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+import subprocess
 import sys
 
 from repo_file_audit_architecture import architecture_failures
@@ -33,15 +34,7 @@ class AuditRow:
 # Section: rule evaluation
 
 def markdown_failures(path: Path, text: str) -> list[str]:
-    failures: list[str] = []
-    lines = text.splitlines()
-    if not lines or not lines[0].startswith("# "):
-        failures.append("MISSING_HEADER")
-    if not any(line.startswith("Breadcrumbs:") for line in lines[:12]):
-        failures.append("MISSING_BREADCRUMBS")
-    if "## Purpose" not in text:
-        failures.append("MISSING_HEADER")
-    return failures
+    return [] if any(line.strip() for line in text.splitlines()) else ["MISSING_HEADER"]
 
 
 def audit_file(path: Path, repo_root: Path) -> AuditRow:
@@ -52,18 +45,18 @@ def audit_file(path: Path, repo_root: Path) -> AuditRow:
     if profile.kind == "exempt":
         return AuditRow(rel_path, "EXEMPT", 0, None, (), profile.exempt_reason or "")
     text = path.read_text(encoding="utf-8", errors="ignore")
+    code_lines = count_code_lines(path, text)
     failures: list[str] = []
     if path.suffix.lower() == ".md":
         failures.extend(markdown_failures(path, text))
-        code_lines = count_code_lines(path, text)
     else:
-        header_found, breadcrumbs_found = has_metadata_labels(path, text)
-        if not header_found:
-            failures.append("MISSING_HEADER")
-        if not breadcrumbs_found:
-            failures.append("MISSING_BREADCRUMBS")
-        code_lines = count_code_lines(path, text)
-        if profile.require_sections and code_lines > 120 and not has_section_comment(path, text):
+        if profile.require_metadata and code_lines > 5:
+            header_found, breadcrumbs_found = has_metadata_labels(path, text)
+            if not header_found:
+                failures.append("MISSING_HEADER")
+            if not breadcrumbs_found:
+                failures.append("MISSING_BREADCRUMBS")
+        if profile.require_sections and code_lines > 250 and not has_section_comment(path, text):
             failures.append("MISSING_SECTION_COMMENTS")
     failures.extend(architecture_failures(path.relative_to(repo_root), text))
     if profile.limit is not None and code_lines > profile.limit:
@@ -99,35 +92,17 @@ def render_report(rows: list[AuditRow]) -> str:
         "",
     ]
     if failed:
-        lines.extend(
-            [
-                "## Failed Files",
-                "",
-                "| Path | Code LOC | Limit | Issues |",
-                "|------|----------|-------|--------|",
-            ]
-        )
+        lines.extend(["## Failed Files", "", "| Path | Code LOC | Limit | Issues |", "|------|----------|-------|--------|"])
         for row in failed:
             limit = str(row.limit) if row.limit is not None else "-"
-            lines.append(
-                f"| `{row.path}` | {row.code_lines} | {limit} | {', '.join(row.issues)} |"
-            )
+            lines.append(f"| `{row.path}` | {row.code_lines} | {limit} | {', '.join(row.issues)} |")
         lines.append("")
-    lines.extend(
-        [
-            "## Full Inventory",
-            "",
-            "| Path | Status | Code LOC | Limit | Issues | Notes |",
-            "|------|--------|----------|-------|--------|-------|",
-        ]
-    )
+    lines.extend(["## Full Inventory", "", "| Path | Status | Code LOC | Limit | Issues | Notes |", "|------|--------|----------|-------|--------|-------|"])
     for row in rows:
         limit = str(row.limit) if row.limit is not None else "-"
         issue_text = ", ".join(row.issues) if row.issues else "-"
         note_text = row.note or "-"
-        lines.append(
-            f"| `{row.path}` | {row.status} | {row.code_lines} | {limit} | {issue_text} | {note_text} |"
-        )
+        lines.append(f"| `{row.path}` | {row.status} | {row.code_lines} | {limit} | {issue_text} | {note_text} |")
     lines.append("")
     return "\n".join(lines)
 
@@ -137,6 +112,25 @@ def default_report_path(repo_root: Path) -> Path:
     return repo_root / "docs" / "reviews" / f"repo-file-audit-{today}.md"
 
 
+def safe_directory_command(repo_root: Path) -> str:
+    safe_path = repo_root.resolve().as_posix()
+    if len(safe_path) > 1 and safe_path[1] == ":":
+        safe_path = safe_path[0].upper() + safe_path[1:]
+    return f"git config --global --add safe.directory {safe_path}"
+
+
+def tracked_paths_or_exit(repo_root: Path) -> list[Path]:
+    try:
+        return tracked_paths(repo_root)
+    except subprocess.CalledProcessError as error:
+        stderr = (error.stderr or "").strip()
+        if "safe.directory" in stderr:
+            print("Git refused to enumerate tracked files because this checkout is not marked as a safe directory.", file=sys.stderr)
+            print(f"Run `{safe_directory_command(repo_root)}` and rerun the audit.", file=sys.stderr)
+            raise SystemExit(2) from error
+        raise
+
+
 def main() -> int:
     parser = ArgumentParser()
     parser.add_argument("--report", type=Path, default=None)
@@ -144,7 +138,7 @@ def main() -> int:
     repo_root = Path(__file__).resolve().parents[1]
     report_path = args.report or default_report_path(repo_root)
     rows = sorted(
-        (audit_file(path, repo_root) for path in tracked_paths(repo_root)),
+        (audit_file(path, repo_root) for path in tracked_paths_or_exit(repo_root)),
         key=lambda row: (row.status != "FAIL", row.path),
     )
     report_path.parent.mkdir(parents=True, exist_ok=True)

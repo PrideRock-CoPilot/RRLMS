@@ -1,3 +1,7 @@
+-- Breadcrumbs: backend > app > sql > queries > approval runtime > select submission approval actions
+-- Purpose: Load all approval actions recorded for one submission runtime.
+-- Public contract: Returns active submission approval actions ordered newest first for the bound submission id.
+
 SELECT
     id,
     submission_id,

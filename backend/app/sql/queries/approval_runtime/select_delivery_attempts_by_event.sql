@@ -1,3 +1,7 @@
+-- Breadcrumbs: backend > app > sql > queries > approval runtime > select delivery attempts by event
+-- Purpose: Load notification delivery attempts for one approval notification event.
+-- Public contract: Returns active delivery attempts ordered newest first for the bound notification event id.
+
 SELECT
     id,
     notification_event_id,

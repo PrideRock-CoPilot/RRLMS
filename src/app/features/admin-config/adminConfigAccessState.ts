@@ -4,6 +4,7 @@
  * Public contract: Exports the access-tab state builder used by the AdminConfig route hook.
  */
 import {
+  type AccessRequestReviewResult,
   createRoleAssignment,
   createUserAgreement,
   deactivateRoleAssignment,
@@ -21,11 +22,12 @@ import {
 } from "./adminConfigModels";
 
 type MutationRunner = (
-  action: () => Promise<void>,
+  action: () => Promise<unknown>,
   successMessage: string,
   failureMessage: string,
-  onSuccess?: () => void,
-) => Promise<void>;
+  onSuccess?: (result: unknown) => void,
+  options?: { reloadAfterSuccess?: boolean; preserveContent?: boolean },
+) => Promise<unknown>;
 
 // Section: access-tab state builder
 
@@ -39,6 +41,7 @@ export function buildAccessTabState(args: {
   roleAssignmentForm: RoleAssignmentFormState;
   roleAssignments: RoleAssignmentRecord[];
   roleOptions: string[];
+  onAccessRequestReviewed: (result: AccessRequestReviewResult) => void;
   setAccessReviewDrafts: (value: Record<string, AccessReviewDraft>) => void;
   setAgreementForm: (form: AgreementFormState) => void;
   setRoleAssignmentForm: (form: RoleAssignmentFormState) => void;
@@ -117,6 +120,13 @@ export function buildAccessTabState(args: {
           decision === "APPROVED" ? "approved" : "denied"
         } successfully.`,
         "Unable to review access request.",
+        (result) => {
+          args.onAccessRequestReviewed(result as AccessRequestReviewResult);
+          const nextDrafts = { ...args.accessReviewDrafts };
+          delete nextDrafts[requestId];
+          args.setAccessReviewDrafts(nextDrafts);
+        },
+        { reloadAfterSuccess: false },
       ),
   };
 }

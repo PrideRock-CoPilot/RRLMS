@@ -56,7 +56,7 @@ export function ReportCatalogFormHeader({
             onClick={onSave}
             disabled={isSaving}
             data-testid="report-form-save"
-            className="flex items-center gap-2 rounded-md bg-[#2d8b5f] px-6 py-2.5 font-medium text-white shadow-sm hover:bg-[#3d9b6f] disabled:cursor-not-allowed disabled:opacity-70"
+            className="flex items-center gap-2 rounded-md bg-[var(--primary)] px-6 py-2.5 font-medium text-white shadow-sm hover:bg-[color:var(--brand-header-start)] disabled:cursor-not-allowed disabled:opacity-70"
           >
             <Save className="h-4 w-4" />
             {isSaving
@@ -83,14 +83,14 @@ export function ReportCatalogFormHeader({
                 data-testid={`report-form-tab-${tab.id}`}
                 className={`relative flex items-center gap-2 whitespace-nowrap px-4 py-3 text-sm font-medium transition-colors ${
                   activeTab === tab.id
-                    ? "border-b-2 border-[#2d8b5f] bg-[#e8f5f0] text-[#2d8b5f]"
+                    ? "border-b-2 border-[var(--primary)] bg-[color:var(--brand-surface)] text-[var(--primary)]"
                     : "text-gray-600 hover:bg-gray-50 hover:text-gray-800"
                 }`}
               >
                 <Icon className="h-4 w-4" />
                 {tab.name}
                 {tabCommentCount > 0 ? (
-                  <span className="ml-1 rounded-full bg-blue-500 px-1.5 py-0.5 text-xs text-white">
+                  <span className="ml-1 rounded-full bg-[var(--primary)] px-1.5 py-0.5 text-xs text-white">
                     {tabCommentCount}
                   </span>
                 ) : null}

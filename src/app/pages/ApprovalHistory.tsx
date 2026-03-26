@@ -3,76 +3,59 @@
  * Purpose: Orchestrate the ApprovalHistory page without burying domain logic in JSX.
  * Public contract: Exports the route-level page component for this feature.
  */
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Search, UserCheck, CheckCircle, XCircle, Clock, Calendar, FileText, Filter, Download } from 'lucide-react';
 
+import {
+  MetricCardGridSkeleton,
+  PageHeaderSkeleton,
+  PageToolbarSkeleton,
+  TableSkeleton,
+} from "../components/ui/skeleton";
 import { triggerUrlDownload } from "../lib/download";
 import { buildApprovalHistoryExportPath, fetchApprovalHistory } from '../lib/rrlmsApi';
+import type { ApprovalHistoryRecord } from '../lib/rrlmsModels';
+import { useTrackedCachedResource } from "../lib/useTrackedCachedResource";
 
 
 // Section: module implementation
-
-type ApprovalRecord = {
-  id: string;
-  submission_id: string;
-  report_name: string;
-  step_name: string;
-  approver_name: string;
-  approver_role: string;
-  approval_status: 'Approved' | 'Rejected' | 'Pending';
-  comments: string;
-  approved_at: string | null;
-  created_at: string;
-};
 
 export function ApprovalHistory() {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('All');
   const [roleFilter, setRoleFilter] = useState<string>('All');
-  const [approvals, setApprovals] = useState<ApprovalRecord[]>([]);
-  const [errorMessage, setErrorMessage] = useState('');
-
-  useEffect(() => {
-    let isMounted = true;
-
-    fetchApprovalHistory()
-      .then((data) => {
-        if (!isMounted) {
-          return;
-        }
-        setApprovals(data as ApprovalRecord[]);
-      })
-      .catch((error: Error) => {
-        if (!isMounted) {
-          return;
-        }
-        setErrorMessage(error.message);
-      });
-
-    return () => {
-      isMounted = false;
-    };
-  }, []);
+  const loadApprovalHistory = useCallback(
+    () => fetchApprovalHistory(),
+    [],
+  );
+  const resource = useTrackedCachedResource<ApprovalHistoryRecord[]>({
+    cacheKey: "approval:history",
+    scenario: "approval",
+    label: "Loading approval history...",
+    load: loadApprovalHistory,
+  });
+  const approvals = resource.data ?? [];
+  const errorMessage = resource.errorMessage;
 
   // Filter approvals
   const filteredApprovals = approvals.filter(approval => {
     const matchesSearch =
-      approval.submission_id.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      approval.report_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      approval.approver_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      approval.step_name.toLowerCase().includes(searchTerm.toLowerCase());
+      approval.submissionId.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      approval.reportName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      approval.approverName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      approval.stepName.toLowerCase().includes(searchTerm.toLowerCase());
     
-    const matchesStatus = statusFilter === 'All' || approval.approval_status === statusFilter;
-    const matchesRole = roleFilter === 'All' || approval.approver_role === roleFilter;
+    const matchesStatus = statusFilter === 'All' || approval.approvalStatus === statusFilter;
+    const matchesRole = roleFilter === 'All' || approval.approverRole === roleFilter;
     
     return matchesSearch && matchesStatus && matchesRole;
   });
 
   // Statistics
   const totalApprovals = approvals.length;
-  const approvedCount = approvals.filter(a => a.approval_status === 'Approved').length;
-  const pendingCount = approvals.filter(a => a.approval_status === 'Pending').length;
-  const rejectedCount = approvals.filter(a => a.approval_status === 'Rejected').length;
+  const approvedCount = approvals.filter(a => a.approvalStatus === 'Approved').length;
+  const pendingCount = approvals.filter(a => a.approvalStatus === 'Pending').length;
+  const rejectedCount = approvals.filter(a => a.approvalStatus === 'Rejected').length;
 
   const statusOptions = ['All', 'Approved', 'Pending', 'Rejected'];
   const roleOptions = [
@@ -80,7 +63,7 @@ export function ApprovalHistory() {
     ...Array.from(
       new Set(
         approvals
-          .map((approval) => approval.approver_role?.trim())
+          .map((approval) => approval.approverRole?.trim())
           .filter((role): role is string => Boolean(role)),
       ),
     ).sort((left, right) => left.localeCompare(right)),
@@ -126,14 +109,25 @@ export function ApprovalHistory() {
     query.set("format", "csv");
     try {
       await triggerUrlDownload(buildApprovalHistoryExportPath(query));
-      setErrorMessage("");
+      resource.setErrorMessage("");
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "Unable to download approval history export.");
+      resource.setErrorMessage(error instanceof Error ? error.message : "Unable to download approval history export.");
     }
   };
 
+  if (resource.isLoading && !resource.hasData) {
+    return (
+      <div className="bg-[var(--secondary)] p-6">
+        <PageHeaderSkeleton />
+        <MetricCardGridSkeleton cards={4} />
+        <PageToolbarSkeleton fields={3} actions={1} />
+        <TableSkeleton rows={8} columns={8} />
+      </div>
+    );
+  }
+
   return (
-    <div className="bg-[#e8f5f0] p-6">
+    <div className="bg-[var(--secondary)] p-6">
       {/* Header */}
       <div className="mb-6">
         <h1 className="text-3xl font-bold text-gray-800 mb-2">Approval History</h1>
@@ -141,7 +135,7 @@ export function ApprovalHistory() {
       </div>
 
       {errorMessage && (
-        <div className="mb-4 rounded bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div role="alert" className="mb-4 rounded bg-red-50 px-4 py-3 text-sm text-red-700">
           {errorMessage}
         </div>
       )}
@@ -178,7 +172,7 @@ export function ApprovalHistory() {
                 placeholder="Search by submission, report, or approver..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2d8b5f] focus:border-[#2d8b5f]"
+                className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--ring)] focus:border-[var(--primary)]"
               />
             </div>
 
@@ -186,9 +180,10 @@ export function ApprovalHistory() {
             <div className="flex items-center gap-2">
               <Filter className="w-4 h-4 text-gray-500" />
               <select
+                title="Filter approval history by status"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2d8b5f] focus:border-[#2d8b5f]"
+                className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--ring)] focus:border-[var(--primary)]"
               >
                 {statusOptions.map(option => (
                   <option key={option} value={option}>Status: {option}</option>
@@ -199,9 +194,10 @@ export function ApprovalHistory() {
             {/* Role Filter */}
             <div>
               <select
+                title="Filter approval history by approver role"
                 value={roleFilter}
                 onChange={(e) => setRoleFilter(e.target.value)}
-                className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2d8b5f] focus:border-[#2d8b5f]"
+                className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[var(--ring)] focus:border-[var(--primary)]"
               >
                 {roleOptions.map(option => (
                   <option key={option} value={option}>Role: {option}</option>
@@ -213,7 +209,7 @@ export function ApprovalHistory() {
           {/* Export Button */}
           <button
             onClick={handleExport}
-            className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 flex items-center gap-2 shadow-sm"
+            className="px-4 py-2 bg-[var(--primary)] text-white rounded-md hover:bg-[color:var(--brand-header-start)] flex items-center gap-2 shadow-sm"
           >
             <Download className="w-4 h-4" />
             Export
@@ -267,31 +263,31 @@ export function ApprovalHistory() {
                       {approval.id}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-blue-600 font-medium">
-                      {approval.submission_id}
+                      {approval.submissionId}
                     </td>
                     <td className="px-6 py-4 text-sm text-gray-900">
                       <div className="flex items-center gap-2">
                         <FileText className="w-4 h-4 text-gray-400" />
-                        {approval.report_name}
+                        {approval.reportName}
                       </div>
                     </td>
                     <td className="px-6 py-4 text-sm text-gray-700">
-                      {approval.step_name}
+                      {approval.stepName}
                     </td>
                     <td className="px-6 py-4 text-sm text-gray-700">
                       <div className="flex items-center gap-2">
                         <UserCheck className="w-4 h-4 text-gray-400" />
                         <div>
-                          <div className="font-medium">{approval.approver_name}</div>
-                          <div className="text-xs text-gray-500">{approval.approver_role}</div>
+                          <div className="font-medium">{approval.approverName}</div>
+                          <div className="text-xs text-gray-500">{approval.approverRole}</div>
                         </div>
                       </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center gap-2">
-                        {getStatusIcon(approval.approval_status)}
-                        <span className={`px-2 py-1 text-xs font-semibold rounded-full ${getStatusBadge(approval.approval_status)}`}>
-                          {approval.approval_status}
+                        {getStatusIcon(approval.approvalStatus)}
+                        <span className={`px-2 py-1 text-xs font-semibold rounded-full ${getStatusBadge(approval.approvalStatus)}`}>
+                          {approval.approvalStatus}
                         </span>
                       </div>
                     </td>
@@ -299,9 +295,9 @@ export function ApprovalHistory() {
                       <div className="flex items-center gap-2">
                         <Calendar className="w-4 h-4 text-gray-400" />
                         <div>
-                          <div>{approval.approved_at || approval.created_at}</div>
+                          <div>{approval.approvedAt || approval.createdAt}</div>
                           <div className="text-xs text-gray-500">
-                            {approval.approval_status === 'Pending' ? 'Created' : 'Actioned'}
+                            {approval.approvalStatus === 'Pending' ? 'Created' : 'Actioned'}
                           </div>
                         </div>
                       </div>

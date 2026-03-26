@@ -1,0 +1,1 @@
+Approval Inbox gives reviewers a role-specific workspace. Instead of scanning the whole operational backlog, they can focus only on the decisions assigned to them. That separation keeps approval work fast without hiding its context from the broader process.

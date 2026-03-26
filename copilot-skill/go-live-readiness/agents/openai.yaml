@@ -1,0 +1,4 @@
+interface:
+  display_name: "Go-Live Readiness"
+  short_description: "Final release review for RRLMS app"
+  default_prompt: "Use $go-live-readiness to run a final production-readiness review for the RRLMS app before go-live."

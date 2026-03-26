@@ -1,14 +1,20 @@
 # Breadcrumbs: backend > app > repositories > approval runtime queries
-# Purpose: Own approval-runtime read helpers for policies, groups, assignments, actions, and review links.
+# Purpose: Assemble approval-runtime repository reads from SQL queries and shared row mappers.
 # Public contract: Exports approval-runtime query helpers used by repository and service entrypoints.
 from __future__ import annotations
 
 from typing import Any
 
 from ..sql import table_names as tables
+from .approval_runtime_row_mappers import (
+    action_row,
+    assignment_row,
+    group_row,
+    policy_row,
+)
 
 
-# Section: approval-runtime reads
+# Section: approval-policy reads
 
 def list_approval_policies(repository, *, user_token: str | None = None) -> list[dict[str, Any]]:
     rows = repository._fetch_all_sql(
@@ -16,7 +22,7 @@ def list_approval_policies(repository, *, user_token: str | None = None) -> list
         user_token=user_token,
         table=repository.qualify(tables.APPROVAL_POLICY_DEFINITIONS),
     )
-    return [_policy_row(repository, row) for row in rows]
+    return [policy_row(repository, row) for row in rows]
 
 
 def get_approval_policy(
@@ -33,8 +39,10 @@ def get_approval_policy(
     )
     if not row or int(row.get("is_active", 1)) != 1:
         return None
-    return _policy_row(repository, row)
+    return policy_row(repository, row)
 
+
+# Section: approval-group and assignment reads
 
 def list_submission_approval_groups(
     repository,
@@ -48,7 +56,16 @@ def list_submission_approval_groups(
         user_token=user_token,
         table=repository.qualify(tables.SUBMISSION_APPROVAL_GROUPS),
     )
-    return [_group_row(repository, row) for row in rows]
+    return [group_row(repository, row) for row in rows]
+
+
+def list_active_submission_approval_groups(repository, *, user_token: str | None = None) -> list[dict[str, Any]]:
+    rows = repository._fetch_all_sql(
+        "approval_runtime/select_active_submission_approval_groups.sql",
+        user_token=user_token,
+        table=repository.qualify(tables.SUBMISSION_APPROVAL_GROUPS),
+    )
+    return [group_row(repository, row) for row in rows]
 
 
 def list_submission_approval_assignments(
@@ -63,7 +80,16 @@ def list_submission_approval_assignments(
         user_token=user_token,
         table=repository.qualify(tables.SUBMISSION_APPROVAL_ASSIGNMENTS),
     )
-    return [_assignment_row(repository, row) for row in rows]
+    return [assignment_row(repository, row) for row in rows]
+
+
+def list_active_submission_approval_assignments(repository, *, user_token: str | None = None) -> list[dict[str, Any]]:
+    rows = repository._fetch_all_sql(
+        "approval_runtime/select_active_submission_approval_assignments.sql",
+        user_token=user_token,
+        table=repository.qualify(tables.SUBMISSION_APPROVAL_ASSIGNMENTS),
+    )
+    return [assignment_row(repository, row) for row in rows]
 
 
 def list_open_approval_assignments(repository, *, user_token: str | None = None) -> list[dict[str, Any]]:
@@ -72,7 +98,7 @@ def list_open_approval_assignments(repository, *, user_token: str | None = None)
         user_token=user_token,
         table=repository.qualify(tables.SUBMISSION_APPROVAL_ASSIGNMENTS),
     )
-    return [_assignment_row(repository, row) for row in rows]
+    return [assignment_row(repository, row) for row in rows]
 
 
 def get_approval_assignment(
@@ -89,8 +115,10 @@ def get_approval_assignment(
     )
     if not row or int(row.get("is_active", 1)) != 1:
         return None
-    return _assignment_row(repository, row)
+    return assignment_row(repository, row)
 
+
+# Section: action and review-link reads
 
 def list_submission_approval_actions(
     repository,
@@ -104,7 +132,7 @@ def list_submission_approval_actions(
         user_token=user_token,
         table=repository.qualify(tables.SUBMISSION_APPROVAL_ACTIONS),
     )
-    return [_action_row(repository, row) for row in rows]
+    return [action_row(repository, row) for row in rows]
 
 
 def list_assignment_approval_actions(
@@ -119,7 +147,7 @@ def list_assignment_approval_actions(
         user_token=user_token,
         table=repository.qualify(tables.SUBMISSION_APPROVAL_ACTIONS),
     )
-    return [_action_row(repository, row) for row in rows]
+    return [action_row(repository, row) for row in rows]
 
 
 def get_review_link_by_token_hash(
@@ -170,59 +198,14 @@ def list_notification_delivery_attempts(
     )
 
 
-def _policy_row(repository, row: dict[str, Any]) -> dict[str, Any]:
-    return {
-        **dict(row),
-        "minimum_approvals": int(row.get("minimum_approvals") or 0),
-        "reminder_delay_days": int(row.get("reminder_delay_days") or 0),
-        "reminder_interval_days": int(row.get("reminder_interval_days") or 0),
-        "escalation_delay_days": int(row.get("escalation_delay_days") or 0),
-        "escalation_targets_json": repository._parse_json(row.get("escalation_targets_json"), []),
-        "default_delegate_targets_json": repository._parse_json(row.get("default_delegate_targets_json"), []),
-        "is_active": bool(row.get("is_active", 0)),
-    }
-
-
-def _group_row(repository, row: dict[str, Any]) -> dict[str, Any]:
-    return {
-        **dict(row),
-        "workflow_step_order": int(row.get("workflow_step_order") or 0),
-        "minimum_approvals": int(row.get("minimum_approvals") or 0),
-        "escalation_targets_json": repository._parse_json(row.get("escalation_targets_json"), []),
-        "metadata_json": repository._parse_json(row.get("metadata_json"), {}),
-        "is_active": bool(row.get("is_active", 0)),
-    }
-
-
-def _assignment_row(repository, row: dict[str, Any]) -> dict[str, Any]:
-    return {
-        **dict(row),
-        "workflow_step_order": int(row.get("workflow_step_order") or 0),
-        "assignment_order": int(row.get("assignment_order") or 0),
-        "is_primary": bool(row.get("is_primary", 0)),
-        "reminder_count": int(row.get("reminder_count") or 0),
-        "assignment_target_json": repository._parse_json(row.get("assignment_target_json"), {}),
-        "escalated_to_json": repository._parse_json(row.get("escalated_to_json"), []),
-        "delegate_targets_json": repository._parse_json(row.get("delegate_targets_json"), []),
-        "metadata_json": repository._parse_json(row.get("metadata_json"), {}),
-        "is_active": bool(row.get("is_active", 0)),
-    }
-
-
-def _action_row(repository, row: dict[str, Any]) -> dict[str, Any]:
-    return {
-        **dict(row),
-        "metadata_json": repository._parse_json(row.get("metadata_json"), {}),
-        "is_active": bool(row.get("is_active", 0)),
-    }
-
-
 __all__ = [
     "get_approval_assignment",
     "get_approval_policy",
     "get_review_link_by_id",
     "get_review_link_by_token_hash",
     "list_approval_policies",
+    "list_active_submission_approval_assignments",
+    "list_active_submission_approval_groups",
     "list_assignment_approval_actions",
     "list_notification_delivery_attempts",
     "list_open_approval_assignments",

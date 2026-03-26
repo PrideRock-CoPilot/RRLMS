@@ -22,7 +22,7 @@ export function SubmissionActivityTab({
     <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1.55fr)_minmax(24rem,1fr)]">
       <SectionPanel
         title="Activity Timeline"
-        icon={<Clock className="h-5 w-5 text-[#2d8b5f]" />}
+        icon={<Clock className="h-5 w-5 text-[var(--primary)]" />}
       >
         {activityLog.length === 0 ? (
           <EmptyPanelState message="No workflow activity has been recorded for this submission yet." />
@@ -31,7 +31,7 @@ export function SubmissionActivityTab({
             {activityLog.map((activity) => (
               <div key={activity.id} className="flex gap-3">
                 <div className="flex flex-col items-center">
-                  <div className="mt-2 h-2.5 w-2.5 rounded-full bg-[#2d8b5f]" />
+                  <div className="mt-2 h-2.5 w-2.5 rounded-full bg-[var(--primary)]" />
                   <div className="mt-1 h-full w-0.5 bg-gray-200" />
                 </div>
                 <div className="flex-1 pb-4">

@@ -35,13 +35,13 @@ test("creates analytics exports against the live backend", async ({
   ).toBeVisible();
 
   const exportDownload = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Export CSV" }).first().click();
+  await page.locator("button:has-text('Export CSV')").first().click();
   expect((await exportDownload).suggestedFilename()).toContain(".csv");
 
   await expect(page.locator("table tbody tr").first()).toContainText("READY");
-  await expect(page.getByRole("link", { name: "Download" }).first()).toBeVisible();
+  await expect(page.locator("button:has-text('Download')").first()).toBeVisible();
 
   const jobCenterDownload = page.waitForEvent("download");
-  await page.getByRole("link", { name: "Download" }).first().click();
+  await page.locator("button:has-text('Download')").first().click();
   expect((await jobCenterDownload).suggestedFilename()).toContain(".csv");
 });

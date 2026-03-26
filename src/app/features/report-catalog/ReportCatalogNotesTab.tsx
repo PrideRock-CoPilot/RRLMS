@@ -1,3 +1,8 @@
+/**
+ * Breadcrumbs: src > app > features > report-catalog > report catalog notes tab
+ * Purpose: Render pinned and unpinned report notes without pushing note markup into the route page.
+ * Public contract: Exports the notes tab used by the report catalog editor.
+ */
 import type { FormEventHandler } from 'react';
 import { MessageSquare, Pin, Plus, Trash2, User } from 'lucide-react';
 
@@ -26,6 +31,7 @@ export function ReportCatalogNotesTab({
 
   return (
     <div className="rounded-lg bg-white p-6 shadow-sm">
+      {/* Section: note composer */}
       <h2 className="mb-4 text-lg font-bold text-gray-800">General Notes</h2>
       <form onSubmit={onAddNote} className="mb-6">
         <textarea
@@ -33,17 +39,18 @@ export function ReportCatalogNotesTab({
           onChange={(event) => onNewNoteChange(event.target.value)}
           placeholder="Add a note about this report configuration..."
           rows={3}
-          className="w-full rounded-md border border-gray-300 px-4 py-3 focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+          className="w-full rounded-md border border-gray-300 px-4 py-3 focus:border-[var(--ring)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
         />
         <button
           type="submit"
-          className="mt-2 flex items-center gap-2 rounded-md bg-[#2d8b5f] px-4 py-2 text-white hover:bg-[#3d9b6f]"
+          className="mt-2 flex items-center gap-2 rounded-md bg-[var(--primary)] px-4 py-2 text-white hover:bg-[color:var(--brand-header-start)]"
         >
           <Plus className="h-4 w-4" />
           Add Note
         </button>
       </form>
 
+      {/* Section: note list */}
       <div className="space-y-3">
         {sortedNotes.length === 0 ? (
           <div className="rounded-lg border-2 border-dashed border-gray-300 bg-gray-50 py-8 text-center">
@@ -76,6 +83,7 @@ export function ReportCatalogNotesTab({
                       note.is_pinned ? 'text-yellow-600' : 'text-gray-400'
                     } hover:text-yellow-700`}
                     title={note.is_pinned ? 'Unpin' : 'Pin'}
+                    aria-label={note.is_pinned ? 'Unpin' : 'Pin'}
                   >
                     <Pin className="h-4 w-4" />
                   </button>

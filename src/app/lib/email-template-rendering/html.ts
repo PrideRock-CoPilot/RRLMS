@@ -4,6 +4,7 @@
  * Public contract: Exports the HTML renderer used when downloading or sending email templates.
  */
 
+import { APP_BRAND, DEFAULT_EMAIL_BRAND_COLOR } from "../brand";
 import {
   escapeHtml,
   getSafeTemplateButtonUrl,
@@ -51,7 +52,9 @@ export function buildEmailTemplateHtml(
             styleString({
               display: "inline-block",
               padding: "12px 32px",
-              "background-color": String(styles.buttonColor || template.brandColor || "#2d8b5f"),
+              "background-color": String(
+                styles.buttonColor || template.brandColor || DEFAULT_EMAIL_BRAND_COLOR,
+              ),
               color: "#ffffff",
               "text-decoration": "none",
               "border-radius": "6px",
@@ -102,7 +105,7 @@ export function buildEmailTemplateHtml(
         <table width="600" cellpadding="0" cellspacing="0" style="background-color: #ffffff; border-radius: 8px;">
           ${
             safeLogoUrl
-              ? `<tr><td style="padding: 32px; text-align: center; border-bottom: 3px solid ${escapeHtml(template.brandColor || "#2d8b5f")};"><img src="${escapeHtml(safeLogoUrl)}" alt="Company Logo" style="max-width: 200px; height: auto;"/></td></tr>`
+              ? `<tr><td style="padding: 32px; text-align: center; border-bottom: 3px solid ${escapeHtml(template.brandColor || DEFAULT_EMAIL_BRAND_COLOR)};"><img src="${escapeHtml(safeLogoUrl)}" alt="Company Logo" style="max-width: 200px; height: auto;"/></td></tr>`
               : ""
           }
           <tr>
@@ -112,7 +115,7 @@ export function buildEmailTemplateHtml(
           </tr>
           <tr>
             <td style="padding: 24px; background-color: #f9fafb; border-top: 1px solid #e5e7eb; text-align: center; font-size: 12px; color: #6b7280;">
-              <p style="margin: 0;">This is an automated message from the Regulatory Reporting System.</p>
+              <p style="margin: 0;">${escapeHtml(APP_BRAND.emailFooterText)}</p>
               <p style="margin: 8px 0 0 0;">&copy; ${new Date().getFullYear()} All rights reserved.</p>
             </td>
           </tr>

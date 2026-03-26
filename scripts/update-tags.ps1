@@ -1,3 +1,8 @@
+<#
+Breadcrumbs: scripts > update-tags
+Purpose: Refresh the local ctags index for engineers navigating the repo.
+Public contract: Runs ctags against the repository root and writes the configured tags file.
+#>
 [CmdletBinding()]
 param(
     [string]$OutputPath = "tags"
@@ -5,6 +10,8 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
+
+# Section: ctags command discovery
 
 $ctagsCommand = Get-Command ctags -ErrorAction SilentlyContinue
 if (-not $ctagsCommand) {
@@ -22,6 +29,8 @@ if (-not $ctagsCommand) {
 if (-not $ctagsCommand) {
     throw "ctags is not installed or not available on PATH."
 }
+
+# Section: index generation
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $outputFile = Join-Path $repoRoot $OutputPath
@@ -43,5 +52,7 @@ $ctagsArguments = @(
 )
 
 & $ctagsCommand.Source @ctagsArguments
+
+# Section: completion
 
 Write-Host "Updated ctags index at $outputFile"

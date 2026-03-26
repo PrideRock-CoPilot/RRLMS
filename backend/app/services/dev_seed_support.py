@@ -48,6 +48,13 @@ def build_local_dev_admin_role_assignment_record(
 
 
 def load_report_query(file_name: str) -> str:
+    """Read a report SQL template from the report_queries folder.
+
+    These files are stored as display/documentation text in the
+    RRLMS_REPORT_SQL_QUERIES table. They are NEVER executed as SQL.
+    Named parameters use :param syntax so they cannot be accidentally
+    interpolated by Python .format().
+    """
     return (REPORT_QUERY_ROOT / file_name).read_text(encoding="utf-8").strip()
 
 

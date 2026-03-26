@@ -1,0 +1,1 @@
+The dashboard is the triage surface. It shows where approvals are waiting, where deadlines are tightening, and where the team should drill in next. The point is speed to the next decision, not forcing users to scan every queue manually.

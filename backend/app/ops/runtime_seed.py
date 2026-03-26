@@ -26,21 +26,39 @@ SEED_TABLE_MAP = {
     "role_assignments": tables.ROLE_ASSIGNMENTS,
     "access_requests": tables.ACCESS_REQUESTS,
     "user_agreements": tables.USER_AGREEMENTS,
+    "user_agreement_acceptance": tables.USER_AGREEMENT_ACCEPTANCE,
     "notification_rules": tables.NOTIFICATION_RULES,
+    "notification_events": tables.NOTIFICATION_EVENTS,
+    "notification_delivery_attempts": tables.NOTIFICATION_DELIVERY_ATTEMPTS,
     "email_templates": tables.EMAIL_TEMPLATES,
+    "adhoc_requests": tables.ADHOC_REQUESTS,
+    "report_change_requests": tables.REPORT_CHANGE_REQUESTS,
+    "correspondence": tables.CORRESPONDENCE,
     "report_definitions": tables.REPORT_DEFINITIONS,
     "report_layout_templates": tables.REPORT_LAYOUT_TEMPLATES,
     "report_sql_queries": tables.REPORT_SQL_QUERIES,
     "report_storage_links": tables.REPORT_STORAGE_LINKS,
     "report_notes": tables.REPORT_NOTES,
     "report_comments": tables.REPORT_COMMENTS,
+    "approval_policy_definitions": tables.APPROVAL_POLICY_DEFINITIONS,
     "submission_instances": tables.SUBMISSION_INSTANCES,
     "submission_tasks": tables.SUBMISSION_TASKS,
     "submission_artifacts": tables.SUBMISSION_ARTIFACTS,
+    "submission_attestations": tables.SUBMISSION_ATTESTATIONS,
+    "submission_evidence": tables.SUBMISSION_EVIDENCE,
+    "submission_external_events": tables.SUBMISSION_EXTERNAL_EVENTS,
+    "submission_corrective_actions": tables.SUBMISSION_CORRECTIVE_ACTIONS,
     "submission_approvals": tables.SUBMISSION_APPROVALS,
+    "submission_approval_groups": tables.SUBMISSION_APPROVAL_GROUPS,
+    "submission_approval_assignments": tables.SUBMISSION_APPROVAL_ASSIGNMENTS,
+    "submission_approval_actions": tables.SUBMISSION_APPROVAL_ACTIONS,
+    "review_link_tokens": tables.REVIEW_LINK_TOKENS,
+    "submission_actions": tables.SUBMISSION_ACTIONS,
     "submission_comments": tables.SUBMISSION_COMMENTS,
     "submission_activity": tables.SUBMISSION_ACTIVITY,
+    "audit_log": tables.AUDIT_LOG,
     "export_jobs": tables.EXPORT_JOBS,
+    "export_artifacts": tables.EXPORT_ARTIFACTS,
 }
 
 
@@ -58,14 +76,23 @@ def seed_local_runtime(repository) -> bool:
 
 def apply_seed_payload(repository, payload: dict[str, list[dict[str, object]]]) -> None:
     for payload_key, table_name in SEED_TABLE_MAP.items():
-        for record in payload.get(payload_key, []):
-            existing = repository._fetch_one_sql(
-                "shared/select_existing_id.sql",
-                [record["id"]],
+        records = payload.get(payload_key, [])
+        if not records:
+            continue
+        existing_ids = {
+            str(row.get("id") or "")
+            for row in repository._fetch_all_sql(
+                "shared/select_ids.sql",
                 table=repository.qualify(table_name),
+                column="id",
             )
-            if not existing:
-                repository._insert(table_name, record)
+        }
+        for record in records:
+            record_id = str(record.get("id") or "")
+            if record_id in existing_ids:
+                continue
+            repository._insert(table_name, record)
+            existing_ids.add(record_id)
 
 
 def ensure_local_dev_access_records(repository) -> None:

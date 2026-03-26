@@ -34,7 +34,7 @@ export function ReportsFiltersPanel({
           <h3 className="text-lg font-semibold text-gray-800">Filters</h3>
           <button
             onClick={onClearAll}
-            className="text-sm font-medium text-[#2d8b5f] hover:text-[#3d9b6f]"
+            className="text-sm font-medium text-[var(--primary)] hover:text-[color:var(--brand-header-start)]"
           >
             Clear All
           </button>
@@ -58,7 +58,7 @@ export function ReportsFiltersPanel({
             id="reports-date-range"
             value={filters.dateRange}
             onChange={(event) => onDateRangeChange(event.target.value)}
-            className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+            className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-[var(--ring)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
             title="Select date range"
           >
             {filterOptions.dateRanges.map((range) => (
@@ -81,7 +81,7 @@ export function ReportsFiltersPanel({
                     type="checkbox"
                     checked={filters[key].includes(value)}
                     onChange={() => onToggleFilter(key, value)}
-                    className="rounded border-gray-300 text-[#2d8b5f] focus:ring-[#2d8b5f]"
+                    className="rounded border-gray-300 text-[var(--primary)] focus:ring-[var(--ring)]"
                   />
                   <span className="ml-2 text-sm text-gray-700">{value}</span>
                 </label>
@@ -106,7 +106,7 @@ export function ReportsFiltersPanel({
                   {filters[key].map((item) => (
                     <span
                       key={item}
-                      className="rounded bg-[#2d8b5f] px-2 py-1 text-xs text-white"
+                      className="rounded bg-[var(--primary)] px-2 py-1 text-xs text-white"
                     >
                       {item}
                     </span>

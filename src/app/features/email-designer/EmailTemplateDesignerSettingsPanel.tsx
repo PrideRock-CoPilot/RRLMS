@@ -38,7 +38,8 @@ export function EmailTemplateDesignerSettingsPanel({
             type="text"
             value={subject}
             onChange={(event) => onSubjectChange(event.target.value)}
-            className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+            title="Email subject"
+            className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[var(--ring)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
           />
         </div>
 
@@ -51,6 +52,7 @@ export function EmailTemplateDesignerSettingsPanel({
             type="file"
             accept="image/*"
             onChange={onLogoUpload}
+            aria-label="Upload logo image"
             className="hidden"
           />
           {safeLogoUrl ? (
@@ -59,6 +61,7 @@ export function EmailTemplateDesignerSettingsPanel({
               <button
                 type="button"
                 onClick={onClearLogo}
+                aria-label="Clear logo"
                 className="rounded bg-red-600 p-1.5 text-white hover:bg-red-700"
               >
                 <Trash2 className="h-3 w-3" />
@@ -68,7 +71,7 @@ export function EmailTemplateDesignerSettingsPanel({
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="flex items-center gap-2 rounded-md border-2 border-dashed border-gray-300 px-3 py-2 text-xs text-gray-600 hover:border-[#2d8b5f] hover:text-[#2d8b5f]"
+              className="flex items-center gap-2 rounded-md border-2 border-dashed border-gray-300 px-3 py-2 text-xs text-gray-600 hover:border-[var(--ring)] hover:text-[var(--primary)]"
             >
               <Upload className="h-3 w-3" />
               Upload
@@ -85,13 +88,15 @@ export function EmailTemplateDesignerSettingsPanel({
               type="color"
               value={brandColor}
               onChange={(event) => onBrandColorChange(event.target.value)}
+              title="Brand color"
               className="h-10 w-10 rounded border border-gray-300"
             />
             <input
               type="text"
               value={brandColor}
               onChange={(event) => onBrandColorChange(event.target.value)}
-              className="flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+              title="Brand color hex value"
+              className="flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[var(--ring)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
             />
           </div>
         </div>

@@ -67,14 +67,9 @@ def list_approval_history(repository, *, user_token: str | None = None) -> list[
             table=repository.qualify(tables.SUBMISSION_INSTANCES),
         )
     }
-    runtime_assignments = [
-        assignment
-        for submission_id in submissions
-        for assignment in repository.list_submission_approval_assignments(
-            submission_id,
-            user_token=user_token,
-        )
-    ]
+    runtime_assignments = repository.list_active_submission_approval_assignments(
+        user_token=user_token,
+    )
     if runtime_assignments:
         return [
             {
@@ -116,10 +111,8 @@ def list_approval_history(repository, *, user_token: str | None = None) -> list[
 def get_analytics_summary(repository, *, user_token: str | None = None) -> dict[str, Any]:
     submissions = repository.list_submissions(user_token=user_token)
     completed = [item for item in submissions if item["status"] == "Completed"]
-    approvals = repository._fetch_all_sql(
-        "submissions/select_active_submission_approvals.sql",
+    approval_assignments = repository.list_active_submission_approval_assignments(
         user_token=user_token,
-        table=repository.qualify(tables.SUBMISSION_APPROVALS),
     )
     export_jobs = repository._fetch_all_sql(
         "analytics/select_active_export_jobs.sql",
@@ -140,14 +133,32 @@ def get_analytics_summary(repository, *, user_token: str | None = None) -> dict[
         "compliance": [
             {"label": "On-Time", "value": len([item for item in completed if item["days_until_due"] >= 0])},
             {"label": "Late", "value": len([item for item in completed if item["days_until_due"] < 0])},
-            {"label": "Rejections", "value": len([item for item in approvals if item["status"] == "Rejected"])},
+            {
+                "label": "Rejections",
+                "value": len(
+                    [
+                        item
+                        for item in approval_assignments
+                        if str(item.get("status") or "").strip().upper() == "DENIED"
+                    ]
+                ),
+            },
             {"label": "Resubmissions", "value": 0},
             {"label": "Sanctions Total", "value": 0},
         ],
         "risk": [
             {"label": "Overdue Submissions", "value": len([item for item in submissions if item["risk_level"] == "OVERDUE"])},
             {"label": "Overdue Tasks", "value": len([item for item in active_tasks if item["status"] not in {"COMPLETED", "CANCELLED"} and item["due_date"] < _date_only(utc_now_iso())])},
-            {"label": "Failed Decisions", "value": len([item for item in approvals if item["status"] == "Rejected"])},
+            {
+                "label": "Failed Decisions",
+                "value": len(
+                    [
+                        item
+                        for item in approval_assignments
+                        if str(item.get("status") or "").strip().upper() == "DENIED"
+                    ]
+                ),
+            },
             {"label": "Open Sanctions", "value": 0},
         ],
         "exportJobs": [

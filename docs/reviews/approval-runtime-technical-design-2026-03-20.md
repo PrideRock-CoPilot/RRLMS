@@ -20,6 +20,14 @@ Related planning artifacts:
 - `docs/reviews/end-to-end-reporting-gap-matrix-2026-03-20.md`
 - `docs/reviews/internal-workflow-automation-implementation-backlog-2026-03-20.md`
 
+## Implementation Update
+
+As of March 22, 2026, the live runtime cutover has started:
+
+- active submission detail, approval inbox, SLA, authorization, and analytics reads use native `approval_groups`, `approval_assignments`, and `approval_actions`
+- `approval_steps` is retired from active runtime APIs and frontend contracts
+- compatibility translation remains only for backfill and historical migration tooling, not for live submission reads
+
 ## Scope
 
 This document covers the approval runtime model only.
@@ -525,15 +533,9 @@ Recommended assignment read shape:
 
 ### Short-Term Compatibility
 
-Existing UI contracts can remain functional by projecting one flattened `approval_steps` list from the new runtime.
+Compatibility projections are now limited to backfill and historical migration tooling.
 
-Compatibility rules:
-
-- each active actionable assignment becomes one compatibility approval row
-- `step_order` comes from the parent approval group
-- `approver_name` and `approver_role` come from the assignment
-- `status` is mapped from assignment or group state
-- `is_current_step` is true when the parent group is current and the assignment is actionable
+Active UI contracts should consume native approval groups, assignments, and actions directly.
 
 ### Long-Term UI Target
 
@@ -584,6 +586,11 @@ If a valid authenticated user opens a link for an assignment they are not author
 - extend submission detail and pending approvals APIs with native runtime data
 - migrate frontend screens incrementally to group and assignment views
 
+Implementation status:
+
+- completed for active submission detail and approval inbox flows
+- active runtime responses no longer include `approval_steps`
+
 ### Phase 4: Action Endpoint Cutover
 
 - move UI writes from `decision` payloads to action payloads
@@ -593,6 +600,11 @@ If a valid authenticated user opens a link for an assignment they are not author
 
 - stop dual-writing once the UI and exports consume native runtime data
 - retire or freeze `RRLMS_SUBMISSION_APPROVALS` writes
+
+Implementation status:
+
+- active reads, authorization checks, SLA scans, and analytics now read native runtime assignments
+- legacy approval projections remain only outside live runtime flows
 
 ### Historical Data Strategy
 

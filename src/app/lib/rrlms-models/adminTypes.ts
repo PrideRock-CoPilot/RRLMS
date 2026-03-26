@@ -6,6 +6,8 @@
 
 import type { AccessRequestRecord, UserAgreementRecord } from './accessTypes';
 
+// Section: admin configuration types
+
 export type UserSummary = {
   id: string;
   name: string;
@@ -71,6 +73,9 @@ export type ApprovalPolicyRecord = {
   reminderDelayDays: number;
   reminderIntervalDays: number;
   escalationDelayDays: number;
+  reminderDelayUnit: string;
+  reminderIntervalUnit: string;
+  escalationDelayUnit: string;
   escalationTargets: Array<Record<string, string>>;
   defaultDelegateTargets: Array<Record<string, string>>;
   isActive: boolean;
@@ -121,6 +126,28 @@ export type RoleAssignmentRecord = {
   createdBy: string;
   createdAt: string;
   isActive: boolean;
+};
+
+export type ApprovalHistoryRecord = {
+  id: string;
+  submissionId: string;
+  reportName: string;
+  stepName: string;
+  approverName: string;
+  approverRole: string;
+  approvalStatus: 'Approved' | 'Rejected' | 'Pending';
+  comments: string;
+  approvedAt: string | null;
+  createdAt: string;
+};
+
+export type AuditEventRecord = {
+  timestamp: string;
+  entity: string;
+  action: string;
+  actor: string;
+  reason: string;
+  comments: string;
 };
 
 export type AdminConfigData = {

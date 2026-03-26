@@ -9,130 +9,101 @@ Describe the SPLASH README contract and maintenance guidance for this repository
 
 ## Overview
 
-Professional splash screen component for the Regulatory Reporting Lifecycle Management System (RRLMS). Displays on initial app load to provide brand presence and smooth loading experience.
+Unified startup screen for the Regulatory Reporting Lifecycle Management System (RRLMS). The splash performs all startup work (health check, access prefetch, dashboard prefetch) in one branded screen, replacing what was previously three separate loading states.
 
 ## Design Philosophy
 
 - **Enterprise-grade**: Clean, authoritative visual language appropriate for regulatory compliance software
-- **Brand-aligned**: Uses RRLMS green palette (`#2d8b5f`, `#1f6f4a`) from existing design system
-- **Performance-focused**: Lightweight, CSS-based animations with no external dependencies
+- **Brand-aligned**: Uses the AmeriHealth Caritas official palette from `brand.ts`
+- **Work-during-splash**: Startup tasks run in parallel behind the splash animation
 - **Accessible**: Respects motion preferences and provides clear status updates
 
 ## Features
 
+### Startup Tasks
+
+The splash accepts an array of `StartupTask` objects. Each task has a `phase` and a `run` function:
+
+1. **health** — Validates the backend database connection and schema (`/api/health`)
+2. **access** — Prefetches user identity and access policy (`/api/me/access`), pre-seeds the request cache
+3. **dashboard** — Prefetches dashboard data (`/api/dashboard`), pre-seeds the request cache
+
+The health check runs first (blocking). Access and dashboard run in parallel after health passes. Non-health failures are non-blocking — pages will retry on mount.
+
 ### Visual Elements
 
-1. **Logomark**: Custom SVG shield with lifecycle circular flow
-   - Shield symbolizes security and compliance
-   - Rotating circle represents continuous lifecycle management
-   - Checkmark indicates verification and approval workflows
-
-2. **Typography Hierarchy**:
-   - Bold RRLMS acronym (primary focus)
-   - Full system name (secondary context)
-   - Value proposition tagline: "Governance • Precision • Compliance"
-
-3. **Progress Feedback**:
-   - Animated progress bar with smooth gradient
-   - Contextual status messages that update as loading progresses
-   - Accelerating animation for snappier perceived performance
-
-4. **Subtle Branding**:
-   - Footer callout: "Medicaid & Exchange Reporting Excellence"
-   - Reinforces domain expertise
+1. **Brand Lockup**: Uses `BrandLockup` component with AmeriHealth Caritas identity
+2. **Progress Bar**: Reflects real task completion (not a timer)
+3. **Phase Checklist**: Shows checkmarks as each startup phase completes
+4. **Status Messages**: Contextual labels driven by the active phase
 
 ## Technical Implementation
 
 ### Component API
 
 ```typescript
+type StartupPhase = "health" | "access" | "dashboard";
+
+type StartupTask = {
+  phase: StartupPhase;
+  run: () => Promise<void>;
+};
+
 interface SplashProps {
-  duration?: number;      // Default: 2800ms
-  onComplete?: () => void; // Callback when splash finishes
+  tasks: StartupTask[];
+  onComplete: () => void;
+  onError: (phase: StartupPhase, error: unknown) => void;
 }
 ```
 
 ### Usage
 
-Already integrated in `src/app/App.tsx`:
+Integrated in `src/app/App.tsx`:
 
 ```typescript
-import Splash from './components/Splash';
-
-export default function App() {
-  const [showSplash, setShowSplash] = useState(true);
-
-  return (
-    <>
-      {showSplash && <Splash onComplete={() => setShowSplash(false)} />}
-      <RouterProvider router={router} />
-    </>
-  );
-}
+<Splash
+  tasks={startupTasks}
+  onComplete={handleSplashComplete}
+  onError={handleSplashError}
+/>
 ```
 
-### Timing & Animations
+### Cache Pre-seeding
 
-- **Total duration**: ~2.8 seconds (configurable)
-- **Progress stages**: 
-  - 0-30%: "Initializing compliance engine..."
-  - 30-60%: "Loading regulatory frameworks..."
-  - 60-90%: "Preparing workflow engine..."
+Access and dashboard data are written to the request cache during startup via `setReadCacheEntry()`. When `Layout` and `Dashboard` mount, `useTrackedCachedResource` finds the cache entry and renders immediately — no additional loading screen.
   - 90-100%: "Ready"
-- **Fade out**: 700ms smooth opacity transition
-- **Staggered entrance**: Elements fade in sequentially for professional feel
+### Timing
+
+- **Minimum display**: 1.2 seconds (for visual polish even when API is fast)
+- **Progress**: Driven by real task completion counts, not a fixed timer
+- **Fade out**: 500ms opacity transition after all tasks complete
 
 ### Z-Index
 
 Uses `z-[9999]` to ensure splash appears above all other content during initial load.
 
-## Customization Options
+## Customization
 
-### Adjust Duration
+### Add New Startup Task
 
-```typescript
-<Splash duration={3500} />  // Longer for slower connections
-<Splash duration={2000} />  // Faster for development
-```
+Add an entry to the `startupTasks` array in `App.tsx` with a new `StartupPhase` value and add matching label in `PHASE_LABELS` in `Splash.tsx`.
 
-### Modify Colors
+### Skip Splash (Development)
 
-Colors are defined inline to match the email designer green palette. To adjust:
-
-1. Update SVG gradient stops in `Splash.tsx`
-2. Modify text color: `style={{ color: '#2d8b5f' }}`
-3. Adjust progress bar gradient: `from-emerald-600 via-emerald-500 to-emerald-600`
-
-### Disable (Development)
-
-Comment out in `App.tsx` for rapid iteration:
-
-```typescript
-// {showSplash && <Splash onComplete={() => setShowSplash(false)} />}
-```
+Enable presentation mode via URL `?presentation=1` or localStorage to bypass the splash entirely.
 
 ## Maintenance Notes
 
 ### Alignment with AGENTS.md
 
-- ✅ Keeps component small and focused (single responsibility)
-- ✅ No business logic buried in UI (pure presentation)
-- ✅ Uses existing design tokens where possible
-- ✅ Self-contained with explicit props interface
-- ✅ No external animation libraries (minimizes dependencies)
-
-### Future Enhancements (if needed)
-
-- [ ] Add prefers-reduced-motion media query support
-- [ ] Integrate with actual app initialization events (vs fixed timer)
-- [ ] Dark mode variant (matches system preference)
-- [ ] Configurable logo/brand assets via props
-- [ ] Analytics tracking for load time monitoring
+- Keeps component small and focused (single responsibility)
+- No business logic buried in UI — tasks are injected from App.tsx
+- Uses brand tokens from `brand.ts`
+- Self-contained with explicit typed props interface
+- No external animation libraries
 
 ## File Location
 
 ```
 src/app/components/Splash.tsx
 ```
-
-Follows component organization pattern established in the project structure.

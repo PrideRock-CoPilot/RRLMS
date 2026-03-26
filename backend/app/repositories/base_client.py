@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
+from contextvars import ContextVar, Token
+from dataclasses import dataclass
 import sqlite3
 from typing import Any
 
@@ -11,9 +13,27 @@ from ..config import Settings
 from ..lib.databricks_runtime import resolve_app_databricks_credentials
 from ..lib.databricks_sql_gateway import DatabricksSqlConnectionSpec, DatabricksSqlGateway
 from .base_runtime import ensure_supported_databricks_connector
+from .base_client_sql_operations import DatabaseClientSqlOperationsMixin
 
 
-class DatabaseClient:
+@dataclass
+class _RequestConnectionScope:
+    connection: Any | None = None
+    spec: DatabricksSqlConnectionSpec | None = None
+    db_borrows: int = 0
+    depth: int = 0
+
+
+@dataclass(frozen=True)
+class RequestScopeHandle:
+    token: Token[_RequestConnectionScope | None] | None
+    scope: _RequestConnectionScope
+    nested: bool = False
+
+
+# Section: database connection lifecycle
+
+class DatabaseClient(DatabaseClientSqlOperationsMixin):
     def __init__(self, settings: Settings):
         self.settings = settings
         if settings.data_backend == "sqlite":
@@ -21,10 +41,21 @@ class DatabaseClient:
         self._databricks_gateway = DatabricksSqlGateway(
             idle_ttl_seconds=settings.databricks_sql_gateway_idle_ttl_seconds,
             max_idle_per_key=settings.databricks_sql_gateway_max_idle_per_key,
+            max_active_connections=settings.databricks_sql_gateway_max_active,
+            acquire_timeout_seconds=settings.databricks_sql_gateway_acquire_timeout_seconds,
+            slow_wait_threshold_ms=settings.slow_sql_gateway_wait_threshold_ms,
+        )
+        self._request_scope: ContextVar[_RequestConnectionScope | None] = ContextVar(
+            "rrlms_request_connection_scope",
+            default=None,
         )
 
     @contextmanager
     def connect(self, user_token: str | None = None):
+        scope = self._request_scope.get()
+        if scope is not None:
+            scope.db_borrows += 1
+
         if self.settings.data_backend == "sqlite":
             connection = sqlite3.connect(self.settings.sqlite_path)
             connection.row_factory = sqlite3.Row
@@ -42,6 +73,22 @@ class DatabaseClient:
             )
 
         ensure_supported_databricks_connector()
+        if scope is not None:
+            connection = self._request_connection(scope, user_token)
+            try:
+                yield connection
+                commit = getattr(connection, "commit", None)
+                if callable(commit):
+                    commit()
+            except Exception:
+                self._rollback_if_supported(connection)
+                if scope.connection is not None:
+                    self._databricks_gateway.discard(scope.connection)
+                    scope.connection = None
+                    scope.spec = None
+                raise
+            return
+
         with self._databricks_gateway.connection(self._databricks_connection_spec(user_token)) as connection:
             try:
                 yield connection
@@ -49,60 +96,49 @@ class DatabaseClient:
                 if callable(commit):
                     commit()
             except Exception:
-                rollback = getattr(connection, "rollback", None)
-                if callable(rollback):
-                    rollback()
+                self._rollback_if_supported(connection)
                 raise
 
     def close(self) -> None:
         self._databricks_gateway.close_all()
 
-    def execute(
-        self,
-        statement: str,
-        params: list[Any] | tuple[Any, ...] | None = None,
-        user_token: str | None = None,
-    ) -> None:
-        with self.connect(user_token) as connection:
-            cursor = connection.cursor()
-            try:
-                cursor.execute(statement, params or [])
-            finally:
-                cursor.close()
+    def start_request_scope(self) -> RequestScopeHandle:
+        existing_scope = self._request_scope.get()
+        if existing_scope is not None:
+            existing_scope.depth += 1
+            return RequestScopeHandle(token=None, scope=existing_scope, nested=True)
+        scope = _RequestConnectionScope()
+        token = self._request_scope.set(scope)
+        return RequestScopeHandle(token=token, scope=scope)
 
-    def fetch_one(
-        self,
-        statement: str,
-        params: list[Any] | tuple[Any, ...] | None = None,
-        user_token: str | None = None,
-    ) -> dict[str, Any] | None:
-        with self.connect(user_token) as connection:
-            cursor = connection.cursor()
-            try:
-                cursor.execute(statement, params or [])
-                row = cursor.fetchone()
-                if row is None:
-                    return None
-                return self._row_to_dict(row)
-            finally:
-                cursor.close()
+    def finish_request_scope(self, handle: RequestScopeHandle) -> dict[str, int]:
+        if handle.nested:
+            handle.scope.depth = max(0, handle.scope.depth - 1)
+            return {"db_borrows": handle.scope.db_borrows}
 
-    def fetch_all(
-        self,
-        statement: str,
-        params: list[Any] | tuple[Any, ...] | None = None,
-        user_token: str | None = None,
-    ) -> list[dict[str, Any]]:
-        with self.connect(user_token) as connection:
-            cursor = connection.cursor()
-            try:
-                cursor.execute(statement, params or [])
-                return [self._row_to_dict(row) for row in cursor.fetchall()]
-            finally:
-                cursor.close()
+        try:
+            if handle.scope.connection is not None and handle.scope.spec is not None:
+                self._databricks_gateway.release(handle.scope.spec, handle.scope.connection)
+                handle.scope.connection = None
+                handle.scope.spec = None
+            return {"db_borrows": handle.scope.db_borrows}
+        finally:
+            if handle.token is not None:
+                self._request_scope.reset(handle.token)
+
+    def runtime_metrics_snapshot(self) -> dict[str, Any]:
+        snapshot = self._databricks_gateway.snapshot()
+        snapshot.update(
+            {
+                "data_backend": self.settings.data_backend,
+                "sql_auth_mode": self.settings.sql_auth_mode,
+            }
+        )
+        return snapshot
 
     def _databricks_connection_spec(self, user_token: str | None) -> DatabricksSqlConnectionSpec:
-        if user_token:
+        effective_user_token = user_token if self.settings.sql_auth_mode == "user" else None
+        if effective_user_token:
             if not self.settings.databricks_host:
                 raise RuntimeError(
                     "Databricks user authorization requires the workspace host to be configured "
@@ -111,7 +147,7 @@ class DatabaseClient:
             return DatabricksSqlConnectionSpec(
                 host=self.settings.databricks_host,
                 http_path=self.settings.databricks_http_path or "",
-                access_token=user_token,
+                access_token=effective_user_token,
             )
 
         credentials = resolve_app_databricks_credentials(self.settings)
@@ -123,15 +159,35 @@ class DatabaseClient:
             client_secret=credentials.client_secret,
         )
 
+    def _request_connection(
+        self,
+        scope: _RequestConnectionScope,
+        user_token: str | None,
+    ) -> Any:
+        spec = self._databricks_connection_spec(user_token)
+        if scope.connection is None:
+            scope.spec = spec
+            scope.connection = self._databricks_gateway.acquire(spec)
+            return scope.connection
+        if scope.spec is None:
+            raise RuntimeError("Request-scoped SQL state is invalid: connection spec is missing.")
+        if scope.spec.cache_key != spec.cache_key:
+            raise RuntimeError(
+                "Request-scoped Databricks SQL reuse cannot switch auth identities within one request."
+            )
+        return scope.connection
+
     @staticmethod
-    def _row_to_dict(row: Any) -> dict[str, Any]:
-        if isinstance(row, sqlite3.Row):
-            return dict(row)
-        if hasattr(row, "asDict"):
-            return row.asDict()
-        if isinstance(row, dict):
-            return row
-        raise TypeError(f"Unsupported row type: {type(row)!r}")
+    def _rollback_if_supported(connection: Any) -> None:
+        rollback = getattr(connection, "rollback", None)
+        if not callable(rollback):
+            return
+        try:
+            rollback()
+        except Exception as error:
+            if "transactions are not supported on databricks" in str(error).lower():
+                return
+            raise
 
 
 __all__ = ["DatabaseClient"]

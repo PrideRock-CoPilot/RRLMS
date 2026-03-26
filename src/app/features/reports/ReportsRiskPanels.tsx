@@ -40,6 +40,9 @@ export function RiskMetricsPanel({ actions, data }: RiskMetricsPanelProps) {
   const highRiskItems = data
     .filter((item) => item.count > 0)
     .sort((left, right) => right.count - left.count);
+  const screenReaderSummary = highRiskItems.length === 0
+    ? "No current risk indicators are flagged."
+    : `Risk metrics: ${highRiskItems.map((item) => `${item.category} ${item.count}`).join(", ")}.`;
 
   return (
     <ReportPanelShell
@@ -47,15 +50,18 @@ export function RiskMetricsPanel({ actions, data }: RiskMetricsPanelProps) {
       description="Current risk indicators derived from live submission status"
       actions={actions}
     >
-      <ResponsiveContainer width="100%" height={400}>
-        <BarChart data={data} layout="vertical">
-          <CartesianGrid strokeDasharray="3 3" />
-          <XAxis type="number" />
-          <YAxis dataKey="category" type="category" width={170} />
-          <Tooltip />
-          <Bar dataKey="count" fill="#ef4444" />
-        </BarChart>
-      </ResponsiveContainer>
+      <p className="sr-only">{screenReaderSummary}</p>
+      <div aria-hidden="true">
+        <ResponsiveContainer width="100%" height={400}>
+          <BarChart data={data} layout="vertical">
+            <CartesianGrid strokeDasharray="3 3" />
+            <XAxis type="number" />
+            <YAxis dataKey="category" type="category" width={170} />
+            <Tooltip />
+            <Bar dataKey="count" fill="#ef4444" />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
       <div className="mt-6 rounded border border-red-200 bg-red-50 p-4">
         <h4 className="mb-3 flex items-center gap-2 font-semibold text-red-800">
           <AlertTriangle className="h-5 w-5" />
@@ -84,6 +90,10 @@ export function RegulatoryBodiesPanel({
     (sum, item) => sum + item.submissions,
     0,
   );
+  const topBody = [...data].sort((left, right) => right.submissions - left.submissions)[0] ?? null;
+  const screenReaderSummary = topBody
+    ? `Submissions by regulatory body. Total submissions ${totalSubmissions}. Highest volume ${topBody.name} with ${topBody.submissions} submissions. ${data.map((body) => `${body.name} ${body.submissions}`).join(", ")}.`
+    : "No regulatory body submission data is currently available.";
 
   return (
     <ReportPanelShell
@@ -91,19 +101,22 @@ export function RegulatoryBodiesPanel({
       description="Distribution of submissions across regulatory bodies"
       actions={actions}
     >
-      <ResponsiveContainer width="100%" height={400}>
-        <BarChart data={data}>
-          <CartesianGrid strokeDasharray="3 3" />
-          <XAxis dataKey="name" />
-          <YAxis />
-          <Tooltip />
-          <Bar dataKey="submissions" fill="#2d8b5f">
-            {data.map((entry) => (
-              <Cell key={entry.id} fill={entry.color} />
-            ))}
-          </Bar>
-        </BarChart>
-      </ResponsiveContainer>
+      <p className="sr-only">{screenReaderSummary}</p>
+      <div aria-hidden="true">
+        <ResponsiveContainer width="100%" height={400}>
+          <BarChart data={data}>
+            <CartesianGrid strokeDasharray="3 3" />
+            <XAxis dataKey="name" />
+            <YAxis />
+            <Tooltip />
+            <Bar dataKey="submissions" fill="var(--primary)">
+              {data.map((entry) => (
+                <Cell key={entry.id} fill={entry.color} />
+              ))}
+            </Bar>
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
       <div className="mt-6 rounded bg-gray-50 p-4">
         <h4 className="mb-3 font-semibold text-gray-800">
           Regulatory Body Breakdown

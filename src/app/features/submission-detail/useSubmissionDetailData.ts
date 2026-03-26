@@ -3,68 +3,61 @@
  * Purpose: Load the submission-detail payload and expose route-level fetch state.
  * Public contract: Exports the data-loading hook used by the submission-detail page hook.
  */
-import { useEffect, useState } from "react";
+import { useCallback, useEffect } from "react";
 
 import { fetchSubmissionDetail } from "../../lib/rrlmsApi";
 import type { SubmissionDetailData } from "../../lib/rrlmsModels";
+import { useTrackedCachedResource } from "../../lib/useTrackedCachedResource";
 
 // Section: submission-detail data loading
 
 export function useSubmissionDetailData(id: string | undefined) {
-  const [detail, setDetail] = useState<SubmissionDetailData | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [errorMessage, setErrorMessage] = useState("");
+  const loadDetail = useCallback(async () => {
+    if (!id) {
+      throw new Error("Submission ID is missing.");
+    }
+    return fetchSubmissionDetail(id);
+  }, [id]);
+  const resource = useTrackedCachedResource<SubmissionDetailData>({
+    cacheKey: `submission:detail:${id ?? "missing"}`,
+    scenario: "submission",
+    label: "Loading submission details...",
+    load: loadDetail,
+    enabled: Boolean(id),
+    deps: [id],
+  });
+  const setResourceData = resource.setData;
+  const setResourceErrorMessage = resource.setErrorMessage;
 
   useEffect(() => {
-    let isMounted = true;
-
-    async function loadDetail() {
-      if (!id) {
-        if (isMounted) {
-          setDetail(null);
-          setErrorMessage("Submission ID is missing.");
-          setIsLoading(false);
-        }
-        return;
-      }
-
-      if (isMounted) {
-        setIsLoading(true);
-      }
-
-      try {
-        const data = await fetchSubmissionDetail(id);
-        if (!isMounted) {
-          return;
-        }
-        setDetail(data);
-        setErrorMessage("");
-      } catch (error) {
-        if (isMounted) {
-          setErrorMessage(
-            error instanceof Error
-              ? error.message
-              : "Unable to load submission detail.",
-          );
-        }
-      } finally {
-        if (isMounted) {
-          setIsLoading(false);
-        }
-      }
+    if (id) {
+      return;
     }
+    setResourceData(undefined);
+    setResourceErrorMessage("Submission ID is missing.");
+  }, [id, setResourceData, setResourceErrorMessage]);
 
-    void loadDetail();
-    return () => {
-      isMounted = false;
-    };
-  }, [id]);
+  function setDetail(
+    value:
+      | SubmissionDetailData
+      | null
+      | ((current: SubmissionDetailData | null) => SubmissionDetailData | null),
+  ) {
+    setResourceData((current) => {
+      const currentValue = current ?? null;
+      if (typeof value === "function") {
+        return value(currentValue) ?? undefined;
+      }
+      return value ?? undefined;
+    });
+  }
 
   return {
-    detail,
+    detail: resource.data ?? null,
     setDetail,
-    isLoading,
-    errorMessage,
-    setErrorMessage,
+    isLoading: id ? resource.isLoading : false,
+    isRefreshing: resource.isRefreshing,
+    errorMessage: resource.errorMessage,
+    setErrorMessage: setResourceErrorMessage,
   };
 }

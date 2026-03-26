@@ -13,14 +13,13 @@ from ..schemas.requests import (
     SubmissionActionPayload,
     SubmissionApprovalActionPayload,
     SubmissionApprovalDelegatePayload,
-    SubmissionArtifactCreatePayload,
-    SubmissionCommentCreatePayload,
-    SubmissionTaskCreatePayload,
-    SubmissionTaskUpdatePayload,
 )
 from ..services.rrlms_service import RrlmsService
 from .route_context import RouteContext
+from .submission_mutation_routes import include_submission_mutation_routes
 
+
+# Section: submission query routes
 
 def include_submission_routes(router: APIRouter, service: RrlmsService, context: RouteContext) -> None:
     @router.get("/submissions")
@@ -68,82 +67,9 @@ def include_submission_routes(router: APIRouter, service: RrlmsService, context:
     def list_pending_approvals(request: Request) -> list[dict[str, Any]]:
         return service.list_pending_approvals(context.actor_with_role(request, ROLE_ANALYST))
 
-    @router.post("/submissions/{submission_id}/tasks")
-    def add_submission_task(
-        submission_id: str,
-        payload: SubmissionTaskCreatePayload,
-        request: Request,
-    ) -> dict[str, Any]:
-        detail = service.add_submission_task(
-            submission_id,
-            payload.model_dump(exclude_none=True),
-            context.actor_with_role(request, ROLE_ANALYST),
-        )
-        if not detail:
-            raise HTTPException(status_code=404, detail="Submission not found")
-        return detail
+    include_submission_mutation_routes(router, service, context)
 
-    @router.put("/submissions/{submission_id}/tasks/{task_id}")
-    def update_submission_task(
-        submission_id: str,
-        task_id: str,
-        payload: SubmissionTaskUpdatePayload,
-        request: Request,
-    ) -> dict[str, Any]:
-        detail = service.update_submission_task(
-            submission_id,
-            task_id,
-            payload.model_dump(exclude_none=True),
-            context.actor_with_role(request, ROLE_ANALYST),
-        )
-        if not detail:
-            raise HTTPException(status_code=404, detail="Task not found")
-        return detail
-
-    @router.post("/submissions/{submission_id}/artifacts")
-    def add_submission_artifact(
-        submission_id: str,
-        payload: SubmissionArtifactCreatePayload,
-        request: Request,
-    ) -> dict[str, Any]:
-        detail = service.add_submission_artifact(
-            submission_id,
-            payload.model_dump(exclude_none=True),
-            context.actor_with_role(request, ROLE_ANALYST),
-        )
-        if not detail:
-            raise HTTPException(status_code=404, detail="Submission not found")
-        return detail
-
-    @router.put("/submissions/{submission_id}/artifacts/{artifact_id}/archive")
-    def archive_submission_artifact(
-        submission_id: str,
-        artifact_id: str,
-        request: Request,
-    ) -> dict[str, Any]:
-        detail = service.archive_submission_artifact(
-            submission_id,
-            artifact_id,
-            context.actor_with_role(request, ROLE_ANALYST),
-        )
-        if not detail:
-            raise HTTPException(status_code=404, detail="Artifact not found")
-        return detail
-
-    @router.post("/submissions/{submission_id}/comments")
-    def add_submission_comment(
-        submission_id: str,
-        payload: SubmissionCommentCreatePayload,
-        request: Request,
-    ) -> dict[str, Any]:
-        detail = service.add_submission_comment(
-            submission_id,
-            payload.model_dump(exclude_none=True),
-            context.actor_with_role(request, ROLE_ANALYST),
-        )
-        if not detail:
-            raise HTTPException(status_code=404, detail="Submission not found")
-        return detail
+    # Section: approval action routes
 
     @router.get("/submissions/{submission_id}/approvals/{assignment_id}/history")
     def get_approval_assignment_history(
@@ -230,6 +156,8 @@ def include_submission_routes(router: APIRouter, service: RrlmsService, context:
             raise HTTPException(status_code=404, detail="Approval assignment not found")
         background_tasks.add_task(service.dispatch_pending_notifications)
         return detail
+
+    # Section: submission lifecycle routes
 
     @router.post("/submissions/{submission_id}/actions")
     def apply_submission_action(

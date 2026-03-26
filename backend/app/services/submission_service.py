@@ -9,8 +9,16 @@ from ..lib.auth import ActorContext
 from ..repositories.rrlms_repository import RrlmsRepository
 from .authorization_service import AuthorizationService
 from .notification_service import NotificationService
-from .submission_service_approvals import apply_approval_action
 from .submission_service_lifecycle import apply_submission_action
+from .submission_service_governance import (
+    add_submission_attestation,
+    add_submission_corrective_action,
+    add_submission_evidence,
+    add_submission_external_event,
+    run_governance_scan,
+    update_submission_attestation,
+    update_submission_corrective_action,
+)
 from .submission_service_packages import (
     build_submission_packages,
     enrich_submission_detail,
@@ -89,20 +97,44 @@ class SubmissionService:
     def start_submission(self, report_id: str, payload: dict[str, Any], actor: ActorContext) -> dict[str, Any] | None:
         return start_submission(self, report_id, payload, actor)
 
-    def apply_approval_action(
-        self,
-        submission_id: str,
-        approval_id: str,
-        payload: dict[str, Any],
-        actor: ActorContext,
-    ) -> dict[str, Any] | None:
-        return apply_approval_action(self, submission_id, approval_id, payload, actor)
-
     def apply_submission_action(self, submission_id: str, payload: dict[str, Any], actor: ActorContext) -> dict[str, Any] | None:
         return apply_submission_action(self, submission_id, payload, actor)
 
     def run_sla_scan(self, actor: ActorContext) -> dict[str, int]:
         return run_sla_scan(self, actor)
+
+    def add_submission_attestation(self, submission_id: str, payload: dict[str, Any], actor: ActorContext) -> dict[str, Any] | None:
+        return add_submission_attestation(self, submission_id, payload, actor)
+
+    def update_submission_attestation(
+        self,
+        submission_id: str,
+        attestation_id: str,
+        payload: dict[str, Any],
+        actor: ActorContext,
+    ) -> dict[str, Any] | None:
+        return update_submission_attestation(self, submission_id, attestation_id, payload, actor)
+
+    def add_submission_external_event(self, submission_id: str, payload: dict[str, Any], actor: ActorContext) -> dict[str, Any] | None:
+        return add_submission_external_event(self, submission_id, payload, actor)
+
+    def add_submission_evidence(self, submission_id: str, payload: dict[str, Any], actor: ActorContext) -> dict[str, Any] | None:
+        return add_submission_evidence(self, submission_id, payload, actor)
+
+    def add_submission_corrective_action(self, submission_id: str, payload: dict[str, Any], actor: ActorContext) -> dict[str, Any] | None:
+        return add_submission_corrective_action(self, submission_id, payload, actor)
+
+    def update_submission_corrective_action(
+        self,
+        submission_id: str,
+        corrective_action_id: str,
+        payload: dict[str, Any],
+        actor: ActorContext,
+    ) -> dict[str, Any] | None:
+        return update_submission_corrective_action(self, submission_id, corrective_action_id, payload, actor)
+
+    def run_governance_scan(self, actor: ActorContext) -> dict[str, int]:
+        return run_governance_scan(self, actor)
 
     def _create_resubmission(self, submission: dict[str, Any], payload: dict[str, Any], actor: ActorContext) -> dict[str, Any] | None:
         return create_resubmission(self, submission, payload, actor)

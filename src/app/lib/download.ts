@@ -4,6 +4,7 @@
  * Public contract: Exports the module surface used by adjacent features and callers.
  */
 import { ApiRequestError } from "./api";
+import { runTrackedActivity } from "./activityStore";
 
 function formatDownloadError(detail: unknown, fallback: string) {
   if (typeof detail === "string" && detail.trim()) {
@@ -28,9 +29,18 @@ function extractDownloadFilename(path: string, contentDisposition: string | null
 }
 
 export async function triggerUrlDownload(path: string) {
-  const response = await fetch(path, {
-    credentials: "same-origin",
-  });
+  const response = await runTrackedActivity(
+    {
+      kind: "download",
+      scenario: "download",
+      label: "Preparing export download...",
+      cacheKey: path,
+    },
+    () =>
+      fetch(path, {
+        credentials: "same-origin",
+      }),
+  );
 
   if (!response.ok) {
     let message = `Request failed with status ${response.status}`;

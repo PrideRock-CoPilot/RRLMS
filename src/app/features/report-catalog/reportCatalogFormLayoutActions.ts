@@ -9,9 +9,13 @@ import type {
   LayoutTemplate,
 } from "./reportCatalogFormModels";
 
-function buildLayoutId(prefix: string): string {
-  return `${prefix}-${Date.now()}`;
+// Section: shared layout identifiers
+
+export function buildLayoutId(prefix: string): string {
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
+
+// Section: template-level actions
 
 export function cloneLayoutTemplate(
   template: LayoutTemplate,
@@ -77,6 +81,8 @@ export function setActiveLayoutTemplate(
   }));
 }
 
+// Section: section-level actions
+
 export function addLayoutSection(template: LayoutTemplate): LayoutTemplate {
   const newSection: LayoutSection = {
     id: buildLayoutId("SEC"),
@@ -107,6 +113,8 @@ export function removeLayoutSection(
     sections: template.sections.filter((_, index) => index !== sectionIndex),
   };
 }
+
+// Section: column-level actions
 
 export function addLayoutColumn(
   template: LayoutTemplate,

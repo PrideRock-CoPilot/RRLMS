@@ -1,3 +1,8 @@
+/**
+ * Breadcrumbs: src > app > features > report-catalog > report catalog sql tab
+ * Purpose: Render SQL version authoring and activation history for report definitions.
+ * Public contract: Exports the SQL tab used by the report catalog editor route.
+ */
 import { CheckSquare, Database, GitCommit } from 'lucide-react';
 
 import type { SQLQuery } from './reportCatalogFormModels';
@@ -27,6 +32,7 @@ export function ReportCatalogSqlTab({
 }: ReportCatalogSqlTabProps) {
   return (
     <div className="space-y-6">
+      {/* Section: query editor */}
       <div className="rounded-lg bg-white p-6 shadow-sm">
         <div className="mb-6 flex items-start gap-3 rounded-lg border border-blue-200 bg-blue-50 p-4">
           <Database className="mt-0.5 h-5 w-5 text-blue-600" />
@@ -49,7 +55,7 @@ export function ReportCatalogSqlTab({
               value={newSQLVersion}
               onChange={(event) => onNewSQLVersionChange(event.target.value)}
               placeholder="v2.0.0"
-              className="w-full rounded-md border border-gray-300 px-4 py-2.5 focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+              className="w-full rounded-md border border-gray-300 px-4 py-2.5 focus:border-[var(--ring)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
             />
           </div>
           <div>
@@ -61,7 +67,7 @@ export function ReportCatalogSqlTab({
               value={newSQLChangeDesc}
               onChange={(event) => onNewSQLChangeDescChange(event.target.value)}
               placeholder="Describe what changed..."
-              className="w-full rounded-md border border-gray-300 px-4 py-2.5 focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+              className="w-full rounded-md border border-gray-300 px-4 py-2.5 focus:border-[var(--ring)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
             />
           </div>
           <div className="col-span-2">
@@ -74,30 +80,31 @@ export function ReportCatalogSqlTab({
               rows={12}
               placeholder="SELECT member_id, enrollment_date, plan_type, status
 FROM enrollment
-WHERE period = '{PERIOD}'
-  AND state = '{STATE}'
+WHERE period = :period
+  AND state = :state
 ORDER BY enrollment_date DESC"
-              className="w-full rounded-md border border-gray-300 px-4 py-3 font-mono text-sm focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+              className="w-full rounded-md border border-gray-300 px-4 py-3 font-mono text-sm focus:border-[var(--ring)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
             />
             <p className="mt-2 text-xs text-gray-500">
-              Use placeholders: <code className="rounded bg-gray-100 px-1.5 py-0.5">{'{{PERIOD}}'}</code>,{' '}
-              <code className="rounded bg-gray-100 px-1.5 py-0.5">{'{{STATE}}'}</code>,{' '}
-              <code className="rounded bg-gray-100 px-1.5 py-0.5">{'{{PAYOR}}'}</code>,{' '}
-              <code className="rounded bg-gray-100 px-1.5 py-0.5">{'{{YEAR}}'}</code>,{' '}
-              <code className="rounded bg-gray-100 px-1.5 py-0.5">{'{{QUARTER}}'}</code>
+              Use named parameters: <code className="rounded bg-gray-100 px-1.5 py-0.5">{':period'}</code>,{' '}
+              <code className="rounded bg-gray-100 px-1.5 py-0.5">{':state'}</code>,{' '}
+              <code className="rounded bg-gray-100 px-1.5 py-0.5">{':payor'}</code>,{' '}
+              <code className="rounded bg-gray-100 px-1.5 py-0.5">{':year'}</code>,{' '}
+              <code className="rounded bg-gray-100 px-1.5 py-0.5">{':quarter'}</code>
             </p>
           </div>
         </div>
         <button
           type="button"
           onClick={onAddSQLQuery}
-          className="flex items-center gap-2 rounded-md bg-[#2d8b5f] px-6 py-2.5 text-white hover:bg-[#3d9b6f]"
+          className="flex items-center gap-2 rounded-md bg-[var(--primary)] px-6 py-2.5 text-white hover:bg-[color:var(--brand-header-start)]"
         >
           <GitCommit className="h-4 w-4" />
           Commit New Query Version
         </button>
       </div>
 
+      {/* Section: query history */}
       <div className="rounded-lg bg-white p-6 shadow-sm">
         <h3 className="mb-4 text-lg font-bold text-gray-800">Query Version History</h3>
         {sqlQueries.length === 0 ? (
@@ -133,7 +140,7 @@ ORDER BY enrollment_date DESC"
                     <button
                       type="button"
                       onClick={() => onActivateSQLQuery(query.id)}
-                      className="rounded-md bg-green-600 px-3 py-1.5 text-sm text-white hover:bg-green-700"
+                      className="rounded-md bg-[var(--primary)] px-3 py-1.5 text-sm text-white hover:bg-[color:var(--brand-header-start)]"
                     >
                       Set Active
                     </button>

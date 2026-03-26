@@ -34,7 +34,7 @@ export function AdminConfigSlaTab({
             onChange={(event) =>
               onSlaFormChange({ ...slaForm, code: event.target.value })
             }
-            className="rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+            className="rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
           />
           <input
             type="text"
@@ -43,7 +43,7 @@ export function AdminConfigSlaTab({
             onChange={(event) =>
               onSlaFormChange({ ...slaForm, name: event.target.value })
             }
-            className="rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+            className="rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
           />
           <input
             type="text"
@@ -52,7 +52,7 @@ export function AdminConfigSlaTab({
             onChange={(event) =>
               onSlaFormChange({ ...slaForm, description: event.target.value })
             }
-            className="rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+            className="rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
           />
           <input
             type="number"
@@ -61,7 +61,7 @@ export function AdminConfigSlaTab({
             onChange={(event) =>
               onSlaFormChange({ ...slaForm, review_days: event.target.value })
             }
-            className="rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+            className="rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
           />
           <input
             type="number"
@@ -73,12 +73,12 @@ export function AdminConfigSlaTab({
                 submission_days: event.target.value,
               })
             }
-            className="rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+            className="rounded border border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
           />
         </div>
         <button
           onClick={() => void onCreate()}
-          className="rounded bg-[#2d8b5f] px-4 py-2 text-white hover:bg-[#3d9b6f]"
+          className="rounded bg-[var(--primary)] px-4 py-2 text-white hover:bg-[color:var(--brand-header-start)]"
         >
           Create SLA Profile
         </button>

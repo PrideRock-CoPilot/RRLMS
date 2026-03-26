@@ -1,3 +1,7 @@
+-- Breadcrumbs: backend > app > sql > queries > approval runtime > select open approval assignments
+-- Purpose: List active approval assignments that still require runtime attention.
+-- Public contract: Returns active pending-style approval assignments ordered by due date and creation time.
+
 SELECT
     id,
     group_id,

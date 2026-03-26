@@ -1,9 +1,4 @@
--- Breadcrumbs: backend > app > sql > ddl > create all tables
--- Purpose: Define the create all tables DDL owned by the RRLMS persistence layer.
--- Public contract: Provides the schema statement source consumed by the bootstrap and generation flows.
 -- RRLMS full schema creation script
--- Section: query body
-
 -- Generated from backend/app/sql/bootstrap.py.
 -- Refresh with:
 --   python scripts/generate_schema_sql.py --catalog main --schema rrlms
@@ -69,6 +64,67 @@ CREATE TABLE IF NOT EXISTS main.rrlms.RRLMS_ROLE_SCOPES (
     updated_at STRING NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS main.rrlms.RRLMS_ROLE_ASSIGNMENTS (
+    id STRING PRIMARY KEY,
+    assignment_type STRING NOT NULL,
+    principal_identifier STRING NOT NULL,
+    role_name STRING NOT NULL,
+    effective_from STRING NOT NULL,
+    effective_until STRING,
+    reason STRING,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at STRING NOT NULL,
+    updated_at STRING NOT NULL,
+    created_by STRING NOT NULL,
+    updated_by STRING NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS main.rrlms.RRLMS_ACCESS_REQUESTS (
+    id STRING PRIMARY KEY,
+    requester_email STRING NOT NULL,
+    requester_name STRING NOT NULL,
+    requested_role STRING,
+    business_justification STRING NOT NULL,
+    manager_email STRING,
+    request_status STRING NOT NULL,
+    submitted_at STRING NOT NULL,
+    reviewed_at STRING,
+    reviewed_by STRING,
+    reviewer_comments STRING,
+    approved_role STRING,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at STRING NOT NULL,
+    updated_at STRING NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS main.rrlms.RRLMS_USER_AGREEMENTS (
+    id STRING PRIMARY KEY,
+    agreement_type STRING NOT NULL,
+    title STRING NOT NULL,
+    content STRING NOT NULL,
+    version STRING NOT NULL,
+    effective_from STRING NOT NULL,
+    effective_until STRING,
+    requires_acceptance INTEGER NOT NULL DEFAULT 1,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at STRING NOT NULL,
+    updated_at STRING NOT NULL,
+    created_by STRING NOT NULL,
+    updated_by STRING NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS main.rrlms.RRLMS_USER_AGREEMENT_ACCEPTANCE (
+    id STRING PRIMARY KEY,
+    user_email STRING NOT NULL,
+    agreement_id STRING NOT NULL,
+    agreement_version STRING NOT NULL,
+    accepted_at STRING NOT NULL,
+    ip_address STRING,
+    user_agent STRING,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at STRING NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS main.rrlms.RRLMS_NOTIFICATION_RULES (
     id STRING PRIMARY KEY,
     code STRING NOT NULL,
@@ -112,6 +168,79 @@ CREATE TABLE IF NOT EXISTS main.rrlms.RRLMS_EMAIL_TEMPLATES (
     created_by STRING NOT NULL,
     created_at STRING NOT NULL,
     updated_at STRING NOT NULL,
+    is_active INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS main.rrlms.RRLMS_ADHOC_REQUESTS (
+    id STRING PRIMARY KEY,
+    business_id STRING NOT NULL,
+    request_type STRING NOT NULL,
+    source STRING NOT NULL,
+    origin_channel STRING,
+    requester_name STRING,
+    requester_email STRING,
+    state_contact_name STRING,
+    state_contact_email STRING,
+    related_report_id STRING,
+    related_report_name STRING,
+    impacted_staff_json STRING NOT NULL,
+    due_date STRING,
+    request_detail STRING NOT NULL,
+    status STRING NOT NULL,
+    resolution_summary STRING,
+    submit_elsewhere INTEGER NOT NULL DEFAULT 0,
+    owner_name STRING,
+    created_at STRING NOT NULL,
+    created_by STRING NOT NULL,
+    updated_at STRING NOT NULL,
+    updated_by STRING NOT NULL,
+    closed_at STRING,
+    is_active INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS main.rrlms.RRLMS_REPORT_CHANGE_REQUESTS (
+    id STRING PRIMARY KEY,
+    business_id STRING NOT NULL,
+    request_kind STRING NOT NULL,
+    source STRING NOT NULL,
+    origin_channel STRING,
+    requester_name STRING,
+    requester_email STRING,
+    state_contact_name STRING,
+    state_contact_email STRING,
+    target_report_id STRING,
+    target_report_name STRING,
+    due_date STRING,
+    requested_changes_summary STRING NOT NULL,
+    status STRING NOT NULL,
+    implementation_outcome STRING,
+    implemented_report_id STRING,
+    owner_name STRING,
+    created_at STRING NOT NULL,
+    created_by STRING NOT NULL,
+    updated_at STRING NOT NULL,
+    updated_by STRING NOT NULL,
+    closed_at STRING,
+    is_active INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS main.rrlms.RRLMS_CORRESPONDENCE (
+    id STRING PRIMARY KEY,
+    parent_entity_type STRING NOT NULL,
+    parent_entity_id STRING NOT NULL,
+    direction STRING NOT NULL,
+    channel STRING NOT NULL,
+    occurred_at STRING NOT NULL,
+    participants_json STRING NOT NULL,
+    subject STRING NOT NULL,
+    summary STRING NOT NULL,
+    external_message_id STRING,
+    external_thread_id STRING,
+    evidence_url STRING,
+    created_at STRING NOT NULL,
+    created_by STRING NOT NULL,
+    updated_at STRING NOT NULL,
+    updated_by STRING NOT NULL,
     is_active INTEGER NOT NULL DEFAULT 1
 );
 
@@ -263,21 +392,6 @@ CREATE TABLE IF NOT EXISTS main.rrlms.RRLMS_SUBMISSION_ARTIFACTS (
     is_active INTEGER NOT NULL DEFAULT 1
 );
 
-CREATE TABLE IF NOT EXISTS main.rrlms.RRLMS_SUBMISSION_APPROVALS (
-    id STRING PRIMARY KEY,
-    submission_id STRING NOT NULL,
-    step_order INTEGER NOT NULL,
-    step_name STRING NOT NULL,
-    approver_name STRING NOT NULL,
-    approver_role STRING NOT NULL,
-    status STRING NOT NULL,
-    approved_at STRING,
-    comments STRING,
-    sla_days INTEGER,
-    is_required INTEGER NOT NULL DEFAULT 1,
-    is_active INTEGER NOT NULL DEFAULT 1
-);
-
 CREATE TABLE IF NOT EXISTS main.rrlms.RRLMS_SUBMISSION_ACTIONS (
     id STRING PRIMARY KEY,
     submission_id STRING NOT NULL,
@@ -308,6 +422,216 @@ CREATE TABLE IF NOT EXISTS main.rrlms.RRLMS_SUBMISSION_ACTIVITY (
     actor STRING NOT NULL,
     timestamp STRING NOT NULL,
     details STRING NOT NULL,
+    is_active INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS main.rrlms.RRLMS_SUBMISSION_ATTESTATIONS (
+    id STRING PRIMARY KEY,
+    submission_id STRING NOT NULL,
+    attestation_type STRING NOT NULL,
+    requested_role STRING,
+    requested_from STRING,
+    due_at STRING,
+    status STRING NOT NULL,
+    comments STRING,
+    responded_at STRING,
+    bypass_reason STRING,
+    created_at STRING NOT NULL,
+    created_by STRING NOT NULL,
+    updated_at STRING NOT NULL,
+    updated_by STRING NOT NULL,
+    is_active INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS main.rrlms.RRLMS_SUBMISSION_EXTERNAL_EVENTS (
+    id STRING PRIMARY KEY,
+    submission_id STRING NOT NULL,
+    stage STRING NOT NULL,
+    event_date STRING NOT NULL,
+    summary STRING NOT NULL,
+    metadata_json STRING NOT NULL,
+    created_at STRING NOT NULL,
+    created_by STRING NOT NULL,
+    is_active INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS main.rrlms.RRLMS_SUBMISSION_EVIDENCE (
+    id STRING PRIMARY KEY,
+    submission_id STRING NOT NULL,
+    external_event_id STRING,
+    evidence_type STRING NOT NULL,
+    storage_provider STRING NOT NULL,
+    reference_url STRING NOT NULL,
+    checksum_hash STRING,
+    captured_at STRING NOT NULL,
+    captured_by STRING NOT NULL,
+    retention_until STRING,
+    description STRING,
+    created_at STRING NOT NULL,
+    created_by STRING NOT NULL,
+    updated_at STRING NOT NULL,
+    updated_by STRING NOT NULL,
+    is_active INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS main.rrlms.RRLMS_SUBMISSION_CORRECTIVE_ACTIONS (
+    id STRING PRIMARY KEY,
+    submission_id STRING NOT NULL,
+    external_event_id STRING,
+    issue_source STRING NOT NULL,
+    issue_identified_at STRING NOT NULL,
+    resubmission_reason STRING NOT NULL,
+    resubmission_due_date STRING,
+    corrective_action_summary STRING NOT NULL,
+    resolution_summary STRING,
+    closed_at STRING,
+    created_at STRING NOT NULL,
+    created_by STRING NOT NULL,
+    updated_at STRING NOT NULL,
+    updated_by STRING NOT NULL,
+    is_active INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS main.rrlms.RRLMS_APPROVAL_POLICY_DEFINITIONS (
+    id STRING PRIMARY KEY,
+    code STRING NOT NULL,
+    name STRING NOT NULL,
+    description STRING,
+    approval_mode STRING NOT NULL,
+    any_activation_strategy STRING NOT NULL,
+    minimum_approvals INTEGER NOT NULL,
+    reminder_delay_days INTEGER NOT NULL,
+    reminder_interval_days INTEGER NOT NULL,
+    escalation_delay_days INTEGER NOT NULL,
+    reminder_delay_unit STRING NOT NULL DEFAULT 'BUSINESS_DAYS',
+    reminder_interval_unit STRING NOT NULL DEFAULT 'BUSINESS_DAYS',
+    escalation_delay_unit STRING NOT NULL DEFAULT 'BUSINESS_DAYS',
+    escalation_targets_json STRING NOT NULL,
+    default_delegate_targets_json STRING NOT NULL,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at STRING NOT NULL,
+    created_by STRING NOT NULL,
+    updated_at STRING NOT NULL,
+    updated_by STRING NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS main.rrlms.RRLMS_SUBMISSION_APPROVALS (
+    id STRING PRIMARY KEY,
+    submission_id STRING NOT NULL,
+    step_order INTEGER NOT NULL,
+    step_name STRING NOT NULL,
+    approver_name STRING NOT NULL,
+    approver_role STRING NOT NULL,
+    status STRING NOT NULL,
+    approved_at STRING,
+    comments STRING,
+    sla_days INTEGER,
+    is_required INTEGER NOT NULL DEFAULT 1,
+    is_active INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS main.rrlms.RRLMS_SUBMISSION_APPROVAL_GROUPS (
+    id STRING PRIMARY KEY,
+    submission_id STRING NOT NULL,
+    workflow_step_order INTEGER NOT NULL,
+    workflow_step_name STRING NOT NULL,
+    group_key STRING NOT NULL,
+    group_label STRING NOT NULL,
+    approval_policy_id STRING NOT NULL,
+    approval_mode STRING NOT NULL,
+    any_activation_strategy STRING NOT NULL,
+    minimum_approvals INTEGER NOT NULL,
+    status STRING NOT NULL,
+    due_at STRING,
+    activated_at STRING,
+    resolved_at STRING,
+    resolved_action STRING,
+    escalation_targets_json STRING NOT NULL,
+    metadata_json STRING NOT NULL,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at STRING NOT NULL,
+    created_by STRING NOT NULL,
+    updated_at STRING NOT NULL,
+    updated_by STRING NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS main.rrlms.RRLMS_SUBMISSION_APPROVAL_ASSIGNMENTS (
+    id STRING PRIMARY KEY,
+    group_id STRING NOT NULL,
+    submission_id STRING NOT NULL,
+    workflow_step_order INTEGER NOT NULL,
+    workflow_step_name STRING NOT NULL,
+    assignment_order INTEGER NOT NULL,
+    assignee_name STRING NOT NULL,
+    assignee_email STRING,
+    assignee_role STRING NOT NULL,
+    assignee_type STRING NOT NULL,
+    assignment_target_json STRING NOT NULL,
+    is_primary INTEGER NOT NULL DEFAULT 0,
+    status STRING NOT NULL,
+    due_at STRING,
+    activated_at STRING,
+    resolved_at STRING,
+    resolved_action STRING,
+    resolved_comments STRING,
+    reminder_count INTEGER NOT NULL DEFAULT 0,
+    last_reminded_at STRING,
+    escalated_at STRING,
+    escalated_to_json STRING NOT NULL,
+    delegated_from_assignment_id STRING,
+    delegate_targets_json STRING NOT NULL,
+    review_template_id STRING,
+    review_link_token_id STRING,
+    metadata_json STRING NOT NULL,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at STRING NOT NULL,
+    created_by STRING NOT NULL,
+    updated_at STRING NOT NULL,
+    updated_by STRING NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS main.rrlms.RRLMS_SUBMISSION_APPROVAL_ACTIONS (
+    id STRING PRIMARY KEY,
+    submission_id STRING NOT NULL,
+    group_id STRING NOT NULL,
+    assignment_id STRING NOT NULL,
+    action_type STRING NOT NULL,
+    actor_id STRING NOT NULL,
+    actor_name STRING NOT NULL,
+    actor_email STRING NOT NULL,
+    actor_role STRING NOT NULL,
+    comments STRING,
+    metadata_json STRING NOT NULL,
+    created_at STRING NOT NULL,
+    is_active INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS main.rrlms.RRLMS_REVIEW_LINK_TOKENS (
+    id STRING PRIMARY KEY,
+    approval_assignment_id STRING NOT NULL,
+    token_hash STRING NOT NULL,
+    expires_at STRING NOT NULL,
+    revoked_at STRING,
+    consumed_at STRING,
+    last_validated_at STRING,
+    validation_failure_count INTEGER NOT NULL DEFAULT 0,
+    created_at STRING NOT NULL,
+    created_by STRING NOT NULL,
+    context_path STRING NOT NULL,
+    is_active INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS main.rrlms.RRLMS_NOTIFICATION_DELIVERY_ATTEMPTS (
+    id STRING PRIMARY KEY,
+    notification_event_id STRING NOT NULL,
+    provider STRING NOT NULL,
+    channel STRING NOT NULL,
+    status STRING NOT NULL,
+    attempt_number INTEGER NOT NULL,
+    provider_message_id STRING,
+    error_message STRING,
+    created_at STRING NOT NULL,
+    completed_at STRING,
     is_active INTEGER NOT NULL DEFAULT 1
 );
 

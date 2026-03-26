@@ -19,6 +19,11 @@ class RrlmsServiceAdminMixin:
         config.update(self.access_control.build_admin_access_control(user_token=actor.user_token))
         return config
 
+    def get_runtime_metrics(self, actor: ActorContext) -> dict[str, Any]:
+        return self.runtime_metrics.snapshot(
+            sql_gateway=self.repository.db.runtime_metrics_snapshot(),
+        )
+
     def get_report_form_config(self, actor: ActorContext) -> dict[str, Any]:
         return self.admin.get_report_form_config(actor)
 
@@ -32,10 +37,10 @@ class RrlmsServiceAdminMixin:
         return self.access_control.submit_access_request(payload, actor)
 
     def review_access_request(self, request_id: str, payload: dict[str, Any], actor: ActorContext) -> dict[str, Any] | None:
-        record = self.access_control.review_access_request(request_id, payload, actor)
-        if record is not None:
+        result = self.access_control.review_access_request(request_id, payload, actor)
+        if result is not None:
             self.authorization.invalidate_cache()
-        return record
+        return result
 
     def create_role_assignment(self, payload: dict[str, Any], actor: ActorContext) -> dict[str, Any]:
         record = self.access_control.create_role_assignment(payload, actor)
@@ -55,10 +60,14 @@ class RrlmsServiceAdminMixin:
         return self.access_control.accept_user_agreement(agreement_id, request, actor)
 
     def create_config_value(self, payload: dict[str, Any], actor: ActorContext) -> dict[str, Any]:
-        return self.admin.create_config_value(payload, actor)
+        record = self.admin.create_config_value(payload, actor)
+        self.authorization.invalidate_cache()
+        return record
 
     def end_config_value(self, config_value_id: str, payload: dict[str, Any], actor: ActorContext) -> dict[str, Any] | None:
-        return self.admin.end_config_value(config_value_id, payload, actor)
+        record = self.admin.end_config_value(config_value_id, payload, actor)
+        self.authorization.invalidate_cache()
+        return record
 
     def create_holiday(self, payload: dict[str, Any], actor: ActorContext) -> dict[str, Any]:
         return self.admin.create_holiday(payload, actor)

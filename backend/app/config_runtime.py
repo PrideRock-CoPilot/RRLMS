@@ -10,6 +10,8 @@ from pathlib import Path
 from .config_models import Settings
 
 
+# Section: environment helpers
+
 def _flag(name: str, default: bool = False) -> bool:
     value = os.getenv(name)
     if value is None:
@@ -23,6 +25,13 @@ def _setting(name: str, default: str | None = None) -> str | None:
         return None
     cleaned = value.strip()
     return cleaned or None
+
+
+def _sql_auth_mode() -> str:
+    mode = (os.getenv("RRLMS_SQL_AUTH_MODE", "user") or "user").strip().lower()
+    if mode not in {"app", "user"}:
+        raise RuntimeError("RRLMS_SQL_AUTH_MODE must be either 'app' or 'user'.")
+    return mode
 
 
 def _resolve_databricks_setting(
@@ -51,13 +60,17 @@ def _resolve_databricks_http_path(
     return None
 
 
+# Section: settings assembly
+
 def build_settings(repo_root: Path) -> Settings:
     data_backend = (os.getenv("RRLMS_DATA_BACKEND", "sqlite") or "sqlite").strip().lower()
+    sql_auth_mode = _sql_auth_mode()
     databricks_use_resource_bindings = _flag(
         "RRLMS_USE_DATABRICKS_RESOURCE_BINDINGS",
         False,
     )
     databricks_sql_warehouse_id = _setting("RRLMS_SQL_WAREHOUSE_ID")
+    default_max_idle_per_key = "8" if sql_auth_mode == "app" else "1"
     return Settings(
         app_name=os.getenv("RRLMS_APP_NAME", "RRLMS API"),
         api_port=int(os.getenv("DATABRICKS_APP_PORT", os.getenv("PORT", os.getenv("RRLMS_API_PORT", "3001")))),
@@ -93,10 +106,23 @@ def build_settings(repo_root: Path) -> Settings:
             sql_warehouse_id=databricks_sql_warehouse_id,
         ),
         databricks_sql_warehouse_id=databricks_sql_warehouse_id,
+        sql_auth_mode=sql_auth_mode,
         databricks_sql_gateway_idle_ttl_seconds=int(os.getenv("RRLMS_SQL_GATEWAY_IDLE_TTL_SECONDS", "300")),
-        databricks_sql_gateway_max_idle_per_key=int(os.getenv("RRLMS_SQL_GATEWAY_MAX_IDLE_PER_KEY", "1")),
+        databricks_sql_gateway_max_idle_per_key=int(
+            os.getenv("RRLMS_SQL_GATEWAY_MAX_IDLE_PER_KEY", default_max_idle_per_key)
+        ),
+        databricks_sql_gateway_max_active=int(os.getenv("RRLMS_SQL_GATEWAY_MAX_ACTIVE", "32")),
+        databricks_sql_gateway_acquire_timeout_seconds=int(
+            os.getenv("RRLMS_SQL_GATEWAY_ACQUIRE_TIMEOUT_SECONDS", "2")
+        ),
+        slow_request_threshold_ms=int(os.getenv("RRLMS_SLOW_REQUEST_THRESHOLD_MS", "1000")),
+        slow_sql_threshold_ms=int(os.getenv("RRLMS_SLOW_SQL_THRESHOLD_MS", "250")),
+        slow_sql_gateway_wait_threshold_ms=int(
+            os.getenv("RRLMS_SLOW_SQL_GATEWAY_WAIT_THRESHOLD_MS", "250")
+        ),
         authorization_cache_ttl_seconds=int(os.getenv("RRLMS_AUTHORIZATION_CACHE_TTL_SECONDS", "60")),
         identity_cache_ttl_seconds=int(os.getenv("RRLMS_IDENTITY_CACHE_TTL_SECONDS", "300")),
+        config_cache_ttl_seconds=int(os.getenv("RRLMS_CONFIG_CACHE_TTL_SECONDS", "120")),
         genie_space_id=_setting("RRLMS_GENIE_SPACE_ID") or _setting("GENIE_SPACE_ID"),
         databricks_catalog=os.getenv("RRLMS_CATALOG", "main"),
         databricks_schema=os.getenv("RRLMS_SCHEMA", "rrlms"),

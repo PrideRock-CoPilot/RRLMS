@@ -66,7 +66,7 @@ export function SubmissionOverviewTab({
         <div className="grid gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(22rem,1fr)]">
           <SectionPanel
             title="Submission Snapshot"
-            icon={<FileText className="h-5 w-5 text-[#2d8b5f]" />}
+            icon={<FileText className="h-5 w-5 text-[var(--primary)]" />}
             description="Core filing context, internal due dates, and delivery configuration for this submission."
           >
             <div className="grid gap-3 sm:grid-cols-2">
@@ -90,7 +90,7 @@ export function SubmissionOverviewTab({
 
           <SectionPanel
             title="Operational Signals"
-            icon={<AlertCircle className="h-5 w-5 text-[#2d8b5f]" />}
+            icon={<AlertCircle className="h-5 w-5 text-[var(--primary)]" />}
             description="Keep ownership, risk, and lifecycle markers visible without scanning the full record."
           >
             <div className="space-y-3 text-sm text-gray-700">

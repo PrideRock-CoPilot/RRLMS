@@ -9,5 +9,6 @@ export * from "./rrlms-api/adminApi";
 export * from "./rrlms-api/analyticsApi";
 export * from "./rrlms-api/catalogApi";
 export * from "./rrlms-api/emailTemplatesApi";
+export * from "./rrlms-api/requestsApi";
 export * from "./rrlms-api/shared";
 export * from "./rrlms-api/submissionsApi";

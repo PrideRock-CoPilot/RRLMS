@@ -1,0 +1,17 @@
+{
+  "name": "video-studio",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build_static_frontend.mjs",
+    "dev": "node scripts/dev_server.mjs",
+    "ops:generate:help-demo-audio": "python scripts/generate_help_demo_audio.py",
+    "ops:generate:help-demo-audio:validate": "python scripts/generate_help_demo_audio.py --validate-only",
+    "ops:generate:help-demo-audio:missing": "python scripts/generate_help_demo_audio.py --missing-only",
+    "ops:generate:help-demo-video": "node scripts/generate_help_demo_video.mjs",
+    "ops:install:help-demo-voice": "python -c \"print('The minimal video-studio workspace uses the checked-in audio assets and does not require an extra voice install step.')\"",
+    "ops:generate:help-demo-audio:kokoro": "python scripts/generate_help_demo_audio.py --provider kokoro",
+    "ops:generate:help-demo-audio:piper": "python scripts/generate_help_demo_audio.py --provider piper"
+  }
+}

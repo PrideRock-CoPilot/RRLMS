@@ -27,7 +27,7 @@ export function ReportCatalogDiscussionPanel({
       <div className="mx-auto max-w-7xl px-6 py-6">
         <div className="mb-4 flex items-center justify-between">
           <h3 className="flex items-center gap-2 text-lg font-bold text-gray-800">
-            <MessageSquare className="h-5 w-5 text-[#2d8b5f]" />
+            <MessageSquare className="h-5 w-5 text-[var(--primary)]" />
             Report Discussion
             <span className="text-sm font-normal text-gray-600">
               ({comments.length} {comments.length === 1 ? "comment" : "comments"}{" "}
@@ -43,11 +43,11 @@ export function ReportCatalogDiscussionPanel({
               value={newComment}
               onChange={(event) => onNewCommentChange(event.target.value)}
               placeholder="Add a discussion comment for this report..."
-              className="flex-1 rounded-lg border border-gray-300 bg-white px-4 py-3 shadow-sm focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+              className="flex-1 rounded-lg border border-gray-300 bg-white px-4 py-3 shadow-sm focus:border-[var(--ring)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
             />
             <button
               type="submit"
-              className="flex items-center gap-2 rounded-lg bg-[#2d8b5f] px-6 py-3 text-white shadow-sm hover:bg-[#3d9b6f]"
+              className="flex items-center gap-2 rounded-lg bg-[var(--primary)] px-6 py-3 text-white shadow-sm hover:bg-[color:var(--brand-header-start)]"
             >
               <Send className="h-4 w-4" />
               Post
@@ -68,10 +68,10 @@ export function ReportCatalogDiscussionPanel({
             comments.map((comment) => (
               <div
                 key={comment.id}
-                className="rounded-r-lg border-l-4 border-[#2d8b5f] bg-white px-4 py-3 shadow-sm"
+                className="rounded-r-lg border-l-4 border-[var(--ring)] bg-white px-4 py-3 shadow-sm"
               >
                 <div className="mb-2 flex items-center gap-2">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#2d8b5f] text-sm font-bold text-white">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--primary)] text-sm font-bold text-white">
                     {comment.author.charAt(0).toUpperCase()}
                   </div>
                   <div className="flex-1">

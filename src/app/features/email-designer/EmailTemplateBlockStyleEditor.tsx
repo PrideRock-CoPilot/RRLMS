@@ -87,7 +87,7 @@ export function EmailTemplateBlockStyleEditor({
                     onClick={() => onUpdateBlockStyles(patch)}
                     className={`flex-1 rounded-md border px-3 py-2 ${
                       active
-                        ? "border-[#2d8b5f] bg-[#2d8b5f] text-white"
+                        ? "border-[var(--ring)] bg-[var(--primary)] text-white"
                         : "border-gray-300 bg-white text-gray-700"
                     }`}
                   >
@@ -107,7 +107,7 @@ export function EmailTemplateBlockStyleEditor({
               onChange={(event) =>
                 onUpdateBlockStyles({ fontFamily: event.target.value })
               }
-              className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+              className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[var(--ring)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
             >
               {FONT_FAMILIES.map(({ value, label }) => (
                 <option key={value} value={value} style={{ fontFamily: value }}>
@@ -127,7 +127,7 @@ export function EmailTemplateBlockStyleEditor({
                 onChange={(event) =>
                   onUpdateBlockStyles({ fontSize: event.target.value })
                 }
-                className="flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+                className="flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[var(--ring)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
               >
                 {["10px", "12px", "14px", "16px", "18px", "20px", "24px", "28px", "32px", "36px", "48px"].map((size) => (
                   <option key={size} value={size}>
@@ -141,7 +141,7 @@ export function EmailTemplateBlockStyleEditor({
                 onChange={(event) =>
                   onUpdateBlockStyles({ fontSize: event.target.value })
                 }
-                className="w-20 rounded-md border border-gray-300 px-2 py-2 text-sm focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+                className="w-20 rounded-md border border-gray-300 px-2 py-2 text-sm focus:border-[var(--ring)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
               />
             </div>
           </div>
@@ -165,7 +165,7 @@ export function EmailTemplateBlockStyleEditor({
                 onChange={(event) =>
                   onUpdateBlockStyles({ color: event.target.value })
                 }
-                className="flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+                className="flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[var(--ring)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
               />
             </div>
           </div>
@@ -185,7 +185,7 @@ export function EmailTemplateBlockStyleEditor({
                 onClick={() => onUpdateBlockStyles({ textAlign: alignment })}
                 className={`rounded-md border px-3 py-2 text-xs capitalize ${
                   editingBlock.styles.textAlign === alignment
-                    ? "border-[#2d8b5f] bg-[#2d8b5f] text-white"
+                    ? "border-[var(--ring)] bg-[var(--primary)] text-white"
                     : "border-gray-300 bg-white text-gray-700"
                 }`}
               >
@@ -216,7 +216,7 @@ export function EmailTemplateBlockStyleEditor({
               onChange={(event) =>
                 onUpdateBlockStyles({ backgroundColor: event.target.value })
               }
-              className="flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+              className="flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[var(--ring)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
             />
           </div>
         </div>
@@ -233,7 +233,7 @@ export function EmailTemplateBlockStyleEditor({
             onUpdateBlockStyles({ padding: event.target.value })
           }
           placeholder="16px"
-          className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+          className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[var(--ring)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
         />
       </div>
     </>

@@ -9,6 +9,7 @@ type AdminConfigOperationsTabProps = {
   exportJobs: AdminExportJobRecord[];
   onArchiveExportJob: (exportJobId: string) => Promise<void> | void;
   onRunApprovalAutomation: () => Promise<void> | void;
+  onRunBackgroundAutomation: () => Promise<void> | void;
   onRunSlaScan: () => Promise<void> | void;
 };
 
@@ -16,10 +17,25 @@ export function AdminConfigOperationsTab({
   exportJobs,
   onArchiveExportJob,
   onRunApprovalAutomation,
+  onRunBackgroundAutomation,
   onRunSlaScan,
 }: AdminConfigOperationsTabProps) {
   return (
     <div className="space-y-4">
+      <div className="rounded-lg border border-gray-200 bg-white p-6">
+        <h4 className="mb-2 font-semibold text-gray-800">Background Automation</h4>
+        <p className="mb-4 text-sm text-gray-600">
+          Run the unattended workflow pass that scans SLAs, processes approval reminders and escalations,
+          and delivers queued notification events without needing an active user session.
+        </p>
+        <button
+          onClick={() => void onRunBackgroundAutomation()}
+          className="rounded bg-[color:var(--brand-primary-dark)] px-4 py-2 text-white hover:bg-[var(--primary)]"
+        >
+          Run Background Automation
+        </button>
+      </div>
+
       <div className="rounded-lg border border-gray-200 bg-white p-6">
         <h4 className="mb-2 font-semibold text-gray-800">SLA Scan</h4>
         <p className="mb-4 text-sm text-gray-600">
@@ -28,7 +44,7 @@ export function AdminConfigOperationsTab({
         </p>
         <button
           onClick={() => void onRunSlaScan()}
-          className="rounded bg-[#2d8b5f] px-4 py-2 text-white hover:bg-[#3d9b6f]"
+          className="rounded bg-[var(--primary)] px-4 py-2 text-white hover:bg-[color:var(--brand-header-start)]"
         >
           Run SLA Scan
         </button>
@@ -41,7 +57,7 @@ export function AdminConfigOperationsTab({
         </p>
         <button
           onClick={() => void onRunApprovalAutomation()}
-          className="rounded bg-blue-600 px-4 py-2 text-white hover:bg-blue-700"
+          className="rounded bg-[var(--primary)] px-4 py-2 text-white hover:bg-[color:var(--brand-header-start)]"
         >
           Run Approval Automation
         </button>

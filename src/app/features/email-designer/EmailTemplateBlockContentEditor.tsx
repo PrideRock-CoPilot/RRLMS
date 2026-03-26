@@ -63,7 +63,7 @@ export function EmailTemplateBlockContentEditor({
             <button
               type="button"
               onClick={onToggleParameterPicker}
-              className="flex items-center gap-1 text-xs font-medium text-[#2d8b5f] hover:text-[#3d9b6f]"
+              className="flex items-center gap-1 text-xs font-medium text-[var(--primary)] hover:text-[color:var(--brand-header-start)]"
             >
               <Variable className="h-3 w-3" />
               Insert Variable
@@ -106,7 +106,7 @@ export function EmailTemplateBlockContentEditor({
                 onUpdateBlock({ ...editingBlock, content: event.target.value })
               }
               rows={editingBlock.type === "bulletList" ? 5 : 3}
-              className="relative z-10 w-full resize-y rounded-md border-2 border-gray-300 bg-transparent px-3 py-2 font-mono text-sm text-transparent caret-black focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+              className="relative z-10 w-full resize-y rounded-md border-2 border-gray-300 bg-transparent px-3 py-2 font-mono text-sm text-transparent caret-black focus:border-[var(--ring)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
               placeholder={getContentPlaceholder(editingBlock.type)}
             />
             <div
@@ -160,7 +160,8 @@ export function EmailTemplateBlockContentEditor({
               onChange={(event) =>
                 onUpdateBlockStyles({ buttonText: event.target.value })
               }
-              className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+              title="Button text"
+              className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[var(--ring)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
             />
           </div>
           <div>
@@ -174,7 +175,7 @@ export function EmailTemplateBlockContentEditor({
                 onUpdateBlockStyles({ buttonLink: event.target.value })
               }
               placeholder="{{APPROVAL_LINK}}"
-              className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+              className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[var(--ring)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
             />
           </div>
           <div>
@@ -188,6 +189,7 @@ export function EmailTemplateBlockContentEditor({
                 onChange={(event) =>
                   onUpdateBlockStyles({ buttonColor: event.target.value })
                 }
+                title="Button color"
                 className="h-10 w-10 rounded border border-gray-300"
               />
               <input
@@ -196,7 +198,8 @@ export function EmailTemplateBlockContentEditor({
                 onChange={(event) =>
                   onUpdateBlockStyles({ buttonColor: event.target.value })
                 }
-                className="flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+                title="Button color hex value"
+                className="flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[var(--ring)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
               />
             </div>
           </div>
@@ -215,7 +218,7 @@ export function EmailTemplateBlockContentEditor({
               onUpdateBlockStyles({ imageUrl: event.target.value })
             }
             placeholder="https://example.com/image.png"
-            className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+            className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[var(--ring)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
           />
         </div>
       ) : null}
@@ -232,7 +235,7 @@ export function EmailTemplateBlockContentEditor({
               onUpdateBlockStyles({ height: event.target.value })
             }
             placeholder="32px"
-            className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+            className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[var(--ring)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
           />
         </div>
       ) : null}
@@ -247,7 +250,8 @@ export function EmailTemplateBlockContentEditor({
             onChange={(event) =>
               onUpdateBlockStyles({ listStyleType: event.target.value })
             }
-            className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+            title="Bullet style"
+            className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-[var(--ring)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
           >
             <option value="disc">Filled Circle (disc)</option>
             <option value="circle">Empty Circle (circle)</option>

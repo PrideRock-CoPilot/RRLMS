@@ -25,10 +25,16 @@ from ..services.rrlms_service import RrlmsService
 from .route_context import RouteContext
 
 
+# Section: admin configuration routes
+
 def include_config_routes(router: APIRouter, service: RrlmsService, context: RouteContext) -> None:
     @router.get("/config")
     def config(request: Request) -> dict[str, Any]:
         return service.get_admin_config(context.actor_with_role(request, ROLE_ADMIN))
+
+    @router.get("/config/runtime-metrics")
+    def runtime_metrics(request: Request) -> dict[str, Any]:
+        return service.get_runtime_metrics(context.actor_with_role(request, ROLE_ADMIN))
 
     @router.get("/config/approval-policies")
     def list_approval_policies(request: Request) -> list[dict[str, Any]]:
@@ -57,6 +63,8 @@ def include_config_routes(router: APIRouter, service: RrlmsService, context: Rou
             context.actor_with_role(request, ROLE_ADMIN),
         )
         return {"message": "Approval policy updated successfully", "record": record}
+
+    # Section: reference data and role-management routes
 
     @router.post("/config/dropdowns")
     def create_dropdown_value(
@@ -121,20 +129,26 @@ def include_config_routes(router: APIRouter, service: RrlmsService, context: Rou
             raise HTTPException(status_code=404, detail="Role assignment not found")
         return {"message": "Role assignment deactivated successfully", "record": record}
 
+    # Section: review, notification, and export routes
+
     @router.post("/config/access-requests/{request_id}/review")
     def review_access_request(
         request_id: str,
         payload: AccessRequestDecisionPayload,
         request: Request,
     ) -> dict[str, Any]:
-        record = service.review_access_request(
+        result = service.review_access_request(
             request_id,
             payload.model_dump(exclude_none=True),
             context.actor_with_role(request, ROLE_ADMIN),
         )
-        if not record:
+        if not result:
             raise HTTPException(status_code=404, detail="Access request not found")
-        return {"message": "Access request reviewed successfully", "record": record}
+        return {
+            "message": "Access request reviewed successfully",
+            "accessRequest": result.get("accessRequest"),
+            "roleAssignment": result.get("roleAssignment"),
+        }
 
     @router.post("/config/user-agreements")
     def create_user_agreement(

@@ -49,7 +49,7 @@ export function SubmissionTaskModal({
                 required
                 title="Task name"
                 placeholder="Data extraction and validation"
-                className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+                className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 focus:border-[var(--ring)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
               />
             </label>
             <div className="grid grid-cols-2 gap-4">
@@ -58,7 +58,7 @@ export function SubmissionTaskModal({
                 <select
                   value={taskFormData.assignee}
                   onChange={(event) => onTaskFormChange({ assignee: event.target.value })}
-                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 focus:border-[var(--ring)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
                   title="Select task assignee"
                 >
                   {taskAssignees.map((assignee) => (
@@ -74,7 +74,7 @@ export function SubmissionTaskModal({
                   onChange={(event) => onTaskFormChange({ due_date: event.target.value })}
                   required
                   title="Task due date"
-                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 focus:border-[var(--ring)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
                 />
               </label>
             </div>
@@ -86,7 +86,7 @@ export function SubmissionTaskModal({
                 rows={3}
                 title="Task description"
                 placeholder="Describe the work required for this task"
-                className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+                className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 focus:border-[var(--ring)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
               />
             </label>
           </div>
@@ -94,7 +94,7 @@ export function SubmissionTaskModal({
             <button type="button" onClick={onClose} className="rounded-md border border-gray-300 px-4 py-2 text-gray-700 hover:bg-gray-50">
               Cancel
             </button>
-            <button type="submit" className="rounded-md bg-[#2d8b5f] px-4 py-2 text-white hover:bg-[#3d9b6f]">
+            <button type="submit" className="rounded-md bg-[var(--primary)] px-4 py-2 text-white hover:bg-[color:var(--brand-header-start)]">
               Add Task
             </button>
           </div>

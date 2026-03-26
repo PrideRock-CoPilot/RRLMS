@@ -82,6 +82,53 @@ class ReportRepositoryMixin:
             return None
         return self._base_report_from_row(row, user_token=user_token)
 
+    def get_report_runtime_definition(
+        self,
+        report_id: str,
+        *,
+        user_token: str | None = None,
+    ) -> dict[str, Any] | None:
+        row = self._fetch_one_sql(
+            "reports/select_report_definition_by_id.sql",
+            [report_id],
+            user_token=user_token,
+            table=self.qualify(tables.REPORT_DEFINITIONS),
+        )
+        if not row:
+            return None
+
+        layout = None
+        if row.get("selected_layout_template_id"):
+            layout = self._fetch_one_sql(
+                "reports/select_layout_version_by_template.sql",
+                [row["selected_layout_template_id"]],
+                user_token=user_token,
+                table=self.qualify(tables.REPORT_LAYOUT_TEMPLATES),
+            )
+
+        return {
+            "id": row["id"],
+            "report_id": row["id"],
+            "report_name": row["report_name"],
+            "payor": row["payor"],
+            "state": row["state"],
+            "lob": row["lob"],
+            "regulatory_body": row["regulatory_body"],
+            "frequency": row["frequency"],
+            "due_day": row.get("due_day"),
+            "sla_profile_id": row.get("sla_profile_id"),
+            "description": row.get("description") or "",
+            "report_formats": self._parse_json(row.get("report_formats_json"), []),
+            "submission_channel": row.get("submission_channel") or "",
+            "layout_version": (layout or {}).get("version", ""),
+            "approval_path": self._parse_json(row.get("approval_path_json"), []),
+            "workflow_steps": self._parse_json(row.get("workflow_steps_json"), []),
+            "workflow_timeline": self._parse_json(row.get("workflow_timeline_json"), {}),
+            "selected_layout_template_id": row.get("selected_layout_template_id"),
+            "email_template_id": row.get("email_template_id"),
+            "is_active": int(row.get("is_active", 1)),
+        }
+
     def get_report_editor(self, report_id: str, *, user_token: str | None = None) -> dict[str, Any] | None:
         row = self._fetch_one_sql(
             "reports/select_report_definition_by_id.sql",

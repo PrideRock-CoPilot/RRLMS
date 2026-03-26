@@ -15,10 +15,6 @@ from .route_context import RouteContext
 
 
 def include_catalog_routes(router: APIRouter, service: RrlmsService, context: RouteContext) -> None:
-    @router.get("/health")
-    def health() -> dict[str, str]:
-        return {"status": "ok", "message": "RRLMS API is running"}
-
     @router.get("/dashboard")
     def dashboard(request: Request) -> dict[str, Any]:
         return service.get_dashboard(context.access_granted_actor(request))
@@ -99,5 +95,6 @@ def include_catalog_routes(router: APIRouter, service: RrlmsService, context: Ro
         return {
             "id": submission["submission"]["id"],
             "message": "Submission created successfully",
-            "submission": submission,
+            "submission": submission["submission"],
+            "bootstrap": submission["bootstrap"],
         }

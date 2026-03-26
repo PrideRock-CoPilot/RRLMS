@@ -1,193 +1,159 @@
 /**
  * Breadcrumbs: src > app > components > Splash
- * Purpose: Render the Splash UI module for its feature area.
- * Public contract: Exports the module surface used by adjacent features and callers.
+ * Purpose: Render the branded splash experience while the app shell performs ALL startup work.
+ * Public contract: Exports the splash component used during startup. Fires real work (health check,
+ *   access prefetch, dashboard prefetch) during the splash and reports progress as each completes.
  */
-import { useState, useEffect } from 'react';
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import { BrandLockup } from "./BrandLockup";
+import { APP_BRAND, BRAND_CSS_VARS, SUPPORT_SURFACE_BACKGROUND } from "../lib/brand";
+
+export type StartupPhase = "health" | "access" | "dashboard";
+
+export type StartupTask = {
+  phase: StartupPhase;
+  run: () => Promise<void>;
+};
 
 interface SplashProps {
-  /**
-   * Duration in milliseconds to show the splash screen
-   * @default 2800
-   */
-  duration?: number;
-  /**
-   * Callback when splash screen completes
-   */
-  onComplete?: () => void;
+  tasks: StartupTask[];
+  onComplete: () => void;
+  onError: (phase: StartupPhase, error: unknown) => void;
 }
 
-export default function Splash({ duration = 2800, onComplete }: SplashProps) {
-  const [show, setShow] = useState(true);
-  const [progress, setProgress] = useState(0);
+const PHASE_LABELS: Record<StartupPhase, string> = {
+  health: "Validating database connection...",
+  access: "Resolving your Databricks identity and access policy...",
+  dashboard: "Compiling dashboard shell and preloading workspace data...",
+};
+
+const MIN_DISPLAY_MS = 1200;
+
+export default function Splash({ tasks, onComplete, onError }: SplashProps) {
+  const [completedPhases, setCompletedPhases] = useState<Set<StartupPhase>>(new Set());
+  const [activePhase, setActivePhase] = useState<StartupPhase>("health");
+  const [isDone, setIsDone] = useState(false);
+  const [isFadingOut, setIsFadingOut] = useState(false);
+  const startedRef = useRef(Date.now());
+  const ranRef = useRef(false);
+
+  const totalPhases = tasks.length;
+  const progress = totalPhases > 0 ? Math.round((completedPhases.size / totalPhases) * 100) : 0;
+
+  const runAllTasks = useCallback(async () => {
+    if (ranRef.current) return;
+    ranRef.current = true;
+
+    // Run tasks in declared order. Sequential execution guarantees the access
+    // task sets the actor scope before the dashboard task seeds its cache
+    // entry, and any startup error aborts the splash handoff.
+    for (const task of tasks) {
+      setActivePhase(task.phase);
+      try {
+        await task.run();
+      } catch (err) {
+        onError(task.phase, err);
+        return;
+      }
+      setCompletedPhases((prev) => new Set(prev).add(task.phase));
+    }
+
+    // Ensure minimum display time for visual polish
+    const elapsed = Date.now() - startedRef.current;
+    if (elapsed < MIN_DISPLAY_MS) {
+      await new Promise((resolve) => setTimeout(resolve, MIN_DISPLAY_MS - elapsed));
+    }
+
+    setIsDone(true);
+  }, [tasks, onError]);
 
   useEffect(() => {
-    // Smooth progress animation
-    const progressInterval = setInterval(() => {
-      setProgress((prev) => {
-        if (prev >= 100) {
-          clearInterval(progressInterval);
-          return 100;
-        }
-        // Accelerate slightly at the end for snappier feel
-        const increment = prev > 70 ? 8 : prev > 40 ? 4 : 2;
-        return Math.min(prev + increment, 100);
-      });
-    }, duration / 50);
+    void runAllTasks();
+  }, [runAllTasks]);
 
-    // Hide splash screen after duration
-    const timer = setTimeout(() => {
-      setShow(false);
-      onComplete?.();
-    }, duration);
+  useEffect(() => {
+    if (!isDone) return;
+    setIsFadingOut(true);
+    const timer = setTimeout(() => onComplete(), 500);
+    return () => clearTimeout(timer);
+  }, [isDone, onComplete]);
 
-    return () => {
-      clearInterval(progressInterval);
-      clearTimeout(timer);
-    };
-  }, [duration, onComplete]);
-
-  if (!show) return null;
+  const currentLabel = isDone
+    ? "Ready"
+    : PHASE_LABELS[activePhase] ?? "Starting up...";
 
   return (
     <div
-      className="fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-gradient-to-br from-slate-50 via-white to-slate-100 transition-opacity duration-700"
-      style={{ opacity: progress >= 100 ? 0 : 1 }}
+      style={{
+        ...BRAND_CSS_VARS,
+        backgroundImage: SUPPORT_SURFACE_BACKGROUND,
+        opacity: isFadingOut ? 0 : 1,
+      }}
+      className="fixed inset-0 z-[9999] flex flex-col items-center justify-center transition-opacity duration-500"
     >
-      {/* Main content container */}
-      <div className="text-center space-y-8 max-w-4xl px-8">
-        {/* Logomark - Stylized shield with lifecycle loop */}
-        <div className="flex justify-center mb-6">
-          <svg
-            width="120"
-            height="120"
-            viewBox="0 0 120 120"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            className="animate-[fadeIn_0.8s_ease-in-out]"
-          >
-            {/* Shield base */}
-            <path
-              d="M60 10 L100 30 L100 60 Q100 90 60 110 Q20 90 20 60 L20 30 Z"
-              fill="url(#shieldGradient)"
-              stroke="#1f6f4a"
-              strokeWidth="2"
-              opacity="0.15"
-            />
-            
-            {/* Lifecycle circular flow */}
-            <circle
-              cx="60"
-              cy="60"
-              r="28"
-              stroke="url(#circleGradient)"
-              strokeWidth="3.5"
-              fill="none"
-              strokeLinecap="round"
-              strokeDasharray="176"
-              strokeDashoffset="0"
-              className="animate-[spin_3s_linear_infinite]"
-              style={{ transformOrigin: 'center' }}
-            />
-            
-            {/* Inner checkmark */}
-            <path
-              d="M50 60 L57 67 L72 52"
-              stroke="#2d8b5f"
-              strokeWidth="4"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              fill="none"
-              className="animate-[fadeIn_1.2s_ease-in-out_0.3s_both]"
-            />
-            
-            {/* Gradient definitions */}
-            <defs>
-              <linearGradient id="shieldGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#2d8b5f" />
-                <stop offset="100%" stopColor="#1f6f4a" />
-              </linearGradient>
-              <linearGradient id="circleGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#2d8b5f" stopOpacity="0.8" />
-                <stop offset="50%" stopColor="#34a86f" stopOpacity="0.9" />
-                <stop offset="100%" stopColor="#2d8b5f" stopOpacity="0.3" />
-              </linearGradient>
-            </defs>
-          </svg>
-        </div>
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-48 bg-[linear-gradient(180deg,rgba(10,36,88,0.08),transparent)]" />
 
-        {/* Main title */}
-        <div className="space-y-3">
-          <h1 
-            className="text-7xl md:text-8xl font-bold tracking-tight animate-[fadeIn_0.8s_ease-in-out]"
-            style={{ color: '#2d8b5f' }}
-          >
-            RRLMS
-          </h1>
-          
-          {/* Expanded title */}
-          <p 
-            className="text-xl md:text-2xl font-medium text-slate-700 animate-[fadeIn_1s_ease-in-out_0.2s_both]"
-            style={{ letterSpacing: '0.02em' }}
-          >
-            Regulatory Reporting Lifecycle Management System
-          </p>
-        </div>
+      <div className="max-w-4xl px-8 text-center">
+        <div className="space-y-8 rounded-[32px] border border-[color:var(--brand-border)] bg-white/92 px-8 py-10 shadow-[0_30px_80px_rgba(16,35,67,0.12)] backdrop-blur">
+          <div className="flex justify-center">
+            <BrandLockup
+              align="center"
+              productLabel={APP_BRAND.internalLabel}
+              productName={APP_BRAND.productName}
+            />
+          </div>
 
-        {/* Tagline / value proposition */}
-        <div className="pt-4 animate-[fadeIn_1.2s_ease-in-out_0.4s_both]">
-          <p className="text-lg text-slate-600 font-medium">
-            Governance <span className="mx-3 text-slate-400">•</span> 
-            Precision <span className="mx-3 text-slate-400">•</span> 
-            Compliance
-          </p>
-        </div>
+          <div className="space-y-3">
+            <p className="text-sm font-semibold uppercase tracking-[0.22em] text-[color:var(--brand-primary)]">
+              Workspace launch sequence
+            </p>
+            <p className="mx-auto max-w-2xl text-base leading-7 text-slate-600">
+              Preparing governed reporting workflows, Databricks services, and audit-ready workspace context.
+            </p>
+          </div>
 
-        {/* Progress indicator */}
-        <div className="pt-12 animate-[fadeIn_1s_ease-in-out_0.5s_both]">
-          <div className="max-w-xs mx-auto space-y-3">
-            {/* Progress bar */}
-            <div className="h-1.5 bg-slate-200 rounded-full overflow-hidden">
+          <div className="mx-auto max-w-sm space-y-3">
+            <div className="h-1.5 overflow-hidden rounded-full bg-[color:var(--brand-border)]">
               <div
-                className="h-full bg-gradient-to-r from-emerald-600 via-emerald-500 to-emerald-600 rounded-full transition-all duration-300 ease-out"
-                style={{ 
-                  width: `${progress}%`,
-                  backgroundSize: '200% 100%',
+                className="h-full rounded-full transition-all duration-500 ease-out"
+                style={{
+                  width: `${isDone ? 100 : Math.max(progress, 10)}%`,
+                  background: `linear-gradient(90deg, ${APP_BRAND.colors.primary} 0%, ${APP_BRAND.colors.primaryDark} 70%, ${APP_BRAND.colors.accent} 100%)`,
                 }}
               />
             </div>
-            
-            {/* Status text */}
-            <p className="text-sm text-slate-500 font-medium">
-              {progress < 30 && 'Initializing compliance engine...'}
-              {progress >= 30 && progress < 60 && 'Loading regulatory frameworks...'}
-              {progress >= 60 && progress < 90 && 'Preparing workflow engine...'}
-              {progress >= 90 && 'Ready'}
+            <p className="text-sm font-medium text-slate-500">
+              {currentLabel}
             </p>
           </div>
+
+          {!isDone && (
+            <div className="mx-auto flex max-w-xs flex-col gap-1.5 text-left text-xs text-slate-400">
+              {tasks.map((task) => (
+                <div key={task.phase} className="flex items-center gap-2">
+                  {completedPhases.has(task.phase) ? (
+                    <span className="text-emerald-500">&#10003;</span>
+                  ) : task.phase === activePhase ? (
+                    <span className="inline-block h-3 w-3 animate-spin rounded-full border-2 border-[color:var(--brand-primary)] border-t-transparent" />
+                  ) : (
+                    <span className="text-slate-300">&#9679;</span>
+                  )}
+                  <span className={completedPhases.has(task.phase) ? "text-slate-500" : ""}>
+                    {PHASE_LABELS[task.phase]}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Subtle corner branding */}
-      <div className="absolute bottom-8 text-center w-full animate-[fadeIn_1.5s_ease-in-out_0.6s_both]">
-        <p className="text-xs text-slate-400 font-medium tracking-wide">
-          MEDICAID & EXCHANGE REPORTING EXCELLENCE
+      <div className="absolute bottom-8 text-center">
+        <p className="text-xs font-medium tracking-[0.14em] text-[color:var(--brand-muted)]">
+          {APP_BRAND.companyName} internal platform
         </p>
       </div>
-
-      {/* Custom animations */}
-      <style>{`
-        @keyframes fadeIn {
-          from {
-            opacity: 0;
-            transform: translateY(10px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
-        }
-      `}</style>
     </div>
   );
 }

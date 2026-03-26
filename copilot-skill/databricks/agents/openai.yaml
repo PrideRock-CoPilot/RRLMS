@@ -1,0 +1,4 @@
+interface:
+  display_name: "Databricks"
+  short_description: "RRLMS Databricks runtime review"
+  default_prompt: "Use $databricks to review an RRLMS Databricks deployment, runtime, or performance change."

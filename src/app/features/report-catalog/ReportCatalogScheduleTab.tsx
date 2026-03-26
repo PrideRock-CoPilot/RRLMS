@@ -1,3 +1,8 @@
+/**
+ * Breadcrumbs: src > app > features > report-catalog > report catalog schedule tab
+ * Purpose: Render schedule, cadence, and lead-time controls for report definitions.
+ * Public contract: Exports the schedule tab used by the report catalog editor route.
+ */
 import { AlertCircle } from 'lucide-react';
 
 import type {
@@ -47,6 +52,8 @@ export function ReportCatalogScheduleTab({
   onFormFieldChange,
   onWorkflowTimelineFieldChange,
 }: ReportCatalogScheduleTabProps) {
+  // Section: schedule tab content
+
   return (
     <div className="space-y-6">
       <div className="rounded-lg bg-white p-6 shadow-sm">
@@ -62,7 +69,7 @@ export function ReportCatalogScheduleTab({
               onChange={(event) => onFormFieldChange('frequency', event.target.value)}
               required
               title="Select report frequency"
-              className="w-full rounded-md border border-gray-300 px-4 py-2.5 focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+              className="w-full rounded-md border border-gray-300 px-4 py-2.5 focus:border-[var(--ring)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
             >
               {frequencyOptions.map((option) => (
                 <option key={option} value={option}>
@@ -81,7 +88,7 @@ export function ReportCatalogScheduleTab({
               value={formData.due_day}
               onChange={(event) => onFormFieldChange('due_day', event.target.value)}
               title="Select due day"
-              className="w-full rounded-md border border-gray-300 px-4 py-2.5 focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+              className="w-full rounded-md border border-gray-300 px-4 py-2.5 focus:border-[var(--ring)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
             >
               {dueDayOptions.map((option) => (
                 <option key={option} value={option}>
@@ -100,7 +107,7 @@ export function ReportCatalogScheduleTab({
               value={formData.sla_profile_id}
               onChange={(event) => onFormFieldChange('sla_profile_id', event.target.value)}
               title="Select SLA profile"
-              className="w-full rounded-md border border-gray-300 px-4 py-2.5 focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+              className="w-full rounded-md border border-gray-300 px-4 py-2.5 focus:border-[var(--ring)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
             >
               {slaProfileOptions.map((option) => (
                 <option key={option.id} value={option.id}>
@@ -120,7 +127,7 @@ export function ReportCatalogScheduleTab({
               onChange={(event) => onFormFieldChange('submission_channel', event.target.value)}
               required
               title="Select submission channel"
-              className="w-full rounded-md border border-gray-300 px-4 py-2.5 focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+              className="w-full rounded-md border border-gray-300 px-4 py-2.5 focus:border-[var(--ring)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
             >
               {submissionChannelOptions.map((option) => (
                 <option key={option} value={option}>
@@ -141,7 +148,7 @@ export function ReportCatalogScheduleTab({
               onChange={(event) => onFormFieldChange('report_formats', event.target.value)}
               required
               placeholder="Excel, PDF, CSV"
-              className="w-full rounded-md border border-gray-300 px-4 py-2.5 focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+              className="w-full rounded-md border border-gray-300 px-4 py-2.5 focus:border-[var(--ring)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
             />
             <p className="mt-1 text-xs text-gray-500">Comma-separated list</p>
           </div>
@@ -158,7 +165,7 @@ export function ReportCatalogScheduleTab({
               }
               required
               title="Select active layout template"
-              className="w-full rounded-md border border-gray-300 px-4 py-2.5 focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+              className="w-full rounded-md border border-gray-300 px-4 py-2.5 focus:border-[var(--ring)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
             >
               {activeLayoutTemplates.map((template) => (
                 <option key={template.id} value={template.id}>
@@ -200,7 +207,7 @@ export function ReportCatalogScheduleTab({
                 )
               }
               title="Analyst start days before due date"
-              className="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+              className="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-[var(--ring)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
             />
           </div>
           <div>
@@ -218,7 +225,7 @@ export function ReportCatalogScheduleTab({
                 )
               }
               title="Manager review days"
-              className="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+              className="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-[var(--ring)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
             />
           </div>
           <div>
@@ -236,7 +243,7 @@ export function ReportCatalogScheduleTab({
                 )
               }
               title="Compliance review days"
-              className="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+              className="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-[var(--ring)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
             />
           </div>
           <div>
@@ -254,7 +261,7 @@ export function ReportCatalogScheduleTab({
                 )
               }
               title="Final approval days"
-              className="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+              className="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-[var(--ring)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
             />
           </div>
           <div>
@@ -272,7 +279,7 @@ export function ReportCatalogScheduleTab({
                 )
               }
               title="Buffer days"
-              className="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-[#2d8b5f] focus:outline-none focus:ring-2 focus:ring-[#2d8b5f]"
+              className="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-[var(--ring)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
             />
           </div>
         </div>
@@ -280,7 +287,7 @@ export function ReportCatalogScheduleTab({
         <div className="mt-6 rounded-lg border border-gray-200 bg-gray-50 p-4">
           <h4 className="mb-3 text-sm font-semibold text-gray-700">Timeline Visualization</h4>
           <div className="flex items-center gap-2">
-            <div className="flex h-10 flex-1 items-center justify-center rounded-l bg-blue-500 text-xs font-medium text-white">
+            <div className="flex h-10 flex-1 items-center justify-center rounded-l bg-[var(--primary)] text-xs font-medium text-white">
               Analyst ({workflowTimeline.analyst_start_days}d)
             </div>
             <div className="flex h-10 flex-1 items-center justify-center bg-green-500 text-xs font-medium text-white">

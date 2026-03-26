@@ -6,22 +6,60 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, BackgroundTasks, Query, Request
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request
+from fastapi.responses import FileResponse, RedirectResponse
+from pathlib import Path
 
-from ..domain.constants import ROLE_ADMIN
+from ..domain.constants import ROLE_ADMIN, ROLE_MANAGER
 from ..services.rrlms_service import RrlmsService
 from .response_helpers import export_file_response
 from .route_context import RouteContext
 
 
 def include_review_routes(router: APIRouter, service: RrlmsService, context: RouteContext) -> None:
+    def _accepts_html(request: Request) -> bool:
+        accept = request.headers.get("accept", "").lower()
+        return "text/html" in accept or accept in {"*/*", ""}
+
+    def _frontend_index_or_none() -> Path | None:
+        # Only used for browser UX: return the SPA so React can show the correct 404/access-denied view.
+        if not getattr(service.settings, "serve_frontend", False):
+            return None
+        index_path = service.settings.frontend_dist_dir / "index.html"
+        if index_path.exists() and index_path.is_file():
+            return index_path
+        return None
+
+    def _serve_spa_404() -> FileResponse | None:
+        index_path = _frontend_index_or_none()
+        if index_path is None:
+            return None
+        # Status code matters for monitoring/logging; React will still render the NotFound page for this path.
+        return FileResponse(index_path, media_type="text/html", status_code=404)
+
     @router.get("/review-links/{token}")
     def resolve_review_link(token: str, request: Request) -> dict[str, Any]:
-        return service.resolve_review_link(token, context.authenticated_actor(request))
+        try:
+            actor = context.access_granted_actor(request)
+            result = service.resolve_review_link(token, actor)
+            # Browser UX: token links should behave like real navigation, not JSON responses.
+            if _accepts_html(request):
+                return RedirectResponse(result["context_path"], status_code=302)
+            return result
+        except HTTPException as exc:
+            if _accepts_html(request):
+                if exc.status_code == 404:
+                    response = _serve_spa_404()
+                    if response is not None:
+                        return response
+                if exc.status_code in {401, 403}:
+                    # Closed-by-default UX: show the normal SPA access request flow.
+                    return RedirectResponse("/", status_code=302)
+            raise
 
     @router.post("/review-links/{token}/consume")
     def consume_review_link(token: str, request: Request) -> dict[str, Any]:
-        return service.consume_review_link(token, context.authenticated_actor(request))
+        return service.consume_review_link(token, context.access_granted_actor(request))
 
     @router.get("/audit")
     def audit(
@@ -55,7 +93,7 @@ def include_review_routes(router: APIRouter, service: RrlmsService, context: Rou
 
     @router.get("/approval-history")
     def approval_history(request: Request) -> list[dict[str, Any]]:
-        return service.get_approval_history(context.actor_with_role(request, ROLE_ADMIN))
+        return service.get_approval_history(context.actor_with_role(request, ROLE_MANAGER))
 
     @router.get("/approval-history/export")
     def export_approval_history(
@@ -67,7 +105,7 @@ def include_review_routes(router: APIRouter, service: RrlmsService, context: Rou
     ):
         return export_file_response(
             service.export_approval_history(
-                context.actor_with_role(request, ROLE_ADMIN),
+                context.actor_with_role(request, ROLE_MANAGER),
                 {"search": search, "status": status, "role": role},
                 export_format=export_format,
             )
@@ -84,3 +122,8 @@ def include_review_routes(router: APIRouter, service: RrlmsService, context: Rou
         result = service.run_approval_automation(context.actor_with_role(request, ROLE_ADMIN))
         background_tasks.add_task(service.dispatch_pending_notifications)
         return result
+
+    @router.post("/ops/background-automation-run")
+    def run_background_automation(request: Request) -> dict[str, Any]:
+        context.actor_with_role(request, ROLE_ADMIN)
+        return service.run_background_automation()

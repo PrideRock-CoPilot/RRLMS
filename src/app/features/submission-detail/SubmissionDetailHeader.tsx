@@ -54,7 +54,7 @@ export function SubmissionDetailHeader({
         <div className="flex flex-col gap-6 xl:flex-row xl:items-start xl:justify-between">
           <div className="space-y-4">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[#2d8b5f]">Submission Detail</p>
+              <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[var(--primary)]">Submission Detail</p>
               <h1 className="mt-2 text-2xl font-bold text-gray-800">{submission.report_name}</h1>
               <p className="mt-1 text-sm text-gray-600">Submission ID: {submission.submission_id}</p>
             </div>
@@ -119,11 +119,11 @@ export function SubmissionDetailHeader({
                 key={tab.id}
                 onClick={() => onTabChange(tab.id)}
                 data-testid={`submission-detail-tab-${tab.id}`}
-                className={`relative flex items-center gap-2 whitespace-nowrap px-4 py-3 text-sm font-medium transition-colors ${activeTab === tab.id ? "border-b-2 border-[#2d8b5f] bg-[#e8f5f0] text-[#2d8b5f]" : "text-gray-600 hover:bg-gray-50 hover:text-gray-800"}`}
+                className={`relative flex items-center gap-2 whitespace-nowrap px-4 py-3 text-sm font-medium transition-colors ${activeTab === tab.id ? "border-b-2 border-[var(--primary)] bg-[color:var(--brand-surface)] text-[var(--primary)]" : "text-gray-600 hover:bg-gray-50 hover:text-gray-800"}`}
               >
                 <Icon className="h-4 w-4" />
                 {tab.name}
-                {badge > 0 ? <span className="ml-1 rounded-full bg-blue-500 px-1.5 py-0.5 text-xs text-white">{badge}</span> : null}
+                {badge > 0 ? <span className="ml-1 rounded-full bg-[var(--primary)] px-1.5 py-0.5 text-xs text-white">{badge}</span> : null}
               </button>
             );
           })}

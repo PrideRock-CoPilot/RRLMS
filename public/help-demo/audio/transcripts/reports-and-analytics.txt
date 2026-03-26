@@ -1,0 +1,1 @@
+Reports gives leadership a fast summary of operational status. Analytics goes deeper, turning submission data into patterns, bottlenecks, and risk signals without opening every record one by one. This is how the product scales from team execution into management visibility.

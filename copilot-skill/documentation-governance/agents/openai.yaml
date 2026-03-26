@@ -1,0 +1,4 @@
+interface:
+  display_name: "Documentation Governance"
+  short_description: "Keep RRLMS docs aligned with code"
+  default_prompt: "Use $documentation-governance to update RRLMS docs, help content, or release evidence so they stay aligned with the codebase."
